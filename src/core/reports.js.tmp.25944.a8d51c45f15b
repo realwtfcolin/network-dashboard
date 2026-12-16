@@ -1,0 +1,60 @@
+'use strict';
+// Lists a project's Round Reports, newest first (sorted by the date and time in the file name).
+const fs = require('fs');
+const path = require('path');
+
+const NAME_RE = /^Round Report (\d{4}-\d{2}-\d{2}) (\d{2})(\d{2})\.md$/;
+
+function parseReport(text) {
+  const result = ((text.match(/\*\*Result:\*\*\s*(.+)/) || [, ''])[1]).trim();
+  const first = (result.match(/^.*?[.!?](?=\s|$)/) || [result])[0];
+  return {
+    result,
+    ok: /^OK/i.test(result),
+    cost: (text.match(/\*\*Estimated cost:\*\*\s*(\$[\d.,]+)/) || [, ''])[1],
+    round: (text.match(/^###\s+[^:\n]*:\s*Builder (\S+)/m) || [, ''])[1],
+    summary: first.slice(0, 140),
+  };
+}
+
+function listReports(projectDir, limit = 50) {
+  const rd = path.join(projectDir, 'notes', 'Reports');
+  let names = [];
+  try { names = fs.readdirSync(rd); } catch { return []; }
+  const rows = [];
+  for (const file of names) {
+    const m = file.match(NAME_RE);
+    if (!m) continue;
+    let text = '';
+    try { text = fs.readFileSync(path.join(rd, file), 'utf8'); } catch {}
+    rows.push({ file, stamp: `${m[1]} ${m[2]}:${m[3]}`, ...parseReport(text) });
+  }
+  rows.sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : 0));
+  return rows.slice(0, limit);
+}
+
+function selfTest() {
+  const f = [];
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'reports-'));
+  try {
+    const rd = path.join(dir, 'notes', 'Reports');
+    fs.mkdirSync(rd, { recursive: true });
+    fs.writeFileSync(path.join(rd, 'Round Report 2026-12-15 0900.md'), '**Result:** STOPPED. Build failed.\n');
+    fs.writeFileSync(path.join(rd, 'Round Report 2026-12-16 0143.md'), '**Result:** OK. Finished 1 round(s). More.\n**Estimated cost:** $0.48\n### 1: Builder R4\n');
+    fs.writeFileSync(path.join(rd, 'Round Report 2026-12-16 0100.md'), 'no result line at all');
+    fs.writeFileSync(path.join(rd, 'notes.txt'), 'ignored');
+    const r = listReports(dir);
+    if (r.length !== 3) f.push(`expected 3 reports, got ${r.length}`);
+    else {
+      if (r.map((x) => x.stamp).join() !== '2026-12-16 01:43,2026-12-16 01:00,2026-12-15 09:00') f.push('wrong order');
+      if (!r[0].ok || r[0].cost !== '$0.48' || r[0].round !== 'R4' || r[0].summary !== 'OK.') f.push('bad parse of newest report');
+      if (r[1].ok || r[1].summary !== '') f.push('malformed file not handled');
+      if (r[2].ok) f.push('STOPPED counted as ok');
+    }
+    if (listReports(path.join(dir, 'missing')).length !== 0) f.push('missing folder should give []');
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
+  return f;
+}
+
+module.exports = { listReports, selfTest };

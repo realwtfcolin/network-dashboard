@@ -1,0 +1,303 @@
+'use strict';
+// Runs Automation/run-round.mjs and npm install. Plain Node, no Electron.
+const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const { CONFIG } = require('./config');
+
+const MODELS = ['sonnet', 'opus', 'haiku'];
+const EFFORTS = ['low', 'medium', 'high'];
+const BAD = /["\r\n]/;
+const slugOf = (n) => String(n).replace(/[^a-z0-9]/gi, '_');
+
+// opts: { project, dryRun, rounds, builderModel, builderEffort, pmModel, pmEffort }; projects: array of discovered names.
+function buildRunArgs(opts, projects) {
+  if (!opts || typeof opts.project !== 'string' || !projects.includes(opts.project)) throw new Error('Unknown project.');
+  // General tasks run the fixed run-task.mjs; only a dry-run flag and a priority level may be passed, never user text.
+  if (opts.project === 'General tasks') {
+    const t = ['run-task.mjs'];
+    if (opts.dryRun) t.push('--dry-run');
+    if (opts.priority != null && opts.priority !== '') {
+      if (!['low', 'medium', 'high'].includes(opts.priority)) throw new Error('Bad priority value.');
+      t.push('--priority', opts.priority);
+    }
+    return t;
+  }
+  const args = ['run-round.mjs', '--project', opts.project];
+  if (opts.dryRun) args.push('--dry-run');
+  if (opts.priority != null && opts.priority !== '') {
+    if (!['auto', 'low', 'medium', 'high'].includes(opts.priority)) throw new Error('Bad priority value.');
+    args.push('--priority', opts.priority);
+  }
+  if (opts.rounds != null) {
+    const n = Number(opts.rounds);
+    if (!Number.isInteger(n) || n < 1 || n > CONFIG.MAX_ROUNDS) throw new Error('Bad rounds value.');
+    args.push('--rounds', String(n));
+  }
+  const pairs = [['builderModel', '--builder-model', MODELS], ['builderEffort', '--builder-effort', EFFORTS], ['pmModel', '--pm-model', MODELS], ['pmEffort', '--pm-effort', EFFORTS]];
+  for (const [k, flag, allowed] of pairs) {
+    if (opts[k] == null || opts[k] === '') continue;
+    if (!allowed.includes(opts[k])) throw new Error(`Bad value for ${flag}.`);
+    args.push(flag, opts[k]);
+  }
+  if (args.some((a) => BAD.test(a))) throw new Error('Argument contains a quote or newline.');
+  return args;
+}
+
+const jobs = new Map(); // key (project name, or 'install:<project>') -> { child, kind, project, stopped }
+const busy = (project) => (project == null ? jobs.size > 0 : jobs.has(project) || jobs.has('install:' + project) || jobs.has('deploy:' + project) || jobs.has('publish:' + project));
+
+let lastJob = null; // the job spawnJob just created (read right after the call)
+function lineSplit(onLine) {
+  let buf = '';
+  return {
+    push(chunk) { buf += chunk.toString('utf8'); const parts = buf.split(/\r?\n/); buf = parts.pop(); parts.forEach((l) => onLine(l)); },
+    flush() { if (buf) onLine(buf); buf = ''; },
+  };
+}
+
+function spawnJob(kind, cmd, args, cwd, onLine, onExit, project) {
+  const key = kind === 'install' ? 'install:' + project : kind === 'deploy' ? 'deploy:' + project : kind === 'publish' ? 'publish:' + project : project;
+  if (jobs.has(key)) throw new Error(`${project} already has a job running.`);
+  const child = spawn(cmd, args, { shell: false, windowsHide: true, cwd });
+  const job = { child, kind, project, stopped: false };
+  jobs.set(key, job);
+  lastJob = job;
+  const out = lineSplit(onLine), err = lineSplit(onLine);
+  child.stdout.on('data', (c) => out.push(c));
+  child.stderr.on('data', (c) => err.push(c));
+  let done = false;
+  const end = (code, msg) => { if (done) return; done = true; out.flush(); err.flush(); if (jobs.get(key) === job) jobs.delete(key); onExit({ code, error: msg }); };
+  child.on('error', (e) => end(-1, e.message));
+  child.on('close', (code) => end(code == null ? -1 : code));
+  return child.pid;
+}
+
+function startRun(opts, projects, automationDir, onLine, onExit) {
+  const args = buildRunArgs(opts, projects);
+  let ref = null;
+  const wrapped = (r) => {
+    const stopped = !!(ref && ref.stopped);
+    if (stopped || r.code === -1) { try { cleanupStopped(automationDir, slugOf(opts.project)); } catch {} }
+    onExit({ ...r, stopped });
+  };
+  const pid = spawnJob('run', 'node', args, automationDir, onLine, wrapped, opts.project);
+  ref = lastJob;
+  return pid;
+}
+
+// Fixed args for run-deploy.mjs: only a discovered project name, never other text.
+function buildDeployArgs(project, projects) {
+  if (typeof project !== 'string' || !projects.includes(project) || project === 'General tasks') throw new Error('Unknown project.');
+  if (BAD.test(project)) throw new Error('Argument contains a quote or newline.');
+  return ['run-deploy.mjs', '--project', project];
+}
+function startDeploy(project, projects, automationDir, onLine, onExit) {
+  const args = buildDeployArgs(project, projects);
+  const wrapped = (r) => {
+    try { fs.unlinkSync(path.join(automationDir, `.lock-${slugOf(project)}-deploy`)); } catch {}
+    onExit({ ...r, deploy: true });
+  };
+  return spawnJob('deploy', 'node', args, automationDir, onLine, wrapped, project);
+}
+
+// Publish live (Netlify): fixed two steps in the project folder, array args, no user text, never touches tokens.
+// projectInfo: [{ name, dir }] of discovered projects; onExit gets { code, publish: true, liveUrl }.
+function startPublish(project, projectInfo, onLine, onExit) {
+  const pub = require('./publish');
+  const p = (projectInfo || []).find((x) => x.name === project);
+  if (!p || project === 'General tasks' || BAD.test(project)) throw new Error('Unknown project.');
+  const seen = [];
+  let unlinked = false;
+  const feed = (l) => { seen.push(l); if (pub.looksUnlinked(l)) unlinked = true; onLine(l); };
+  const finish = (r) => {
+    let liveUrl = null;
+    if (r.code === 0) {
+      liveUrl = pub.findLiveUrl(seen);
+      onLine(liveUrl ? 'Live: ' + liveUrl : 'Published, but no live URL was found in the output.');
+      try { if (pub.ensureGitignore(p.dir)) onLine('Added .netlify to .gitignore.'); } catch (e) { onLine('Could not update .gitignore: ' + e.message); }
+    } else if (unlinked) onLine(pub.NOT_LINKED_MSG);
+    onExit({ ...r, publish: true, liveUrl });
+  };
+  let ref1 = null;
+  onLine('> Publish step 1 of 2: npm run build');
+  const pid = spawnJob('publish', 'cmd.exe', ['/c', 'npm', 'run', 'build'], p.dir, feed, (r1) => {
+    const stopped = !!(ref1 && ref1.stopped);
+    if (r1.code !== 0 || stopped) {
+      if (r1.code !== 0 && !stopped) onLine('The build failed, so nothing was published. Fix the build first.');
+      return finish(r1);
+    }
+    onLine('> Publish step 2 of 2: netlify deploy --prod --dir=dist');
+    try { spawnJob('publish', 'cmd.exe', ['/c', 'npx', 'netlify-cli', 'deploy', '--prod', '--dir=dist'], p.dir, feed, finish, project); }
+    catch (e) { finish({ code: -1, error: e.message }); }
+  }, project);
+  ref1 = lastJob;
+  return pid;
+}
+
+// Take offline: write an offline page into <project>/.netlify/offline (never dist) and deploy only that folder.
+function startOffline(project, projectInfo, onLine, onExit) {
+  const p = (projectInfo || []).find((x) => x.name === project);
+  if (!p || project === 'General tasks' || BAD.test(project)) throw new Error('Unknown project.');
+  const dir = path.join(p.dir, '.netlify', 'offline');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'index.html'), require('./sitestate').offlinePageHtml(project));
+  try { require('./publish').ensureGitignore(p.dir); } catch {}
+  onLine('> Take offline: netlify deploy --prod --dir=.netlify/offline');
+  return spawnJob('publish', 'cmd.exe', ['/c', 'npx', 'netlify-cli', 'deploy', '--prod', '--dir=.netlify/offline'], p.dir, onLine, (r) => onExit({ ...r, publish: true }), project);
+}
+
+// Only for a discovered project that has a package.json (projectInfo: [{ name, dir, hasPackage }]).
+function npmInstall(projectName, projectInfo, onLine, onExit) {
+  const p = projectInfo.find((x) => x.name === projectName && x.hasPackage);
+  if (!p) throw new Error('Unknown project or no package.json.');
+  return spawnJob('install', 'cmd.exe', ['/c', 'npm', 'install'], p.dir, onLine, onExit, projectName);
+}
+
+// ---- Stop: end the run and every process it started (Claude Code included), never by image name ----
+const PS_SCRIPT = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$($_.Name)" }';
+
+// text lines "pid,ppid,name" -> [{ pid, ppid, name }]
+function parseProcList(text) {
+  const out = [];
+  for (const l of String(text || '').split(/\r?\n/)) {
+    const m = l.trim().match(/^(\d+),(\d+),(.+)$/);
+    if (m) out.push({ pid: Number(m[1]), ppid: Number(m[2]), name: m[3] });
+  }
+  return out;
+}
+// Pure: every process below rootPid (the root itself is not included).
+function descendantsOf(list, rootPid) {
+  const found = [], seen = new Set([rootPid]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of list || []) if (!seen.has(p.pid) && seen.has(p.ppid)) { seen.add(p.pid); found.push(p); grew = true; }
+  }
+  return found;
+}
+// tasklist /FO CSV /NH text -> [{ name, pid }]
+function parseTasklist(text) {
+  const out = [];
+  for (const l of String(text || '').split(/\r?\n/)) { const m = l.match(/^"([^"]+)","(\d+)"/); if (m) out.push({ name: m[1], pid: Number(m[2]) }); }
+  return out;
+}
+// Pure: which of the listed processes are still alive.
+const leftovers = (listed, alive) => listed.filter((p) => alive.some((a) => a.pid === p.pid));
+
+const ex = (cmd, args, cb) => execFile(cmd, args, { windowsHide: true, maxBuffer: 8e6 }, (e, out) => cb(e, String(out || '')));
+
+function stopTree(pid, onLine, done) {
+  if (!Number.isInteger(pid) || pid <= 0) { onLine('Could not stop: bad process id.'); done(); return; }
+  ex('powershell.exe', ['-NoProfile', '-Command', PS_SCRIPT], (_e, out) => {
+    const kids = descendantsOf(parseProcList(out), pid);
+    ex('taskkill', ['/PID', String(pid), '/T', '/F'], () => {
+      setTimeout(() => ex('tasklist', ['/FO', 'CSV', '/NH'], (_e2, t) => {
+        const left = leftovers(kids, parseTasklist(t));
+        let n = left.length;
+        const finish = () => {
+          if (!left.length) onLine('Stopped: the run and Claude Code were ended.');
+          else left.forEach((p) => onLine(`Warning: process ${p.name} ${p.pid} may still be running.`));
+          done();
+        };
+        if (!n) return finish();
+        for (const p of left) ex('taskkill', ['/PID', String(p.pid), '/F'], () => { if (--n === 0) finish(); });
+      }), 1500);
+    });
+  });
+}
+
+// After a stop: delete the lock the killed script could not remove and leave a pause note.
+function cleanupStopped(automationDir, slug, now = new Date()) {
+  try { fs.unlinkSync(path.join(automationDir, `.lock-${slug}`)); } catch {}
+  const z = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())} ${z(now.getHours())}:${z(now.getMinutes())}`;
+  fs.writeFileSync(path.join(automationDir, `PAUSED-${slug}.txt`), `Stopped by Colin at ${stamp}. A partial round may exist; check the project before running again.\n`);
+}
+
+// Stop the dashboard's own run and everything under it; cleanup happens in the exit wrapper of startRun.
+function stopRun(project, onLine = () => {}, done = () => {}) {
+  const job = jobs.get(project) || jobs.get('deploy:' + project) || jobs.get('publish:' + project);
+  if (!job || (job.kind !== 'run' && job.kind !== 'deploy' && job.kind !== 'publish')) return false;
+  job.stopped = true;
+  stopTree(job.child.pid, onLine, done);
+  return true;
+}
+
+// Delete only that project's lock file (no process is touched).
+function clearLock(project, projects, automationDir) {
+  if (typeof project !== 'string' || !projects.includes(project)) throw new Error('Unknown project.');
+  try { fs.unlinkSync(path.join(automationDir, `.lock-${slugOf(project)}`)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
+
+// Stop a run started elsewhere: the pid comes from the lock file and must be node.exe.
+function stopExternal(project, projects, automationDir, onLine, done) {
+  if (typeof project !== 'string' || !projects.includes(project)) throw new Error('Unknown project.');
+  const slug = slugOf(project);
+  let txt = '';
+  try { txt = fs.readFileSync(path.join(automationDir, `.lock-${slug}`), 'utf8'); } catch { throw new Error('No run in progress for this project.'); }
+  const m = txt.trim().match(/^(\d+)\b/);
+  if (!m) throw new Error('The lock file has no process id.');
+  const pid = Number(m[1]);
+  ex('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], (_e, out) => {
+    const hit = parseTasklist(out).find((p) => p.pid === pid);
+    if (!hit || !/^node\.exe$/i.test(hit.name)) {
+      onLine(hit ? `Refused: process ${pid} is ${hit.name}, not node.exe.` : 'That run is already gone; clearing the stale lock.');
+      if (!hit) { try { cleanupStopped(automationDir, slug); } catch {} }
+      done();
+      return;
+    }
+    stopTree(pid, onLine, () => { try { cleanupStopped(automationDir, slug); } catch (e) { onLine('Could not write the pause file: ' + e.message); } done(); });
+  });
+}
+
+function selfTest() {
+  const f = [];
+  const P = ['Network Dashboard', 'Clip N Farm'];
+  const a = buildRunArgs({ project: 'Clip N Farm', dryRun: true, rounds: 1, builderModel: 'opus', pmEffort: 'low' }, P);
+  if (a.join('|') !== 'run-round.mjs|--project|Clip N Farm|--dry-run|--rounds|1|--builder-model|opus|--pm-effort|low') f.push('good args wrong: ' + a.join('|'));
+  const bad = (o, why) => { try { buildRunArgs(o, P); f.push('accepted ' + why); } catch {} };
+  const ta = buildRunArgs({ project: 'General tasks', dryRun: true, priority: 'high', builderModel: 'x"y' }, [...P, 'General tasks']);
+  if (ta.join('|') !== 'run-task.mjs|--dry-run|--priority|high') f.push('task args wrong: ' + ta.join('|'));
+  try { buildRunArgs({ project: 'General tasks', priority: 'max' }, [...P, 'General tasks']); f.push('accepted bad task priority'); } catch {}
+  if (buildRunArgs({ project: P[0], priority: 'auto' }, P).join('|') !== `run-round.mjs|--project|${P[0]}|--priority|auto`) f.push('auto priority args wrong');
+  try { buildRunArgs({ project: P[0], priority: 'max' }, P); f.push('accepted bad round priority'); } catch {}
+  bad({ project: 'Nope' }, 'unknown project');
+  bad({ project: 'Clip N Farm', builderModel: 'gpt' }, 'bad model');
+  bad({ project: 'Clip N Farm', pmEffort: 'max' }, 'bad effort');
+  bad({ project: 'Clip N Farm', rounds: 'x' }, 'bad rounds');
+  const Q = ['Bad "Q"', 'Bad\nNL'];
+  for (const q of Q) { try { buildRunArgs({ project: q }, [q]); f.push('accepted quote/newline name'); } catch {} }
+  try { npmInstall('Nope', [{ name: 'A', dir: '.', hasPackage: true }], () => {}, () => {}); f.push('npmInstall accepted unknown project'); } catch {}
+  try { npmInstall('A', [{ name: 'A', dir: '.', hasPackage: false }], () => {}, () => {}); f.push('npmInstall accepted project without package.json'); } catch {}
+  const tree = parseProcList('10,1,node.exe\r\n11,10,cmd.exe\r\n12,11,claude.exe\r\n20,1,claude.exe\r\nbad line');
+  if (descendantsOf(tree, 10).map((x) => x.pid).sort().join(',') !== '11,12') f.push('descendants wrong');
+  if (descendantsOf([], 10).length) f.push('descendants of empty list');
+  const alive = parseTasklist('"claude.exe","12","Console","1","9 K"\r\n"claude.exe","20","Console","1","9 K"');
+  if (leftovers(descendantsOf(tree, 10), alive).map((x) => x.pid).join() !== '12') f.push('leftovers wrong');
+  try {
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nd-stop-'));
+    fs.writeFileSync(path.join(dir, '.lock-X'), '1 t');
+    cleanupStopped(dir, 'X', new Date(2026, 0, 2, 3, 4));
+    if (fs.existsSync(path.join(dir, '.lock-X'))) f.push('lock not deleted');
+    if (!/^Stopped by Colin at 2026-01-02 03:04\./.test(fs.readFileSync(path.join(dir, 'PAUSED-X.txt'), 'utf8'))) f.push('pause text wrong');
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (e) { f.push('cleanup threw ' + e.message); }
+  try { stopExternal('Nope', P, '.', () => {}, () => {}); f.push('stopExternal accepted unknown project'); } catch {}
+  if (buildDeployArgs('Clip N Farm', P).join('|') !== 'run-deploy.mjs|--project|Clip N Farm') f.push('deploy args wrong');
+  for (const bad of ['Nope', 'General tasks', 'Clip N Farm" & calc']) { try { buildDeployArgs(bad, P); f.push('deploy accepted ' + bad); } catch {} }
+  // One job per project: two different projects may run, the same one twice is refused, stopping one leaves the other.
+  try {
+    const sleep = ['-e', 'setTimeout(()=>{},4000)'];
+    spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfA');
+    spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfB');
+    if (!busy('SelfA') || !busy('SelfB')) f.push('two projects not both busy');
+    try { spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfA'); f.push('same project started twice'); } catch {}
+    const a = jobs.get('SelfA'), b = jobs.get('SelfB');
+    jobs.delete('SelfA'); // as if A ended
+    if (!busy('SelfB')) f.push('stopping A affected B');
+    a.child.kill(); b.child.kill(); jobs.delete('SelfB');
+  } catch (e) { f.push('multi-job threw ' + e.message); }
+  return f;
+}
+
+module.exports = { buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };

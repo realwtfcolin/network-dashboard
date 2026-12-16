@@ -1,0 +1,92 @@
+'use strict';
+// IPC wiring for run buttons, console streaming, and pause clearing (Electron side).
+const { ipcMain } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { loadVault, paths } = require('./core/vault');
+const runner = require('./core/runner');
+const priority = require('./core/priority');
+const { parseLine } = require('./core/logparse');
+
+function register(getWin, getVault) {
+  const send = (ch, msg) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
+  const projects = () => loadVault(getVault()).projects;
+  const names = () => projects().map((p) => p.name);
+  const A = () => paths(getVault()).AUTOMATION;
+  const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
+
+  ipcMain.handle('run:start', (_e, raw) => safe(() => {
+    // Priority level -> the four override values (relative to each role's own default); buildRunArgs validates them.
+    const level = priority.migrate(raw && raw.level);
+    const v = loadVault(getVault()), role = (t) => v.agents.find((a) => a.title === t);
+    const isTask = !!(raw && raw.project === 'General tasks');
+    const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask ? undefined : raw && raw.rounds,
+      // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
+      ...(isTask ? { priority: level === 'auto' ? '' : level } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
+    const project = opts.project;
+    const pid = runner.startRun(opts, names(),A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project, dryRun: !!opts.dryRun }));
+    return { ok: true, pid };
+  }));
+  // Deploy: fixed script, only a discovered project name; the confirm happens in the renderer.
+  ipcMain.handle('deploy:start', (_e, project) => safe(() => {
+    const p = projects().find((x) => x.name === project);
+    if (!p || !p.deploy) throw new Error('This project has no Deploy setting.');
+    if (p.running) throw new Error('A round is running for this project.');
+    const pid = runner.startDeploy(project, names(), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project }));
+    return { ok: true, pid };
+  }));
+  // Publish live (Netlify): only where publish.can is true; the confirm happens in the renderer.
+  ipcMain.handle('publish:start', (_e, project) => safe(() => {
+    const all = projects(), p = all.find((x) => x.name === project);
+    if (!p || !p.publish || !p.publish.can) throw new Error('This project has no Netlify setup.');
+    if (p.deploy) throw new Error('This project uses the Deploy button.');
+    if (p.running || p.deploying) throw new Error('A round or deploy is running for this project.');
+    const pid = runner.startPublish(project, all.map((x) => ({ name: x.name, dir: x.dir })), (line) => send('run:line', { line, project, event: null }), (r) => send('run:exit', { ...r, project }));
+    return { ok: true, pid };
+  }));
+  // Take a published site offline / put it online (R5z55): same safety as Publish live; writes notes/Site State.md on success.
+  const siteJob = (project, mode) => {
+    const all = projects(), p = all.find((x) => x.name === project);
+    if (!p || !p.publish || !p.publish.can) throw new Error('This project has no Netlify setup.');
+    if (p.deploy) throw new Error('This project uses the Deploy button.');
+    if (p.running || p.deploying) throw new Error('A round or deploy is running for this project.');
+    const ss = require('./core/sitestate'), info = all.map((x) => ({ name: x.name, dir: x.dir }));
+    const line = (l) => send('run:line', { line: l, project, event: null });
+    const exit = (r) => {
+      if (r.code === 0 && !r.stopped) {
+        try { ss.writeSiteState(p.dir, mode); line(`Site state saved: ${mode}.`); } catch (e) { line('Could not save Site State: ' + e.message); }
+        line(mode === 'offline' ? 'Note: taking offline does not erase the site. It only replaces it with an offline page; that page is the only thing that stops traffic.' : 'Note: the site is live again with your latest build.');
+      }
+      send('run:exit', { ...r, project });
+    };
+    const pid = mode === 'offline' ? runner.startOffline(project, info, line, exit) : runner.startPublish(project, info, line, exit);
+    return { ok: true, pid };
+  };
+  ipcMain.handle('site:offline', (_e, project) => safe(() => siteJob(project, 'offline')));
+  ipcMain.handle('site:online', (_e, project) => safe(() => siteJob(project, 'live')));
+  const toConsole =(line, project) => send('run:line', { line, project: project || null, event: null });
+  ipcMain.handle('run:stop', (_e, project) => safe(() => {
+    if (typeof project !== 'string' || !names().includes(project)) throw new Error('Unknown project.');
+    return { ok: runner.stopRun(project, (l) => toConsole(l, project), () => send('vault:changed')) };
+  }));
+  // Run started outside the dashboard: pid from the lock file, only node.exe is stopped.
+  ipcMain.handle('run:stopExternal', (_e, project) => safe(() => {
+    runner.stopExternal(project, names(), A(), (l) => toConsole(l, project), () => send('vault:changed'));
+    return { ok: true };
+  }));
+
+  ipcMain.handle('run:clearLock', (_e, project) => safe(() => {
+    runner.clearLock(project, names(), A());
+    send('vault:changed');
+    return { ok: true };
+  }));
+
+  ipcMain.handle('run:clearPause', (_e, project) => safe(() => {
+    const p = projects().find((x) => x.name === project);
+    if (!p) throw new Error('Unknown project.');
+    fs.unlinkSync(path.join(A(), `PAUSED-${p.slug}.txt`));
+    return { ok: true };
+  }));
+}
+
+module.exports = { register };

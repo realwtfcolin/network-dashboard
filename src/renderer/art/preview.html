@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Network Dashboard art preview (R6a)</title>
+<link rel="stylesheet" href="../theme.css">
+<style>
+  body { margin: 0; padding: var(--space-5); background: var(--bg-grid); color: var(--text); font: var(--text-base)/1.45 var(--font); }
+  h1 { font-size: 18px; margin: 0 0 var(--space-2); }
+  h2 { font-size: var(--text-heading); font-variant: small-caps; letter-spacing: var(--heading-spacing); text-transform: lowercase; color: var(--muted); margin: var(--space-5) 0 var(--space-2); }
+  p, .lbl { color: var(--muted); font-size: var(--text-min); }
+  button { font: inherit; color: var(--text); background: var(--raised); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); cursor: pointer; }
+  button:hover { border-color: var(--purple-bright); }
+  .panel { background: var(--panel); border: var(--border-w) solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-panel); padding: var(--space-4); margin-bottom: var(--space-4); }
+  .panel.on-light { background: #F6F4FB; color: #1E1838; }
+  .panel.on-light .lbl { color: #5B5280; }
+  .grid { display: grid; grid-template-columns: 180px repeat(4, auto); gap: var(--space-2) var(--space-4); align-items: center; justify-items: start; }
+  .grid .avatar.running { filter: var(--glow-drop-gold); }
+  .swatches { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+  .sw { width: 128px; }
+  .chip { height: 40px; border-radius: var(--radius-sm); border: var(--border-w) solid var(--border); }
+  .sw .lbl { display: block; margin-top: var(--space-1); }
+  .scrollSample { height: 140px; width: 320px; overflow: auto; background: var(--raised); border: var(--border-w) solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); white-space: nowrap; }
+  .scrollSample div { padding: 2px 0; }
+</style>
+</head>
+<body>
+  <h1>Art preview: role badges and palette</h1>
+  <p>Every avatar at 24, 48 and 96 px, plus a running (gold ring) badge. Nothing here is wired into the app yet.</p>
+  <button id="themeBtn" type="button">Switch light / dark theme</button>
+
+  <h2>Avatars on dark</h2>
+  <div class="panel"><div class="grid" id="gridDark"></div></div>
+
+  <h2>Avatars on light</h2>
+  <div class="panel on-light"><div class="grid" id="gridLight"></div></div>
+
+  <h2>Palette (current theme)</h2>
+  <div class="panel"><div class="swatches" id="swatches"></div></div>
+
+  <h2>Scrollbar sample</h2>
+  <div class="panel"><div class="scrollSample" id="scrollSample"></div></div>
+
+  <script src="avatars.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

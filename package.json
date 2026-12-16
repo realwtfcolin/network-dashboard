@@ -1,0 +1,24 @@
+{
+  "name": "network-dashboard",
+  "productName": "Network Dashboard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Windows desktop dashboard for the Central Information Network: live agent graph, process walkthroughs, one-click automation runs.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "node scripts/check.mjs",
+    "package": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "local.colinsdome.networkdashboard",
+    "productName": "Network Dashboard",
+    "directories": { "output": "release" },
+    "files": ["main.js", "preload.js", "src/**/*", "package.json", "assets/**/*"],
+    "win": { "target": "portable", "icon": "assets/dashboard.ico", "artifactName": "Network Dashboard.${ext}" }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.0.0"
+  }
+}

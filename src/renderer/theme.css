@@ -1,0 +1,176 @@
+/* R6a: theme tokens from notes/Art Brief.md (sleek dark control room, purple and gold).
+   Not loaded by the app yet; R6b wires it into index.html and style.css. */
+
+:root {
+  color-scheme: dark;
+  /* Surfaces */
+  --bg: #0B0A14;
+  --panel: #14112A;
+  --raised: #1B1633;
+  --border: #3A3166;
+  /* Purple (agents, lines) */
+  --purple: #9C8AC8;
+  --purple-bright: #8B5CF6;
+  --lesson: #B388FF;
+  /* Gold (hub, highlights, current step) */
+  --gold: #F5C542;
+  --gold-light: #FFE08A;
+  /* Status */
+  --running: #4CAF50;
+  --cost: #EF5350;
+  --revenue: #66BB6A;
+  --warning: #FF9800;
+  --tasks: #29B6F6;
+  /* Projects (colors stay) */
+  --proj-clip-n-farm: #4CAF50;
+  --proj-network-dashboard: #FF6FA8;
+  /* Text (contrast at least 4.5:1 on --bg and --panel) */
+  --text: #EDE9FE;
+  --muted: #A59DC8;
+  --text-on-gold: #1A1400;
+
+  /* Shape */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-pill: 999px;
+  --border-w: 1px;
+  --line-w: 1.5px;
+  --line-live-w: 2px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type */
+  --font: system-ui, "Segoe UI", sans-serif;
+  --font-mono: Consolas, "Cascadia Mono", monospace;
+  --text-min: 13px;
+  --text-base: 14px;
+  --text-heading: 12px;
+  --heading-spacing: 0.12em;
+
+  /* Shadows and glow (glow only on active and selected items) */
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 0 24px rgba(0, 0, 0, 0.35);
+  --shadow-raised: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --glow-gold: 0 0 10px rgba(245, 197, 66, 0.55);
+  --glow-purple: 0 0 10px rgba(139, 92, 246, 0.55);
+  --glow-drop-gold: drop-shadow(0 0 6px rgba(245, 197, 66, 0.6));
+  --glow-drop-purple: drop-shadow(0 0 6px rgba(139, 92, 246, 0.6));
+
+  /* Lines (graph) */
+  --line: rgba(156, 138, 200, 0.55);
+  --line-end: rgba(139, 92, 246, 0.85);
+  --line-live: #B9A6FF;
+
+  /* Background grid (CSS only, very low contrast) */
+  --grid-color: rgba(156, 138, 200, 0.06);
+  --grid-size: 32px;
+  --bg-grid:
+    linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+    radial-gradient(ellipse at 50% 40%, #16122B 0%, var(--bg) 70%);
+
+  /* Scrollbars */
+  --sb-size: 10px;
+  --sb-track: var(--panel);
+  --sb-thumb: #3A3166;
+  --sb-thumb-hover: #8B5CF6;
+  --sb-thumb-active: #F5C542;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 240ms;
+}
+
+/* Light theme: chosen explicitly, or by the system when no theme is set. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F6F4FB;
+  --panel: #FFFFFF;
+  --raised: #F0ECFA;
+  --border: #D4CCEB;
+  --purple: #6E5AA8;
+  --purple-bright: #6D28D9;
+  --lesson: #7C4DDB;
+  --gold: #C99A1E;
+  --gold-light: #F5C542;
+  --text: #1E1838;
+  --muted: #5B5280;
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(58, 49, 102, 0.06);
+  --shadow-raised: 0 4px 14px rgba(58, 49, 102, 0.15);
+  --shadow-modal: 0 16px 48px rgba(58, 49, 102, 0.25);
+  --line: rgba(110, 90, 168, 0.5);
+  --line-end: rgba(109, 40, 217, 0.8);
+  --line-live: #6D28D9;
+  --grid-color: rgba(110, 90, 168, 0.08);
+  --bg-grid:
+    linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+    var(--bg);
+  --sb-track: #EEEAF8;
+  --sb-thumb: #B9AEE0;
+  --sb-thumb-hover: #8B5CF6;
+  --sb-thumb-active: #C99A1E;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #F6F4FB;
+    --panel: #FFFFFF;
+    --raised: #F0ECFA;
+    --border: #D4CCEB;
+    --purple: #6E5AA8;
+    --purple-bright: #6D28D9;
+    --lesson: #7C4DDB;
+    --gold: #C99A1E;
+    --gold-light: #F5C542;
+    --text: #1E1838;
+    --muted: #5B5280;
+    --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(58, 49, 102, 0.06);
+    --shadow-raised: 0 4px 14px rgba(58, 49, 102, 0.15);
+    --shadow-modal: 0 16px 48px rgba(58, 49, 102, 0.25);
+    --line: rgba(110, 90, 168, 0.5);
+    --line-end: rgba(109, 40, 217, 0.8);
+    --line-live: #6D28D9;
+    --grid-color: rgba(110, 90, 168, 0.08);
+    --bg-grid:
+      linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+      var(--bg);
+    --sb-track: #EEEAF8;
+    --sb-thumb: #B9AEE0;
+    --sb-thumb-hover: #8B5CF6;
+    --sb-thumb-active: #C99A1E;
+  }
+}
+
+/* R6a-2b: custom scrollbars for every scroll area (page, panels, console, lists, modals).
+   Chromium ignores ::-webkit-scrollbar rules once scrollbar-color is set, so the standard
+   properties are only a fallback for engines without the webkit pseudo-elements. */
+::-webkit-scrollbar { width: var(--sb-size); height: var(--sb-size); }
+::-webkit-scrollbar-track { background: var(--sb-track); }
+::-webkit-scrollbar-thumb {
+  background: var(--sb-thumb);
+  border: 2px solid var(--sb-track);
+  border-radius: var(--radius-pill);
+  min-height: 24px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--sb-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background: var(--sb-thumb-active); }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: var(--sb-track); }
+
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; }
+}

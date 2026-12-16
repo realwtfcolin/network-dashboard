@@ -1,0 +1,17 @@
+# dependencies and build output
+node_modules
+dist
+release
+
+# project-management files: NOT part of the app repo
+TWEAKS.md
+DASHBOARD_SPEC.md
+notes/
+
+# OS/editor junk
+Thumbs.db
+node_modules/
+dist/
+*.log
+.env
+.netlify/

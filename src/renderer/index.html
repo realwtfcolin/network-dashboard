@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Network Dashboard</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <h1>Network Dashboard</h1>
+  <span id="vaultPath"></span>
+  <span class="spacer"></span>
+  <button id="fit" title="Reset zoom and pan">Fit</button>
+  <span id="runProgress"></span>
+  <button id="needChip" class="needChip" title="Review the handoffs that need your OK" hidden></button>
+  <span class="tbSep"></span>
+  <button id="talkBtn" title="Type a change for a project">Talk</button>
+  <button id="checkBtn" title="Check that everything the dashboard needs is ready"><span id="checkIcon" class="checkIcon wait" aria-hidden="true"></span>Check status</button>
+  <button id="stopAll" class="danger" hidden>Stop</button>
+  <button id="runAll" title="Run one round for every project with work">Run all</button>
+  <span class="tbSep"></span>
+  <span id="loadMeter" title="A simulated measure: more runs at once means more of your usage is being used."><span id="loadBar"><span id="loadFill"></span></span><span id="loadLabel">Idle</span><span id="loadCount" hidden></span></span>
+  <span class="tbSep"></span>
+  <span id="usageMeter"><span id="usageNone" hidden>Usage: not reported</span><span class="um"><b>5h</b><span class="umBar"><span id="usage5"></span></span></span><span class="um"><b>Week</b><span class="umBar"><span id="usageW"></span></span></span><span id="usagePlan" class="umPlan" hidden></span><span id="usageOld" hidden>(old)</span></span>
+  <span class="tbSep"></span>
+  <span id="status">Loading...</span>
+  <span class="tbSep"></span>
+  <span id="updated"></span>
+</header>
+<aside id="left"><h2>Projects</h2><div id="projects"></div></aside>
+<main id="center">
+  <svg id="graph" tabindex="0"></svg>
+  <div id="tip" hidden></div>
+  <div id="gctl"><div class="gcol"><button id="follow" class="gicon" aria-label="Follow the action" title="Follow the action" aria-pressed="true"></button><button id="jump" class="gicon act" aria-label="Jump to the current action" title="Jump to the current action" disabled></button></div><div class="gcol"><button id="motion" class="gicon" aria-label="Fluid or static nodes" title="Fluid: nodes drift" aria-pressed="false"></button><button id="reorg" class="gicon act" aria-label="Reorganize all nodes" title="Reorganize all nodes"></button></div></div>
+</main>
+<div id="rightCol">
+<aside id="right">
+  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="settingsBtn" title="Settings">Settings</button></div>
+  <div id="paneMain"><div id="needBanner" hidden></div><div id="overview"></div></div>
+  <div id="paneReports" hidden></div>
+  <div id="histHandle" class="recentHandle"></div><div id="histBox"></div></section>
+  <section id="colSt"><div id="now"></div></section>
+</aside>
+<section id="console" class="collapsed">
+  <div id="consoleBar"><button id="consoleToggle">Console</button><button id="consoleCopy">Copy</button><button id="consoleClear">Clear</button><label class="cfilter">Show <select id="consoleFilter" aria-label="Console project filter"><option value="">All</option></select></label><span id="consoleNote" class="warnText"></span></div>
+  <pre id="consoleBody">Run output will appear here.</pre>
+</section>
+</div>
+<div id="hLeft" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Projects panel" title="Drag to resize. Double-click to reset."></div><div id="hRight" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize right panel" title="Drag to resize. Double-click to reset."></div><div id="hSplit" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Overview and Status columns" title="Drag to resize. Double-click to reset."></div><div id="hConsole"class="handle hy" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize console" title="Drag to resize. Double-click to reset."></div>
+<div id="settingsModal" class="ovl" hidden><div class="modal"><h3>Settings</h3><div class="muted">Vault folder</div><div id="settingsVault"></div><div class="settingsRow"><label><input type="checkbox" id="alertOn" checked> Play a sound when a run finishes</label></div><div class="settingsRow"><label>Volume <input type="range" id="alertVol" min="0" max="100" value="60"></label> <button id="alertTest">Test sound</button></div><div class="settingsRow"><button id="layoutReset">Reset layout</button></div><div class="modalBtns"><button id="settingsChoose">Change vault folder...</button><button id="settingsClose">Close</button></div></div></div>
+<script src="art/avatars.js"></script>
+<script src="nodeart.js"></script>
+<script src="../core/layout.js"></script>
+<script src="../core/load.js"></script>
+<script src="../core/usage.js"></script>
+<script src="../core/density.js"></script>
+<script src="../core/rolequeue.js"></script>
+<script src="../core/tidy.js"></script>
+<script src="../core/physics.js"></script>
+<script src="../core/motionmode.js"></script>
+<script src="../core/chips.js"></script>
+<script src="../core/prioview.js"></script>
+<script src="../core/activity.js"></script>
+<script src="../core/checklist.js"></script>
+<script src="../core/queued.js"></script>
+<script src="../core/setupview.js"></script>
+<script src="../core/nothing.js"></script>
+<script src="../core/bannerart.js"></script>
+<script src="../core/runsummary.js"></script>
+<script src="../core/handoffrun.js"></script>
+<script src="../core/banner.js"></script>
+<script src="../core/money.js"></script>
+<script src="../core/waiting.js"></script>
+<script src="../core/panes.js"></script>
+<script src="follow.js"></script>
+<script src="runnerart.js"></script>
+<script src="graph.js"></script>
+<script src="tags.js"></script>
+<script src="pendfx.js"></script>
+<script src="panels.js"></script>
+<script src="recentchanges.js"></script>
+<script src="recentui.js"></script>
+<script src="nowui.js"></script>
+<script src="fixui.js"></script>
+<script src="popover.js"></script>
+<script src="../core/nowork.js"></script>
+<script src="runui.js"></script>
+<script src="obsui.js"></script>
+<script src="talkui.js"></script>
+<script src="setupui.js"></script>
+<script src="handoffsui.js"></script>
+<script src="reportsui.js"></script>
+<script src="alert.js"></script>
+<script src="../core/splitdrag.js"></script>
+<script src="splitdrag.js"></script>
+<script src="resize.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
