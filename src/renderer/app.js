@@ -69,13 +69,15 @@
     if (first) { Resize.init(d.layout); $('layoutReset').addEventListener('click', () => Resize.reset()); }
     if (first && d.panels && d.panels.consoleCollapsed === false) $('console').classList.remove('collapsed');
     RunUI.setData(d);
+    if (window.NightlyUI) NightlyUI.setData(d);
     NowUI.setHandoffs(d.handoffs);
     FixUI.setData(d, () => load());
     ReportsUI.setData(d);
     RecentUI.setData(d);
+    if (window.HistRuns) HistRuns.setData(d);
     Popover.setData(d, (a, b) => Graph.select(a, b));
     $('vaultPath').textContent = d.vaultPath;
-    $('status').textContent = `${d.agents.length} agents, ${d.projects.length} projects`;
+    $('status').textContent = `${d.agents.length} roles, ${d.projects.filter((p) => !p.general && p.name !== 'Central Information Network').length} projects`;
     $('updated').textContent = 'updated ' + new Date().toLocaleTimeString('en-GB');
     RunAlert.update(d);
     const ld = Load.loadLevel(d.projects.filter((p) => p.running).length);
@@ -84,6 +86,7 @@
     $('loadLabel').textContent = ld.label;
     $('loadCount').hidden = ld.count < 1;
     $('loadCount').textContent = ld.count + ' running';
+    if (window.UsageChart) window.UsageChart.setPoints(d.usagePoints);
     const uv = Usage.usageView(d.usage, Date.now());
     const um = $('usageMeter');
     um.title = uv.tooltip;
@@ -97,6 +100,7 @@
     $('usagePlan').hidden = !(d.usage && uv.planLabel);
     $('usage5').style.width = uv.five + '%'; $('usage5').style.background = uv.color5;
     $('usageW').style.width = uv.week + '%'; $('usageW').style.background = uv.colorWeek;
+    if (window.UsageChart && window.UsageChart.decorate) window.UsageChart.decorate(d.usagePoints);
     Graph.render(d, d.config);
     refreshPanels();
     FixUI.autoOpen();
@@ -116,6 +120,5 @@
   });
   window.api.onVaultChanged(load);
   ObsUI.init();
-  TalkUI.init(() => data);
   load();
 })();

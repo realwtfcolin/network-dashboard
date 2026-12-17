@@ -24,7 +24,7 @@ async function ensureVault() {
   if (vaultPath && isVault(vaultPath)) return vaultPath;
   vaultPath = findVault(__dirname, s.vault);
   if (vaultPath) return vaultPath;
-  const r = await dialog.showOpenDialog(win, { title: 'Choose the vault folder (the one that contains Projects/Central Information Network)', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: 'Choose the vault folder (the one that contains Claude)', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0] || !isVault(r.filePaths[0])) return null;
   vaultPath = r.filePaths[0];
   writeSettings({ ...s, vault: vaultPath });
@@ -141,7 +141,7 @@ ipcMain.handle('priority:set', (_e, project, level) => {
 });
 
 ipcMain.handle('vault:choose', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Choose the vault folder (the one that contains Projects/Central Information Network)', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: 'Choose the vault folder (the one that contains Claude)', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0] || !isVault(r.filePaths[0])) return { ok: false };
   vaultPath = r.filePaths[0];
   writeSettings({ ...readSettings(), vault: vaultPath });
@@ -195,8 +195,11 @@ function createWindow() {
 }
 
 require('./src/main-run').register(() => win, () => vaultPath);
+require('./src/main-reattach').register(() => win, () => vaultPath);
 require('./src/main-setup').register(() => win, () => vaultPath);
-require('./src/main-talk').register(() => win, () => vaultPath);
+require('./src/main-tasks').register(() => win, () => vaultPath);
+require('./src/main-runlog').register(() => win, () => vaultPath);
+require('./src/main-usage').register(() => win, () => vaultPath);
 require('./src/main-handoff').register(() => vaultPath, () => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); });
 app.whenReady().then(createWindow);
 const closeAll = () => { try { require('./src/core/runner').stopRun(); } catch {} closeWatchers(); clearInterval(liveTimer); liveTimer = null; clearInterval(pollTimer); pollTimer = null; };

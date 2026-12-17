@@ -34,7 +34,38 @@ function register(getWin, getVault) {
 
   ipcMain.handle('setup:check', () => safe(() => ({ ok: true, rows: setup.checkSetup(getVault()) })));
 
-  ipcMain.handle('setup:fix', (_e, name) => safe(() => {
+  // V1.0.23: read-only git facts for the startup gate (nothing is committed or pushed).
+  ipcMain.handle('setup:git', () => safe(() => {
+    // V1.0.29-5: only checks that Git is installed; repo, remote and tree checks run per project (setup:projgit).
+    const cp = require('child_process');
+    let v; try { v = cp.spawnSync('git', ['--version'], { shell: false, windowsHide: true, encoding: 'utf8', timeout: 4000 }); } catch { v = { status: -1 }; }
+    return { ok: true, facts: { installed: v.status === 0 } };
+  }));
+
+  // V1.0.29: read-only per-project git facts (own repo = the project folder is the repo top level).
+  ipcMain.handle('setup:projgit', () => safe(() => {
+    const cp = require('child_process');
+    const git = (dir, args) => { try { return cp.spawnSync('git', args, { cwd: dir, shell: false, windowsHide: true, encoding: 'utf8', timeout: 4000 }); } catch { return { status: -1 }; } };
+    const norm = (p) => path.resolve(String(p || '')).replace(/\\/g, '/').toLowerCase();
+    const list = projects().filter((p) => !p.general).map((p) => {
+      const top = git(p.dir, ['rev-parse', '--show-toplevel']);
+      const isRepo = top.status === 0 && norm(String(top.stdout).trim()) === norm(p.dir);
+      const url = isRepo ? git(p.dir, ['remote', 'get-url', 'origin']) : null;
+      const por = isRepo ? git(p.dir, ['status', '--porcelain']) : null;
+      return { name: p.name, dir: p.dir, isRepo, hasRemote: !!(url && url.status === 0 && String(url.stdout).trim()), dirty: !!(por && String(por.stdout || '').trim()) };
+    });
+    return { ok: true, list };
+  }));
+
+  // Opens a folder in Explorer, only inside the vault.
+  ipcMain.handle('open:folder', (_e, dir) => safe(() => {
+    const rel = path.relative(getVault(), String(dir || ''));
+    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    shell.openPath(String(dir));
+    return { ok: true };
+  }));
+
+  ipcMain.handle('setup:fix',(_e, name) => safe(() => {
     const info = projects().map((p) => ({ name: p.name, dir: p.dir, hasPackage: fs.existsSync(path.join(p.dir, 'package.json')) }));
     const pid = runner.npmInstall(name, info, (line) => send('run:line', { line, project: name, event: parseLine(line) }), (r) => send('run:exit', { ...r, project: name, dryRun: false, install: true }));
     return { ok: true, pid };
@@ -42,7 +73,7 @@ function register(getWin, getVault) {
 
   ipcMain.handle('setup:openClaude', () => safe(() => {
     const args = setup.openClaudeArgs(getVault());
-    const child = spawn('cmd.exe', args, { shell: false, detached: true, stdio: 'ignore', windowsHide: false });
+    const child = spawn('cmd.exe', args, { shell: false, detached: true, stdio: 'ignore', windowsHide: false }); // visible-window: opens Claude Code on purpose
     child.on('error', () => {});
     child.unref();
     return { ok: true };
@@ -59,6 +90,39 @@ function register(getWin, getVault) {
     if (!url.startsWith('obsidian://')) throw new Error('Only obsidian:// links are allowed.');
     shell.openExternal(url);
     return { ok: true };
+  }));
+
+  // GitHub repo link and fetch from a project card (github.com https only; fetch only inside the vault).
+  ipcMain.handle('open:repo', (_e, url) => safe(() => {
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(String(url || ''))) throw new Error('Only github.com repo links can be opened.');
+    shell.openExternal(url);
+    return { ok: true };
+  }));
+  ipcMain.handle('gh:refresh', (_e, dir) => safe(() => {
+    const rel = path.relative(getVault(), String(dir || ''));
+    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    return { ok: true, gh: require('./core/githubstatus').fetch(dir) };
+  }));
+
+  ipcMain.handle('gh:push', (_e, dir) => safe(() => {
+    const rel = path.relative(getVault(), String(dir || ''));
+    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    return require('./core/githubstatus').push(dir);
+  }));
+
+  // V1.0.35: only on click; local add + commit, refused while a run holds the project lock.
+  ipcMain.handle('gh:commit', (_e, dir, message) => safe(() => {
+    const rel = path.relative(getVault(), String(dir || ''));
+    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    const p = projects().find((x) => path.resolve(x.dir) === path.resolve(dir));
+    const gc = require('./core/gitcommit');
+    const r = gc.commit(dir, message, !!(p && (p.running || runner.busy(p.name))));
+    return { ...r, gh: require('./core/githubstatus').fetch(dir) };
+  }));
+  ipcMain.handle('gh:changed', (_e, dir) => safe(() => {
+    const rel = path.relative(getVault(), String(dir || ''));
+    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    return require('./core/gitcommit').status(dir);
   }));
 
   // Live URL link from a project card: https on netlify.app only.
@@ -78,7 +142,8 @@ function register(getWin, getVault) {
   ipcMain.handle('report:list', (_e, name) => safe(() => {
     const p = projects().find((x) => x.name === name);
     if (!p) throw new Error('Unknown project.');
-    return { ok: true, reports: reports.listReports(p.dir) };
+    let tw = ''; try { tw = fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'); } catch { /* none */ }
+    return { ok: true, rounds: require('./core/roundid').roundsIn(tw), reports: reports.listReports(p.dir) };
   }));
 
   // Appends one failure line to that project's notes/Inbox.md (the only vault write of this feature).

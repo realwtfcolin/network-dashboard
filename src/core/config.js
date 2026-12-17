@@ -6,7 +6,7 @@ const CONFIG = {
   DOT_MS: 1600,         // one trip of the animated dot
   LIVE_POLL_MS: 1000,   // run-log tail and lock check
   MAX_ROUNDS: 10,
-  STARTUP_PROMPT: 'Read CLAUDE.md and Projects/Central Information Network/Claude Home.md first. Then list every project under Projects with its CURRENT ROUND and its number of new pending changes, mention any PAUSED files and any Open lines in Handoffs addressed to Colin, and wait for my instructions. Follow the Token Efficiency Rules.',
+  STARTUP_PROMPT: 'Read CLAUDE.md and Claude/Claude Home.md first. Then list every project under Projects with its CURRENT ROUND and its number of new pending changes, mention any PAUSED files and any Open lines in Handoffs addressed to Colin, and wait for my instructions. Follow the Token Efficiency Rules.',
   NOW_REFRESH_MS: 10000, // refresh of the elapsed time in the Right now panel
   CONSOLE_MAX_LINES: 2000,
   REFRESH_POLL_MS: 5000, // backup check for vault changes if a watcher drops an event

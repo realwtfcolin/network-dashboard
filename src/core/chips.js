@@ -23,18 +23,20 @@
     else p.setAttribute('fill', color || '#7DF9C8');
     return s;
   }
-  // R5z44: Low star (five points), Medium lightning bolt, High plain diamond. Auto returns null (own icon).
+  // R5z58: one lightning-bolt family counted by level (Low 1, Medium 2, High 3). Auto returns null (own icon).
+  const BOLT = 'M9.5 1L3 9H7.5L6.5 15L13 7H8.5Z';
   const LEVEL_SHAPES = {
-    low: { d: 'M8 1.2L9.9 5.9L14.9 6.2L11 9.4L12.3 14.3L8 11.6L3.7 14.3L5 9.4L1.1 6.2L6.1 5.9Z', color: '#7DF9C8', label: 'Low' },
-    medium: { d: 'M9.5 1L3 9H7.5L6.5 15L13 7H8.5Z', color: '#F5C542', label: 'Medium' },
-    high: { d: 'M8 1L14 8L8 15L2 8Z', color: '#FF6B9A', label: 'High' },
+    low: { n: 1, color: '#7DF9C8', label: 'Low' },
+    medium: { n: 2, color: '#F5C542', label: 'Medium' },
+    high: { n: 3, color: '#FF6B9A', label: 'High' },
   };
   const levelKey = (l) => { const k = String(l || '').trim().toLowerCase(); return LEVEL_SHAPES[k] ? k : null; };
   function levelIcon(level, opts) {
     const k = levelKey(level); if (!k) return null;
-    const L = LEVEL_SHAPES[k], s = svg('svg', { viewBox: '0 0 16 16', width: 16, height: 16, class: 'lIcon', 'aria-hidden': 'false', role: 'img' });
+    const L = LEVEL_SHAPES[k], w = 9 * (L.n - 1) + 10, col = opts && opts.dim ? '#6b6585' : L.color;
+    const s = svg('svg', { viewBox: `0 0 ${w} 16`, width: w, height: 16, class: 'lIcon', 'aria-hidden': 'false', role: 'img' });
     svg('title', {}, s).textContent = L.label;
-    svg('path', { d: L.d, fill: opts && opts.dim ? '#6b6585' : L.color, stroke: opts && opts.dim ? '#6b6585' : L.color, 'stroke-width': '1.4', 'stroke-linejoin': 'round' }, s);
+    for (let i = 0; i < L.n; i++) svg('path', { d: BOLT, transform: `translate(${i * 9 - 3} 0)`, fill: col, stroke: col, 'stroke-width': '1', 'stroke-linejoin': 'round' }, s);
     return s;
   }
   function effortBars(effort, color) {
@@ -61,9 +63,8 @@
     eq(effortLevel('low'), 1, 'low'); eq(effortLevel('Medium'), 2, 'medium'); eq(effortLevel('HIGH'), 3, 'high');
     eq(effortLevel('x'), 0, 'unknown effort'); eq(effortLevel(null), 0, 'missing effort');
     for (const k of ['haiku', 'sonnet', 'opus', 'dot']) if (!SHAPES[k]) f.push('no shape for ' + k);
-    const ds = ['low', 'medium', 'high'].map((k) => LEVEL_SHAPES[k].d);
-    if (new Set(ds).size !== 3) f.push('level shapes not distinct');
-    if (ds.some((d) => Object.values(SHAPES).includes(d))) f.push('level shape equals a model shape');
+    ['low', 'medium', 'high'].forEach((k, i) => eq(LEVEL_SHAPES[k].n, i + 1, 'bolt count ' + k));
+    eq(levelKey('Medium'), 'medium', 'level case medium');
     eq(levelKey('HIGH'), 'high', 'level case'); eq(levelKey('auto'), null, 'auto level'); eq(levelKey('x'), null, 'unknown level'); eq(levelKey(), null, 'missing level');
     return f;
   }

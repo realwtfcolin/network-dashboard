@@ -15,12 +15,18 @@ const HandoffsUI = (() => {
     $('tabMain').classList.toggle('on', !rep); $('tabReports').classList.toggle('on', rep);
   }
 
+  let lastCount = 0;
   function render(data) {
-    const needs = data.handoffs.filter((x) => x.status === 'open' && x.needsColin);
+    const n = OwnerInbox.ownerItems(data.handoffs).count;
     const chip = $('needChip');
-    chip.hidden = !needs.length;
-    chip.textContent = `${needs.length} need your OK`;
-    chip.style.background = data.config.COLORS.needs.color;
+    chip.hidden = false;
+    chip.classList.toggle('empty', !n);
+    $('needCount').textContent = String(n);
+    $('needCount').hidden = !n;
+    chip.title = 'Owner Inbox';
+    chip.setAttribute('aria-label', n ? `Owner Inbox, ${n} waiting on you` : 'Owner Inbox');
+    if (n > lastCount) { chip.classList.remove('pulse'); void chip.offsetWidth; chip.classList.add('pulse'); }
+    lastCount = n;
   }
 
   function initSettings(getVault, onChoose) {

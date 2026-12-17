@@ -26,7 +26,7 @@ function checkSetup(vault, run = tool) {
   if (!vaultOk) return rows;
   const P = paths(vault);
   add('claudemd', 'Root CLAUDE.md', has(path.join(vault, 'CLAUDE.md')), 'CLAUDE.md');
-  add('home', 'Claude Home note', has(path.join(P.BRAIN, 'Claude Home.md')), 'Projects/Central Information Network/Claude Home.md');
+  add('home', 'Claude Home note', has(path.join(P.BRAIN, 'Claude Home.md')), 'Claude/Claude Home.md');
   add('runround', 'Automation/run-round.mjs', has(path.join(P.AUTOMATION, 'run-round.mjs')), 'Automation/run-round.mjs');
   for (const [id, label, cmd] of [['node', 'Node available', 'node'], ['claude', 'Claude Code available', 'claude']]) {
     try { add(id, label, true, run(cmd, ['--version'])); } catch (e) { add(id, label, false, `${cmd} --version failed`); }
@@ -54,8 +54,8 @@ function selfTest() {
   try {
     const mk = (...p) => fs.mkdirSync(path.join(tmp, ...p), { recursive: true });
     const wr = (rel, t = 'x') => fs.writeFileSync(path.join(tmp, ...rel.split('/')), t);
-    mk('Projects', 'Central Information Network', 'Agents'); mk('Projects', 'Central Information Network', 'Automation'); mk('Projects', 'Demo');
-    wr('CLAUDE.md'); wr('Projects/Central Information Network/Claude Home.md'); wr('Projects/Central Information Network/Automation/run-round.mjs');
+    mk('Claude', 'Agents'); mk('Claude', 'Automation'); mk('Projects', 'Demo');
+    wr('CLAUDE.md'); wr('Claude/Claude Home.md'); wr('Claude/Automation/run-round.mjs');
     wr('Projects/Demo/package.json', '{}'); wr('Projects/Demo/TWEAKS.md', '**CURRENT ROUND: R1**');
     const ok = () => '1.0.0';
     let rows = checkSetup(tmp, ok);

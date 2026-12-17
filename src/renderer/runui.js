@@ -42,7 +42,7 @@ const RunUI = (() => {
     const s = paneState[name], run = s.end == null;
     const dot = h('span', 'pdot' + (run ? ' on' : s.ok ? ' ok' : ' bad'));
     const pname = h('b', 'pname', name); pname.style.color = colorOf(name);
-    const head = h('div', 'phead', dot, pname, h('span', 'pround', s.round ? `Round ${s.round}` : ''), h('span', 'ptime', Panes.clock((s.end || Date.now()) - s.start)));
+    const head = h('div', 'phead', dot, pname, h('span', 'pround', (() => { const pr = data && data.projects.find((x) => x.name === name); return (pr && pr.roundNum) || 'Round: N/A'; })()), h('span', 'ptime', Panes.clock((s.end || Date.now()) - s.start)));
     if (run) { const b = h('button', 'pstop', 'Stop'); b.addEventListener('click', () => stop(name)); head.append(b); }
     else { head.append(h('span', 'pres', s.ok ? 'Finished OK' : 'Failed')); const x = h('button', 'pclose', '×'); x.title = 'Close this pane'; x.addEventListener('click', () => { s.closed = true; renderConsole(); }); head.append(x); }
     const pb = h('div', 'pbody'); pb.dataset.pane = name;
@@ -131,13 +131,23 @@ const RunUI = (() => {
     if (on) running.add(name); else running.delete(name);
     paneBusy(name, on, exitOk.get(name));
     $('stopAll').hidden = !running.size;
-    $('runAll').disabled = !!allMode;
+    if ($('runAll')) $('runAll').disabled = !!allMode;
     updateNote();
     ctx.refresh();
   }
+  // V1.0.23: every run entry (Run round, Test run, task, handoff, nightly) passes here; locked until the startup gate opens.
+  const gateOpen = () => typeof SetupUI === 'undefined' || SetupUI.gate().unlocked;
+  const gateLine = () => (typeof SetupUI === 'undefined' ? '' : SetupUI.gate().line);
+  function paintGate() {
+    const el = $('gateLine'), open = gateOpen();
+    if (el) { el.textContent = open ? '' : gateLine(); el.hidden = open; el.classList.toggle('bad', !open && !!SetupUI.gate().failed.length); }
+    if (data && ctx) ctx.refresh();
+  }
+  document.addEventListener('gate:change', paintGate);
   async function runOne(opts) {
     const name = opts.project;
     if (running.has(name)) return null;
+    if (!gateOpen()) { openConsole(); addLine(gateLine(), name); return null; }
     if (opts.level) startLevels.set(name, opts.level);
     const sp = data && data.projects.find((x) => x.name === name);
     startCaps.set(name, opts.level === 'auto' && sp && sp.autoCaption ? sp.autoCaption : '');
@@ -147,6 +157,7 @@ const RunUI = (() => {
     addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run next task' : 'Run round'}`, name);
     if (window.RunAlert) RunAlert.markDry(name, !!opts.dryRun);
     setBusy(name, true);
+    if (!opts.dryRun && window.api.usagePreview) { try { const pv = await window.api.usagePreview(name); if (pv && pv.ok) addLine(pv.text, name); } catch {} }
     const r = await window.api.runStart(opts);
     if (!r.ok) { addLine('Could not start: ' + r.error, name); setBusy(name, false); return { code: -1 }; }
     return new Promise((res) => { waiters.set(name, res); });
@@ -231,7 +242,7 @@ const RunUI = (() => {
   // Level the Build step will use: the chosen level, or under Auto the round's recommended level (Medium if missing).
   const buildLevel = (p, lv) => (lv === 'auto' ? (p && p.auto && p.auto.build) || 'medium' : lv);
   const levelInfo = (id) => (data.priorityLevels || []).find((l) => l.id === id) || { id, label: id, desc: '', gauge: 2, describe: '' };
-  const sugLine = (p) => p.general ? h('div', 'muted', 'Runs the first waiting task.') : h('div', 'muted', `Suggested priority for ${(!p.currentRound || /^none$/i.test(p.currentRound)) ? 'N/A' : p.currentRound}: `, window.Chips && Chips.levelIcon((p.suggested && p.suggested.level) || 'low'), ` ${levelInfo((p.suggested && p.suggested.level) || 'low').label}`);
+  const sugLine = (p) => p.general ? h('div', 'muted', 'Runs the first waiting task.') : h('div', 'muted', `Suggested priority for ${p.roundNum || 'Round: N/A'}: `, window.Chips && Chips.levelIcon((p.suggested && p.suggested.level) || 'low'), ` ${levelInfo((p.suggested && p.suggested.level) || 'low').label}`);
   // Compact model + effort chips for the Builder and Project Manager at a level (from the priority table).
   // Under Auto: Builder at the Build level, Project Manager at the Plan level (Review when nothing to plan).
   function chipsFor(level, p) {
@@ -249,6 +260,16 @@ const RunUI = (() => {
   // A real run at High asks first, unless the suggestion is also High.
   async function highOk(p, dryRun) {
     if (dryRun || levelOf(p) !== 'high') return true;
+    // V1.0.16-4: a high or stale 5-hour reading asks for a new number first (optional to fill in).
+    const pts = (data && data.usagePoints) || [];
+    const warn = window.UsageLog ? window.UsageLog.highWarning(pts[pts.length - 1] || null, Date.now()) : '';
+    if (warn) {
+      const a = h('input'), b = h('input');
+      for (const [i, ph] of [[a, '5-hour %'], [b, 'Weekly %']]) { i.type = 'number'; i.min = 0; i.max = 100; i.placeholder = ph; i.style.width = '90px'; i.style.marginRight = '6px'; }
+      const ok = await confirmModal('Run on High?', [h('div', 'warnText', warn), h('div', null, 'Please log a new reading from the usage page (optional):'), h('div', null, a, b), h('div', null, `${p.name}: High uses more of your usage. Continue?`)], 'Run on High');
+      if (ok && a.value !== '' && b.value !== '') await window.api.usageLog(window.UsageLog.clamp(a.value), window.UsageLog.clamp(b.value));
+      return ok;
+    }
     if (sugHigh(p)) return true; // High is what the round recommends: no warning
     return confirmModal('Run on High?', [h('div', null, `${p.name}: High uses more of your usage (stronger models, more effort). ${levelInfo('high').describe}`), chipsFor('high', p), sugLine(p), h('div', null, 'Continue?')], 'Run on High');
   }
@@ -265,28 +286,39 @@ const RunUI = (() => {
       h('div', 'muted', `Adds one General task for ${t.role} and starts the General tasks run. Priority: ${lv === 'auto' ? 'Auto' : lvl.label} (${lvl.label} for this task).`),
       chipsFor(lv, gt), h('div', 'muted', 'The role moves the handoff to Done itself.')], `Run ${t.role}`);
     if (!ok) return;
-    const r = await window.api.talkAdd('General tasks', t.text, t.role);
+    const r = await window.api.taskAdd(t.text, t.role);
     if (!r || !r.ok) { openConsole(); addLine('Could not add the task: ' + ((r && r.error) || 'unknown error'), 'General tasks'); return; }
     startOne(gt, false);
+  }
+  // V1.0.21: unattended nightly pass: queue one fixed Vault Librarian task and start the General tasks run (no prompts).
+  async function runNightly(text, role) {
+    const gt = gtCard();
+    if (!gt || gt.paused || gt.running || running.has(gt.name)) return { ok: false, error: 'The General tasks lane is busy or paused.' };
+    if (!gateOpen()) return { ok: false, error: gateLine() };
+    const r = await window.api.taskAdd(text, role);
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Could not add the task.' };
+    runOne(optsFor(gt, false));
+    return { ok: true };
   }
   async function startOne(p, dryRun) { if (await highOk(p, dryRun)) runOne(optsFor(p, dryRun)); }
 
   async function runAll() {
     const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !p.running && !running.has(p.name));
+    if (!gateOpen()) { openConsole(); addLine(gateLine()); return; }
     if (!list.length) { openConsole(); addLine('Run all: no project has work.'); return; }
     const caps = data.config.CAPS;
     const ok = await confirmModal('Run all projects?', [
       h('div', 'muted', 'One round each. All of these start at the same time and run together.'),
-      h('ul', null, ...list.map((p) => { const l = levelInfo(levelOf(p)); return h('li', null, `${p.name} (round ${p.currentRound || 'N/A'}, pending changes ${p.inboxNew}) - ${l.label} `, chipsFor(levelOf(p), p)); })),
+      h('ul', null, ...list.map((p) => { const l = levelInfo(levelOf(p)); return h('li', null, `${p.name} (${p.roundNum || 'Round: N/A'}, Pending notes: ${p.inboxNew}) -${l.label} `, chipsFor(levelOf(p), p)); })),
       ...(list.some((p) => levelOf(p) === 'high' && !sugHigh(p)) ? [h('div', 'warnText', 'At least one project is on High: stronger models and more effort use more of your usage.')] : []),
       h('div', null, `Spending caps per step: Builder $${caps.builderUsd}, Project Manager $${caps.pmUsd}.`),
       h('div', 'warnText', `Running together uses more of your usage window at once: it fills about ${list.length + running.size} times as fast.`),
     ], 'Run all');
     if (!ok) return;
-    aborted = false; allMode = true; $('runAll').disabled = true;
+    aborted = false; allMode = true;
     $('runProgress').textContent = `Run all: ${list.length} running together`;
     await Promise.all(list.map((p) => runOne({ ...optsFor(p, false), rounds: 1 })));
-    allMode = false; $('runAll').disabled = false; $('runProgress').textContent = '';
+    allMode = false; $('runProgress').textContent = '';
   }
 
   // ---- project card controls ----
@@ -313,7 +345,7 @@ const RunUI = (() => {
       const b = h('button', 'tbtn pbtn' + (cur === l.id ? ' on' : '') + (sug ? ' suggested' : '') + (cur === 'auto' && l.id !== 'auto' ? ' dimmed' : ''), bars, h('span', null, l.label));
       b.setAttribute('aria-pressed', cur === l.id ? 'true' : 'false');
       if (view.locked) { b.disabled = true; b.title = 'The level is locked until this run finishes'; seg.append(b); continue; }
-      const rnd = (!p.currentRound || /^none$/i.test(p.currentRound)) ? 'N/A' : p.currentRound;
+      const rnd = p.roundNum || 'Round: N/A';
       b.title = sg && cur === 'auto' ? `Auto will use ${l.label} for the Build step of ${rnd}` : sg && p.suggested ? `Suggested for ${rnd}: ${p.suggested.reason === 'guess' ? 'best guess' : (p.suggested.reason || 'recommended in TWEAKS.md')}` : `${l.label}: ${l.desc}`;
       b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -340,42 +372,57 @@ const RunUI = (() => {
     const row = h('div', 'row');
     card.style.setProperty('--accent', p.color || '#8d88a3');
     const busyTip = 'A run is in progress';
-    if (mine) row.append(btn('Stop', () => stop(p.name), false, 'danger', '■', 'Stop this run'));
-    else if (p.running) {
-      row.append(btn('Stop', () => stopExternal(p), false, 'danger', '■', 'Stop the run in progress (started outside the dashboard)'));
-      row.append(btn('Clear lock', () => clearLock(p), false, 'grayBtn', '🔓', 'Delete only the lock file if this run is stuck'));
-    }
     const idle = !locked && window.NoWork.nothingToRun(p);
-    const rb = btn(p.general ? 'Run next task' : 'Run round', () => startOne(p, false), locked || idle || (p.general && !p.waiting),(!locked && !p.general && !p.paused && p.inboxNew > 0) ? 'nudge runGo' : 'runGo', '▶', p.general ? 'Run the first waiting task' : 'Run one round');
-    const tb = btn('Test run', () => startOne(p, true), locked || idle || (p.general && !p.waiting),'testGo', '◌', 'Test run: shows what would happen. Uses no usage and changes nothing.');
-    if (idle) { rb.title = window.NoWork.TIP; tb.title = window.NoWork.TIP; }
-    if (locked) { rb.title = busyTip; tb.title = busyTip; }
-    if (!allMode) {
+    const state = locked ? 'running' : p.paused ? 'stopped' : idle ? 'nothing' : 'idle';
+    const noGen = p.general && !p.waiting;
+    const doResume = async () => {
+      const l = levelInfo(levelOf(p));
+      const ok = await confirmModal('Resume ' + p.name + '?', [h('div', null, `Clear the pause (delete PAUSED-${p.slug}.txt) and run ${p.general ? 'the next task' : (p.roundNum || 'Round: N/A')} at priority ${l.label}.`), chipsFor(levelOf(p), p), sugLine(p)], 'Resume');
+      if (!ok) return;
+      const r = await window.api.clearPause(p.name);
+      if (!r.ok) { openConsole(); addLine('Resume failed, pause not cleared: ' + r.error, p.name); ctx.reload(); return; }
+      addLine('Pause cleared.', p.name);
+      await ctx.reload();
+      startOne(p, false);
+    };
+    for (const d of window.Cardbuttons.cardButtons(state, p.pauseText)) {
+      let fn, dis = d.disabled, cls = d.cls, label = d.label, tip = d.tip;
+      if (d.id === 'stop') { fn = mine ? () => stop(p.name) : () => stopExternal(p); dis = !mine && !p.running; if (!mine) tip = 'Stop the run in progress (started outside the dashboard)'; }
+      else if (d.id === 'resume') { fn = doResume; if (!gateOpen()) dis = true, tip = gateLine(); }
+      else if (d.id === 'test') { fn = () => startOne(p, true); if (state === 'nothing') tip = window.NoWork.TIP; else if (state === 'running') dis = true, tip = busyTip; else dis = dis || noGen; }
+      else {
+        fn = () => startOne(p, false);
+        if (p.general) { label = 'Run next task'; tip = 'Run the first waiting task'; }
+        if (state === 'nothing') tip = window.NoWork.TIP; else dis = dis || noGen;
+        if (state === 'idle' && !p.general && p.inboxNew > 0) cls = 'nudge runGo';
+      }
+      if (d.id !== 'stop' && !gateOpen()) { dis = true; tip = gateLine(); }
+      row.append(btn(label, fn, dis, cls, d.icon, tip));
+    }
+    if (p.running && !mine) row.append(btn('Clear lock', () => clearLock(p), false, 'grayBtn', '🔓', 'Delete only the lock file if this run is stuck'));
+    if (!allMode && $('runAll')) {
       const ra = $('runAll'), none = !data.projects.some((q) => !q.general && q.hasWork && !q.paused && !q.running && !running.has(q.name));
-      ra.disabled = none; ra.title = none ? window.NoWork.TIP : 'Run one round for every project with work';
+      ra.disabled = none || !gateOpen(); ra.title = !gateOpen() ? gateLine() : none ? window.NoWork.TIP : 'Run one round for every project with work';
     }
     card.classList.toggle('running-glow', !!locked);
-    if (locked) { rb.textContent = ''; rb.append(h('span', 'ico runDot', ''), 'Running'); }
-    row.append(rb, tb);
     card.append(row);
     // Publish live lives in the heading (rocket) and the info pop-up, not in this button row.
     const r1 = card.querySelector('.cardRow1');
     if (r1 && canPub(p)) {
       const many = p.deploy && p.deploy.roundsSince >= 5;
-      const rk = h('button', 'rocketBtn' + (many ? ' warn' : ''), '🚀');
-      rk.disabled = locked || p.paused || !!p.deploying; rk.title = 'Publish live' + (many ? ' (5 or more rounds since the last deploy)' : '');
-      rk.setAttribute('aria-label', 'Publish live');
-      rk.addEventListener('click', (e) => { e.stopPropagation(); publishLive(p); });
+      const rv = !p.deploy && p.publish ? Sitebtn.rocketView(p.siteState) : Sitebtn.rocketView();
+      const rk = h('button', 'rocketBtn' + (many ? ' warn' : '') + (rv.cls ? ' ' + rv.cls : ''), rv.icon);
+      rk.disabled = locked || p.paused || !!p.deploying; rk.title = rv.label + (many ? ' (5 or more rounds since the last deploy)' : '');
+      rk.setAttribute('aria-label', rv.label);
+      rk.addEventListener('click', (e) => { e.stopPropagation(); (rv.action === 'publish' ? publishLive(p) : siteToggle(p)); });
       const col = h('div', 'rocketCol', rk);
       r1.append(col);
       if (!p.deploy && p.publish) {
-        const off = p.siteState === 'offline';
-        const sb = h('button', 'siteBtn' + (off ? ' warn' : ''), off ? 'Offline' : 'Live');
-        sb.disabled = locked || p.paused || !!p.deploying;
-        sb.title = (off ? 'Put online' : 'Take offline') + ' (deploys an offline page / the site)';
-        sb.setAttribute('aria-label', off ? 'Put online' : 'Take offline');
-        sb.addEventListener('click', (e) => { e.stopPropagation(); siteToggle(p); });
-        col.append(sb);
+        const sv = Sitebtn.siteBtnView(p.siteState);
+        const sb = h('span', 'siteBtn ' + sv.cls);
+        sb.append(h('span', 'siteDot'), h('span', 'siteLbl', sv.label));
+        sb.title = 'Site status: ' + sv.label;
+        col.prepend(sb);
       }
     }
     if (!p.general) {
@@ -392,25 +439,12 @@ const RunUI = (() => {
       card.append(h('div', 'row', a));
     }
     card.append(priorityControl(p));
-    if (p.paused) {
-      card.append(h('div', 'row', btn('Resume', async () => {
-        const l = levelInfo(levelOf(p));
-        const ok = await confirmModal('Resume ' + p.name + '?', [h('div', null, `Clear the pause (delete PAUSED-${p.slug}.txt) and run ${p.general ? 'the next task' : 'round ' + (p.currentRound || 'none')} at priority ${l.label}.`), chipsFor(levelOf(p), p), sugLine(p)], 'Resume');
-        if (!ok) return;
-        const r = await window.api.clearPause(p.name);
-        if (!r.ok) { openConsole(); addLine('Resume failed, pause not cleared: ' + r.error, p.name); ctx.reload(); return; }
-        addLine('Pause cleared.', p.name);
-        await ctx.reload();
-        startOne(p, false);
-      }, locked, 'resume', '▶', 'Clear the pause and run the next round')));
-      if (p.pauseText) card.append(h('div', 'muted', p.pauseText.trim().slice(0, 200)));
-    }
   }
 
   function init(c) {
     ctx = c;
     Panels.decorate = decorate;
-    $('runAll').addEventListener('click', runAll);
+    if ($('runAll')) $('runAll').addEventListener('click', runAll);
     $('stopAll').addEventListener('click', stopAll);
     $('consoleCopy').addEventListener('click', copyConsole);
     $('consoleClear').addEventListener('click', clearConsole);
@@ -433,12 +467,14 @@ const RunUI = (() => {
       if (lm) liveUrls.set(project, lm[1]);
       if (project && window.Nothing && Nothing.isNothingToDo(line)) nothingRuns.add(project);
     });
+    setTimeout(() => { try { window.api.runReattach(); } catch {} }, 800); // pick up runs that kept going while the dashboard was closed
     window.api.onRunExit((r) => {
       const nothing = nothingRuns.delete(r.project) && !r.error && r.code === 0 && !r.stopped;
       if (nothing) addLine('○ Oops, nothing to do: no round pending and no pending changes.', r.project, 'console-nothing');
       else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : ' (failed)'}`, r.project);
       if (r.stopped) addLine('Stopped. Click Resume to continue.', r.project);
       const ri = runInfo.get(r.project); runInfo.delete(r.project);
+      if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && window.api.usageEstRun) window.api.usageEstRun(r.project).catch(() => {}); // V1.0.31: est. log entry
       if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && !nothing && window.Banner) {
         const okRun = !r.error && r.code === 0;
         const show = (summary) => {
@@ -466,5 +502,5 @@ const RunUI = (() => {
     });
   }
   const setData = (d) => { data = d; fillFilter(); };
-  return { runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
+  return { runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
 })();

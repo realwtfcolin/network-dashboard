@@ -105,7 +105,19 @@ const NowUI = (() => {
     const name = document.createElement('strong'); name.textContent = l.project;
     const sub = document.createElement('span'); sub.className = 'nowsub';
     const modelEl = document.createElement('span'); modelEl.className = 'ckmodel';
-    head.append(dot, name, sub, modelEl);
+    head.append(dot, name);
+    if (l.version) {
+      const vs = document.createElement('span'); vs.className = 'nowsub nowver' + (l.dirty ? ' dirty' : '');
+      vs.textContent = l.version + (l.dirty ? ' *' : ''); vs.title = l.dirty ? 'Uncommitted changes since ' + l.version : 'Version from the latest git tag';
+      head.append(vs);
+    }
+    if (l.round) {
+      const full = (l.roundNum || 'Round: N/A') + (l.roundTitle ? ': ' + l.roundTitle : '');
+      const rt = document.createElement('span'); rt.className = 'nowsub nowround';
+      rt.textContent = full.length > 50 ? full.slice(0, 49).trimEnd() + '…' : full; rt.title = full;
+      head.append(rt);
+    }
+    head.append(sub, modelEl);
     if (l.nodes && l.nodes.length) { head.style.cursor = 'pointer'; head.addEventListener('click', () => onPick(l.nodes[0], l.nodes[1])); }
     const rowsEl = document.createElement('div'); rowsEl.className = 'ckrows';
     const logEl = document.createElement('div'); logEl.className = 'cklog';
@@ -191,9 +203,8 @@ const NowUI = (() => {
     dot.className = 'nowdot ' + (running ? 'on' : attention ? 'warn' : 'idle');
     h.append(dot, document.createTextNode('STATUS NOW'));
     b.append(h);
-    const talk = window.TalkUI && TalkUI.asking();
-    if (talk) b.append(runEl({ kind: 'run', text: 'Project Manager is answering', main: 'Project Manager is answering', project: talk.project, step: 'answering', since: talk.since, nodes: ['Project Manager'] }, onPick));
     for (const l of res.status) b.append(l.kind === 'run' && l.project ? checkEl(l, liveColor(l.project), onPick) : lineEl(l, onPick));
+    if (window.NightlyUI) { const nl = document.createElement('div'); nl.className = 'nowline idle'; nl.textContent = NightlyUI.summary(); nl.dataset.nightly = '1'; b.append(nl); } // V1.0.21: last and next nightly pass
     if (window.RecentUI) RecentUI.build(b); // Recent changes under STATUS NOW
     // HISTORY lives under Overview (#histBox, own scroll): newest 5, then More opens the full list in a pop-up.
     const hbox = document.getElementById('histBox') || b;
@@ -208,6 +219,7 @@ const NowUI = (() => {
       more.addEventListener('click', () => openHist(res.history, onPick));
       hbox.append(more);
     }
+    if (window.HistRuns) HistRuns.build(hbox);
     const note = document.createElement('div'); note.className = 'nowhint';
     note.textContent = 'The full list of finished runs is in the Reports tab.';
     hbox.append(note);

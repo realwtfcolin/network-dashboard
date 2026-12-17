@@ -13,8 +13,13 @@
     return items.filter((it) => !(it.id ? done.includes(it.id.toLowerCase()) : !!it.key && done.includes(it.key))).length;
   }
 
-  // "5 (3)" from a project object.
-  const pendingText = (p) => `${(p && p.inboxNew) || 0} (${(p && p.queuedNew) || 0})`;
+  // Two labelled chips: Pending notes (Inbox New) and Waiting on you (items needing Colin's OK; `waiting` is passed in).
+  const pendingChips = (p, waiting) => [
+    { text: 'Pending notes: ' + ((p && p.inboxNew) || 0), title: 'New notes waiting in the pending changes note' },
+    { text: 'Waiting on you: ' + (waiting || 0), title: 'Items that need your OK before they go ahead' },
+  ];
+  // "Pending notes: 5 · Waiting on you: 3" for tooltips and the pop-up.
+  const pendingText = (p, waiting) => pendingChips(p, waiting).map((c) => c.text).join(' · ');
 
   function selfTest() {
     const f = [];
@@ -24,11 +29,12 @@
     if (queuedCount(base, 'none') !== 0) f.push('none');
     if (queuedCount(base, 'R8') !== 0) f.push('missing section');
     if (queuedCount('', '') !== 0) f.push('empty');
-    if (pendingText({ inboxNew: 5, queuedNew: 3 }) !== '5 (3)') f.push('format');
+    if (pendingText({ inboxNew: 5 }, 3) !== 'Pending notes: 5 · Waiting on you: 3') f.push('format');
+    if (pendingText(null) !== 'Pending notes: 0 · Waiting on you: 0' || /\(/.test(pendingText({ inboxNew: 1 }, 1))) f.push('format empty');
     return f;
   }
 
-  const Q = { queuedCount, pendingText, selfTest };
+  const Q = { queuedCount, pendingChips, pendingText, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = Q;
   else window.Queued = Q;
 })();

@@ -70,7 +70,7 @@ const Popover = (() => {
       if (!(d.taskLog || []).length) frag.push(kv('Task log', 'NA'));
       for (const l of d.taskLog || []) frag.push(h('div', 'kv', `Log: ${l}`));
     } else if (n.type === 'project') {
-      frag.push(kv('Round', (!d.currentRound || /^none$/i.test(d.currentRound)) ? 'N/A' : d.currentRound), kv('Pending changes', window.Queued.pendingText(d)), kv('Status', d.running ? 'running' : d.paused ? 'paused' : 'idle'));
+      frag.push(kv('Round', String(d.roundNum || 'N/A').replace(/^Round:\s*/, '')), kv('Pending notes', String((d.inboxNew) || 0)), kv('Waiting on you', String(OwnerInbox.waitingFor(data.handoffs, d.name))), kv('Status', d.running ? 'running' : d.paused ? 'paused' : 'idle'));
       const lv = (data.priorities || {})[d.name] || 'auto';
       const pk2 = kv('Priority', lv === 'auto' && d.autoCaption ? d.autoCaption : lv[0].toUpperCase() + lv.slice(1)), pic2 = window.Chips.levelIcon(lv);
       if (pic2) pk2.append(' ', pic2);

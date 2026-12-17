@@ -1,0 +1,77 @@
+'use strict';
+// V1.0.21: nightly Vault Librarian pass. Pure scheduling logic (no Electron, no fs); the renderer keeps the settings.
+// Works in Node and in the renderer (window.Nightly).
+(function () {
+  const PROMPT = 'run the skill Nightly Vault Check';
+  const ROLE = 'Vault Librarian';
+  const MAX_FIVE = 50;                       // skip when the 5-hour usage is above about this many percent
+  const DEFAULTS = { enabled: true, startHour: 2, endHour: 5 };
+  const BASE_TOOLS = 'Read,Edit,Write,Grep,Glob';
+  const NARROW_SHELL = 'Bash(node Claude/Automation/*)';
+
+  const clampHour = (n, d) => (Number.isInteger(n) && n >= 0 && n <= 23 ? n : d);
+  function clean(s) {
+    const o = s && typeof s === 'object' ? s : {};
+    const start = clampHour(o.startHour, DEFAULTS.startHour), end = clampHour(o.endHour, DEFAULTS.endHour);
+    return { enabled: o.enabled !== false, startHour: start, endHour: end > start ? end : DEFAULTS.endHour > start ? DEFAULTS.endHour : Math.min(23, start + 1) };
+  }
+  const at = (ms, h) => { const d = new Date(ms); d.setHours(h, 0, 0, 0); return d.getTime(); };
+  // Start of the window that began most recently at or before `now` (yesterday's when it is before today's start).
+  const lastStart = (now, s) => { const t = at(now, s.startHour); return t <= now ? t : t - 86400000; };
+  const inWindow = (now, s) => { const st = lastStart(now, s); return now < st + (s.endHour - s.startHour) * 3600000; };
+  const ranThisNight = (now, s, lastRun) => !!lastRun && lastRun >= lastStart(now, s);
+
+  // -> { run, why }. fiveHour: latest 5-hour percent or null (no reading counts as fine).
+  function dueNow({ now, settings, lastRun, running, fiveHour }) {
+    const s = clean(settings);
+    if (!s.enabled) return { run: false, why: 'off' };
+    if (!inWindow(now, s)) return { run: false, why: 'outside the window' };
+    if (ranThisNight(now, s, lastRun)) return { run: false, why: 'already ran tonight' };
+    if (running) return { run: false, why: 'a round is running' };
+    if (typeof fiveHour === 'number' && fiveHour > MAX_FIVE) return { run: false, why: 'usage is above ' + MAX_FIVE + '%' };
+    return { run: true, why: 'due' };
+  }
+  // Next time the pass is expected (ms), or null when off.
+  function nextRun(now, s0, lastRun) {
+    const s = clean(s0);
+    if (!s.enabled) return null;
+    if (inWindow(now, s) && !ranThisNight(now, s, lastRun)) return now;
+    const t = at(now, s.startHour);
+    return t > now ? t : t + 86400000;
+  }
+  const fmt = (ms) => {
+    if (!ms) return 'N/A';
+    const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+  // Tools for the General task runner: only the Vault Librarian gets the narrow shell.
+  const toolsFor = (role) => (String(role || '').toLowerCase() === ROLE.toLowerCase() ? BASE_TOOLS + ',' + NARROW_SHELL : BASE_TOOLS);
+
+  function selfTest() {
+    const f = [];
+    const day = (h, m = 0) => new Date(2026, 11, 17, h, m).getTime();
+    const s = DEFAULTS;
+    if (!inWindow(day(3), s) || inWindow(day(5), s) || inWindow(day(1, 59), s)) f.push('window edges');
+    if (!dueNow({ now: day(3), settings: s, lastRun: null, running: false, fiveHour: 10 }).run) f.push('should run');
+    if (dueNow({ now: day(3), settings: { ...s, enabled: false }, lastRun: null, running: false, fiveHour: 10 }).run) f.push('off must not run');
+    if (dueNow({ now: day(12), settings: s, lastRun: null, running: false, fiveHour: 10 }).run) f.push('outside window ran');
+    if (dueNow({ now: day(3, 30), settings: s, lastRun: day(2, 10), running: false, fiveHour: 10 }).run) f.push('ran twice in one night');
+    if (!dueNow({ now: day(3), settings: s, lastRun: day(3) - 86400000, running: false, fiveHour: 10 }).run) f.push('yesterday blocked tonight');
+    if (dueNow({ now: day(3), settings: s, lastRun: null, running: true, fiveHour: 10 }).run) f.push('ran during a round');
+    if (dueNow({ now: day(3), settings: s, lastRun: null, running: false, fiveHour: 51 }).run) f.push('ran at high usage');
+    if (!dueNow({ now: day(3), settings: s, lastRun: null, running: false, fiveHour: null }).run) f.push('no reading should run');
+    if (nextRun(day(12), s, null) !== day(2) + 86400000) f.push('next after window');
+    if (nextRun(day(1), s, null) !== day(2)) f.push('next before window');
+    if (nextRun(day(3), s, day(2, 5)) !== day(2) + 86400000) f.push('next after tonight ran');
+    if (nextRun(day(3), { enabled: false }, null) !== null) f.push('next when off');
+    const c = clean({ startHour: 7, endHour: 3 });
+    if (c.endHour <= c.startHour) f.push('bad window not repaired');
+    if (toolsFor('Vault Librarian') !== BASE_TOOLS + ',' + NARROW_SHELL) f.push('librarian tools');
+    for (const r of ['Builder', 'QA Reviewer', 'Project Manager', '', null, 'Vault Librarian2']) if (toolsFor(r) !== BASE_TOOLS) f.push('shell leaked to ' + r);
+    return f;
+  }
+
+  const U = { PROMPT, ROLE, MAX_FIVE, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, selfTest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = U;
+  else if (typeof window !== 'undefined') window.Nightly = U;
+})();

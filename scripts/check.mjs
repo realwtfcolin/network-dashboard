@@ -3,7 +3,7 @@
 // 2. Every module in src/core/ (plain Node, no Electron imports) may export selfTest() -> array of failure strings.
 import { readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
@@ -29,6 +29,23 @@ for (const f of [...walk(join(ROOT, 'src', 'core')), ...artTests]) {
     const m = require(f);
     if (typeof m.selfTest === 'function') for (const msg of m.selfTest()) failures.push(`selfTest ${f}: ${msg}`);
   } catch (e) { failures.push(`load: ${f}: ${e.message}`); }
+}
+// V1.0.33: safe-write script self-test.
+try {
+  const sw = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'safe-write.mjs')).href);
+  for (const msg of sw.selfTest()) failures.push(`selfTest safe-write: ${msg}`);
+} catch (e) { failures.push(`load: safe-write: ${e.message}`); }
+// V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
+import { readFileSync } from 'node:fs';
+const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');
+const SPAWN_RE = /(?<![.\w])(spawn|spawnSync|execFile|execFileSync|execSync|exec)\(/;
+for (const f of [...walk(join(ROOT, 'src')), ...walk(AUTO)]) {
+  const lines = readFileSync(f, 'utf8').split(/\r?\n/);
+  lines.forEach((ln, i) => {
+    if (!SPAWN_RE.test(ln) || /^\s*(\/\/|\*)/.test(ln)) return;
+    const near = lines.slice(i, i + 4).join('\n');
+    if (!/windowsHide|visible-window/.test(near)) failures.push(`windowsHide missing: ${f}:${i + 1}`);
+  });
 }
 if (failures.length) { console.error(failures.join('\n\n')); process.exit(1); }
 console.log(`OK: ${files.length} file(s) checked.${files.length ? '' : ' (nothing to check yet)'}`);

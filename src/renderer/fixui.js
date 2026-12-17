@@ -12,23 +12,135 @@ const FixUI = (() => {
   function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
 
   // x: the handoff to show first (default: the first pending one).
+  // No x: the mailbox list. With x: that one item's card (auto pop-up, clicks on Overview cards).
+  let viaBox = false;
   function open(x) {
     const list = pending();
-    if (!list.length) return;
+    if (x && !list.length) return;
     close();
-    let i = Math.max(0, x ? list.findIndex((y) => same(x, y)) : 0);
     back = h('div', 'backdrop');
     back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
     document.addEventListener('keydown', onKey, true);
     document.body.append(back);
-    draw(list, i);
+    if (!x) { viaBox = true; folder = 'waiting'; picked = null; mailbox(); return; }
+    viaBox = false;
+    markRead(x);
+    draw(list, Math.max(0, list.findIndex((y) => same(x, y))));
+  }
+
+  const readSet = () => { try { return new Set(JSON.parse(localStorage.getItem('inboxRead') || '[]')); } catch (_) { return new Set(); } };
+  function saveRead(s) { try { localStorage.setItem('inboxRead', JSON.stringify([...s].slice(-300))); } catch (_) { /* ignore */ } }
+  function markRead(x) { const s = readSet(); s.add(OwnerInbox.keyOf(x)); saveRead(s); }
+
+  // Email-style Owner Inbox: folders | message list | reading pane.
+  let folder = 'waiting', picked = null;
+  const FOLDERS = { waiting: ['Waiting on you', 'Things that need your OK before work can go on.'], up: ['Planned next', 'Rounds planned after the current one. They may need you later.'], earlier: ['Earlier', 'Things you already approved or declined.'] };
+  function mailbox() {
+    if (!back) return;
+    const g = OwnerInbox.groupInbox(data.handoffs, readSet());
+    const up = [];
+    for (const p of data.projects || []) for (const u of p.upcoming || []) up.push({ title: `${u.version}: ${u.name}`, from: p.name, preview: 'Planned round' });
+    const counts = OwnerInbox.folderCounts(g, up.length);
+    const preview = (s) => String(s || '').replace(/\s+/g, ' ').split(' ').slice(0, 14).join(' ');
+    const colors = data.config.COLORS;
+    const dot = (from) => { const d = h('span', 'roleDot'); d.style.background = (colors.role && colors.role[from]) || '#8aa'; d.title = from; return d; };
+    const pane = h('div', 'inPane'), list = h('div', 'inList');
+    const rowFor = (cls, d, onGo, key) => {
+      const r = h('div', 'inRow2 ' + cls + (picked === key ? ' sel' : ''), d.lead, h('div', 'inMid', h('div', 'inTitle2' + (d.unread ? ' unread' : ''), d.title), h('div', 'muted inPrev', d.preview)), h('span', 'muted inWhen', d.when));
+      r.tabIndex = 0;
+      const go = () => { picked = key; onGo(); mailbox(); };
+      r.addEventListener('click', go); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      return r;
+    };
+    let rows = [], empty = 'Nothing here.';
+    if (folder === 'waiting') {
+      empty = 'Nothing is waiting on you.';
+      rows = g.waiting.map((w) => rowFor('', { lead: h('span', 'inDot' + (w.unread ? ' unread' : '')), unread: w.unread, title: w.title, preview: `${w.from}: ${preview(w.handoff.summary || w.handoff.text)}`, when: w.age }, () => markRead(w.handoff), OwnerInbox.keyOf(w.handoff)));
+    } else if (folder === 'earlier') {
+      empty = 'Nothing yet.';
+      rows = g.handled.map((w) => rowFor('handled', { lead: h('span', 'inChip ' + w.status.toLowerCase(), w.status), title: w.title, preview: w.note ? `Your note: ${w.note}` : preview(w.handoff.summary || w.handoff.text), when: w.date }, () => {}, OwnerInbox.keyOf(w.handoff)));
+    } else {
+      empty = 'No later rounds are planned.';
+      rows = up.map((u, k) => rowFor('', { lead: h('span', 'inDot'), title: u.title, preview: u.from, when: '' }, () => {}, 'up' + k));
+    }
+    list.append(...(rows.length ? rows : [h('div', 'muted inEmpty', empty)]));
+    if (folder === 'earlier' && g.moreCount) list.append(h('div', 'muted inMore', `See full list in Handoffs.md (${g.moreCount} more)`));
+    // Reading pane
+    const sel = folder === 'waiting' ? g.waiting.find((w) => OwnerInbox.keyOf(w.handoff) === picked) : folder === 'earlier' ? g.handled.find((w) => OwnerInbox.keyOf(w.handoff) === picked) : null;
+    if (sel && folder === 'waiting') paneOpen(pane, sel.handoff);
+    else if (sel) { const x = sel.handoff; pane.append(h('h3', null, sel.title), h('div', 'tagRow', h('span', 'inChip ' + sel.status.toLowerCase(), sel.status)), h('div', 'muted', `From ${x.from} · ${sel.date}`), h('div', 'fixSummary', x.summary || x.text), sel.note ? h('div', null, `Your note: ${sel.note}`) : null); }
+    else pane.append(h('div', 'muted inEmpty', folder === 'up' ? 'These rounds are planned only. Nothing to do yet.' : 'Pick a message to read it here.'));
+    const folders = h('div', 'inFolders');
+    for (const k of ['waiting', 'up', 'earlier']) {
+      const f = h('div', 'inFolder' + (folder === k ? ' sel' : ''), h('span', null, FOLDERS[k][0]), h('span', 'inCount', String(counts[k])));
+      f.tabIndex = 0; f.title = FOLDERS[k][1];
+      const go = () => { folder = k; picked = null; mailbox(); };
+      f.addEventListener('click', go); f.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+      folders.append(f);
+    }
+    const markAll = h('a', 'inLink', 'Mark all as read');
+    markAll.href = '#'; markAll.addEventListener('click', (e) => { e.preventDefault(); const s = readSet(); for (const w of g.waiting) s.add(OwnerInbox.keyOf(w.handoff)); saveRead(s); mailbox(); });
+    const close2 = h('button', null, 'Close'); close2.addEventListener('click', close);
+    const box = h('div', 'modal fixModal inboxBox', h('h3', null, 'Owner Inbox'),
+      h('div', 'inBody', folders, h('div', 'inMidCol', h('div', 'inHead', h('b', null, FOLDERS[folder][0]), folder === 'waiting' && g.waiting.length ? markAll : null), h('div', 'muted inExplain', FOLDERS[folder][1]), list), pane),
+      h('div', 'modalBtns', close2));
+    box.style.width = OwnerInbox.clampWidth(Number(localStorage.getItem('inboxWidth')), window.innerWidth) + 'px';
+    back.replaceChildren(box);
+    if (window.ResizeObserver) { let first = true; new ResizeObserver(() => { if (first) { first = false; return; } try { localStorage.setItem('inboxWidth', String(Math.round(box.getBoundingClientRect().width))); } catch (_) { /* ignore */ } }).observe(box); }
+  }
+
+  // Reading pane for one waiting item: reasoning, suggested decision, note, Approve / Decline.
+  function paneOpen(host, x) {
+    const colors = data.config.COLORS;
+    const p = parts(x, colors);
+    const note = h('textarea', 'fixNote'); note.rows = 2; note.maxLength = 200; note.placeholder = 'Optional note for the Project Manager (max 200 characters)';
+    const msg = h('div', 'fixMsg muted');
+    const approve = h('button', 'resume', 'Approve'), decline = h('button', 'danger', 'Decline');
+    const act = async (fn, word) => {
+      approve.disabled = decline.disabled = true;
+      const r = await fn(x, note.value);
+      if (!r || !r.ok) { msg.textContent = (r && r.error) || 'Could not save.'; msg.classList.add('err'); approve.disabled = decline.disabled = false; return; }
+      msg.classList.remove('err'); msg.textContent = word;
+      if (onDone) onDone();
+      setTimeout(() => { if (back) { picked = null; mailbox(); } }, 1200);
+    };
+    approve.addEventListener('click', () => act(window.api.approveHandoff, 'Approved. The Project Manager will apply it at the start of its next run.'));
+    decline.addEventListener('click', () => act(window.api.declineHandoff, 'Declined. It was moved to Done.'));
+    host.append(h('h3', null, p.title), h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag')), p.typeRow, h('div', 'fixSummary', p.short), p.panel, note, msg, h('div', 'modalBtns', decline, approve));
+  }
+
+  // Shared content for one needs-your-OK item.
+  function parts(x, colors) {
+    const words = (s, n) => { const w = String(s || '').trim().split(/\s+/).filter(Boolean); return w.length > n ? w.slice(0, n).join(' ') + '…' : w.join(' '); };
+    const sum = x.summary || x.text;
+    const badge = () => Tags.badge(x.tag === 'other' ? { ...(colors.tag.other), label: String(x.type).toUpperCase() } : colors.tag[x.tag]);
+    const kind = x.tag === 'other' ? String(x.type) : (colors.tag[x.tag].label || x.type);
+    const who = h('span', 'roleDot'); who.style.background = (colors.role && colors.role[x.from]) || '#8aa'; who.title = x.from;
+    return {
+      title: (x.ask && x.ask.title) ? words(x.ask.title, 8) : words(sum, 8), short: words(sum, 25), badge,
+      typeRow: h('div', 'fixRoute', badge(), who, `${String(kind).charAt(0).toUpperCase()}${String(kind).slice(1).toLowerCase()}, from ${x.from} to ${x.to}`),
+      panel: h('div', 'decPanel ' + ((x.ask && x.ask.decision) === 'Approve' ? 'dp-approve' : 'dp-decline'), Tags.decisionBlock(x.ask)),
+    };
+  }
+
+  // Handled items: the card without buttons.
+  function drawReadOnly(w) {
+    const x = w.handoff;
+    const bk = h('button', null, 'Back'); bk.addEventListener('click', mailbox);
+    back.replaceChildren(h('div', 'modal fixModal', h('h3', null, w.title), h('div', 'tagRow', h('span', 'inChip ' + w.status.toLowerCase(), w.status)),
+      h('div', 'muted', `From ${x.from} · ${w.date}`), h('div', 'fixSummary', x.summary || x.text), w.note ? h('div', null, `Colin's note: ${w.note}`) : null, h('div', 'modalBtns', bk)));
+    bk.focus();
   }
 
   function draw(list, i) {
+    if (!list.length) { if (viaBox) mailbox(); else close(); return; }
     const x = list[i], colors = data.config.COLORS;
     const note = h('textarea', 'fixNote'); note.rows = 2; note.maxLength = 200; note.placeholder = 'Optional note for the Project Manager (max 200 characters)';
     const msg = h('div', 'fixMsg muted');
-    const files = [...new Set([...String(x.text).matchAll(/`([^`]+)`/g)].map((m) => m[1]))];
+    const words = (s, n) => { const w = String(s || '').trim().split(/\s+/).filter(Boolean); return w.length > n ? w.slice(0, n).join(' ') + '…' : w.join(' '); };
+    const sum = x.summary || x.text;
+    const title = (x.ask && x.ask.title) ? words(x.ask.title, 8) : words(sum, 8);
+    const short = words(sum, 25);
     const tags = h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag'), Tags.badge(x.tag === 'other' ? { ...(colors.tag.other), label: String(x.type).toUpperCase() } : colors.tag[x.tag]));
     const nav = list.length > 1 ? h('div', 'modalBtns fixNav', h('span', 'muted', `${i + 1} of ${list.length}`)) : null;
     if (nav) {
@@ -45,16 +157,18 @@ const FixUI = (() => {
       msg.classList.remove('err'); msg.textContent = word;
       if (onDone) onDone();
       const rest = list.filter((_, k) => k !== i);
-      setTimeout(() => { if (!back) return; if (rest.length) draw(rest, Math.min(i, rest.length - 1)); else close(); }, 1200);
+      setTimeout(() => { if (!back) return; if (rest.length) draw(rest, Math.min(i, rest.length - 1)); else if (viaBox) mailbox(); else close(); }, 1200);
     };
     approve.addEventListener('click', () => act(window.api.approveHandoff, 'Approved. The Project Manager will apply it at the start of its next run.'));
     decline.addEventListener('click', () => act(window.api.declineHandoff, 'Declined. It was moved to Done.'));
-    cancel.addEventListener('click', close);
-    const box = h('div', 'modal fixModal', h('h3', null, 'Fix this issue'), tags, h('div', 'muted', `From ${x.from} to ${x.to}`), h('div', 'muted', 'What this is'), h('div', 'fixSummary', x.summary || x.text),
-      h('div', 'muted', 'What happens if you approve'),
-      h('div', null, 'If you approve, the Project Manager applies this at the start of its next run and moves it to Done.'),
-      h('details', 'fixTech', h('summary', null, 'Technical details'), h('div', 'fixText', x.details || x.text),
-        h('div', 'muted', 'Files this touches'), files.length ? h('ul', 'fixFiles', ...files.map((f) => h('li', null, f))) : h('div', null, 'None named.')),
+    cancel.textContent = viaBox ? 'Back' : 'Cancel';
+    cancel.addEventListener('click', () => { if (viaBox) mailbox(); else close(); });
+    const kind = x.tag === 'other' ? String(x.type) : (colors.tag[x.tag].label || x.type);
+    const who = h('span', 'roleDot'); who.style.background = (colors.role && colors.role[x.from]) || '#8aa'; who.title = x.from;
+    const typeRow = h('div', 'fixRoute', Tags.badge(x.tag === 'other' ? { ...(colors.tag.other), label: String(x.type).toUpperCase() } : colors.tag[x.tag]), who, `${String(kind).charAt(0).toUpperCase()}${String(kind).slice(1).toLowerCase()}, from ${x.from} to ${x.to}`);
+    const panel = h('div', 'decPanel ' + ((x.ask && x.ask.decision) === 'Approve' ? 'dp-approve' : 'dp-decline'), Tags.decisionBlock(x.ask));
+    const needsChip = h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag'));
+    const box = h('div', 'modal fixModal', h('h3', null, title), needsChip, typeRow, h('div', 'fixSummary', short), panel,
       note, msg, ...(nav ? [nav] : []), h('div', 'modalBtns', cancel, decline, approve));
     back.replaceChildren(box);
     cancel.focus();

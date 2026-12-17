@@ -120,7 +120,7 @@ const Graph = (() => {
     const d = n.data;
     if (n.type === 'agent') return `${n.label}\n${d.purpose}\nModel: ${d.model || '?'} · Effort: ${d.effort || '?'}`;
     if (n.type === 'project' && d.general) return `${n.label}\nTasks waiting: ${d.waiting}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
-    if (n.type === 'project') return `${n.label}\nRound: ${(!d.currentRound || /^none$/i.test(d.currentRound)) ? 'N/A' : d.currentRound} · Pending changes: ${window.Queued.pendingText(d)}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
+    if (n.type === 'project') return `${n.label}\n${d.roundNum || 'Round: N/A'}\n${window.Queued.pendingText(d, OwnerInbox.waitingFor((S.data && S.data.handoffs) || [], d.name))}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
     return 'Colin (you): writes the pending changes and tests the builds.';
   }
   function showTip(ev, text) {
@@ -212,7 +212,7 @@ const Graph = (() => {
       const dn = window.Density.densityFor(st.level), len = path.getTotalLength(), all = [];
       for (let j = 0; j < dn.count; j++) {
         const dot = mk('g', {}, S.fx);
-        dot.appendChild(window.RunnerArt.runnerArt(col));
+        mk('circle', { r: 6, fill: col }, dot); mk('path', { d: 'M-2.5 -3.5 L3.5 0 L-2.5 3.5 Z', fill: '#fff' }, dot);
         const it = { path, dot, len, off: (i - (n - 1) / 2) * 14, ph: j / dn.count + i * 0.15, ms: S.cfg.DOT_MS / dn.speed };
         S.fxItems.push(it); all.push(it);
       }
@@ -224,7 +224,7 @@ const Graph = (() => {
       const path = mk('path', { class: 'fxpath', d: geom(e).d }, S.fx);
       path.style.stroke = LESSON.color;
       const dot = mk('g', {}, S.fx);
-      dot.appendChild(window.RunnerArt.runnerArt(LESSON.color));
+      mk('circle', { r: 5, fill: LESSON.color }, dot);
       S.fxItems.push({ path, dot, len: path.getTotalLength(), off: 0, ph: 0.4, ms: S.cfg.DOT_MS * 2 });
       S.fxPaths.push({ path, e, it: S.fxItems[S.fxItems.length - 1] });
     }
@@ -271,7 +271,7 @@ const Graph = (() => {
         const L = it.len, dist = (((tn - S.t0) / (it.ms || S.cfg.DOT_MS) + it.ph) % 1) * L;
         const p = it.path.getPointAtLength(dist), q = it.path.getPointAtLength(Math.min(L, dist + 2));
         const ang = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
-        it.dot.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${ang}) translate(0 ${it.off})${Math.abs(ang) > 90 ? ' scale(1 -1)' : ''}`);
+        it.dot.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${ang}) translate(0 ${it.off})`);
       }
     }
   }

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { CONFIG } = require('./config');
 
-const BRAIN_REL = path.join('Projects', 'Central Information Network');
+const BRAIN_REL = path.join('Claude');
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
 const slugOf = (n) => n.replace(/[^a-z0-9]/gi, '_');
 
@@ -63,11 +63,23 @@ const tagOf = (type) => { const t = String(type).toLowerCase(); return t.include
 function splitSummary(text) {
   const t = String(text || '').trim();
   const m = t.match(/In short:\s*([\s\S]*?)\s*Details:\s*([\s\S]*)$/i);
-  if (m) return { summary: m[1].trim(), details: m[2].replace(/\s*needs Colin\.?\s*$/i, '').trim() };
+  if (m) return { summary: m[1].split(/\s*(?:Title:|Asking you to(?: decide)?:|Suggested decision:)/i)[0].trim(), details: m[2].replace(/\s*needs Colin\.?\s*$/i, '').trim() };
   const s = t.match(/^[\s\S]*?[.!?](?=\s|$)/);
   let summary = s ? s[0] : t;
   if (summary.length > 160) summary = summary.slice(0, 160).trimEnd();
   return { summary: summary.trim(), details: t.slice(summary.length).trim() };
+}
+
+// V1.0.1: "Asking you to: ..." / "Suggested decision: Approve|Decline: reason" lines; missing parts give nulls.
+function askParts(text) {
+  const t = String(text || '');
+  const a = t.match(/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Suggested decision:|Title:|What this is|In short:|Details:)|$)/i);
+  const d = t.match(/Suggested decision:\s*(Approve|Decline)\b[:.,\s-]*([\s\S]*?)(?=\s*(?:Title:|What this is|In short:|Details:)|$)/i);
+  const ti = t.match(/Title:\s*([\s\S]*?)(?=\s*(?:Asking you to|Suggested decision:|What this is|In short:|Details:)|$)/i);
+  // V1.0.10: a suggestion always exists; a missing one becomes Decline and is marked incomplete.
+  return { ask: a && a[1].trim() ? a[1].trim() : null, title: ti && ti[1].trim() ? ti[1].trim() : null,
+    decision: d ? d[1][0].toUpperCase() + d[1].slice(1).toLowerCase() : 'Decline',
+    reason: d ? (d[2].trim() ? d[2].trim()[0].toUpperCase() + d[2].trim().slice(1) : null) : 'the sender gave no reason, so ask before approving', incomplete: !d };
 }
 
 function loadHandoffs(file) {
@@ -77,7 +89,7 @@ function loadHandoffs(file) {
   for (const [name, status] of [['Open', 'open'], ['Done', 'done']]) {
     for (const line of section(t, name).split('\n')) {
       const m = line.trim().match(re);
-      if (m) out.push({ date: m[1], from: m[2], to: m[3], type: m[4], tag: tagOf(m[4]), text: m[5], ...splitSummary(m[5]), status, needsColin: /needs Colin/i.test(m[5]) });
+      if (m) out.push({ date: m[1], from: m[2], to: m[3], type: m[4], tag: tagOf(m[4]), text: m[5], ...splitSummary(m[5]), ask: askParts(m[5]), status, needsColin: /needs Colin/i.test(m[5]) });
     }
   }
   return out;
@@ -132,7 +144,7 @@ function loadProjects(P) {
     const publish = pubm.canPublish(dir, hub) ? { can: true, liveUrl: pubm.hubLiveUrl(hub) } : null;
     const siteState = require('./sitestate').readSiteState(dir);
     const liveUrl = pubm.localLiveUrl(dir, hub);
-    projects.push({ id: 'p:' + d.name, name: d.name, slug, dir, deploy, publish, siteState, liveUrl, deploying, currentRound: round, suggested, auto, autoCaption: require('./priority').autoCaption(auto), inboxNew, paused: pauseText != null, pauseText, running, lastReport, lastReportInfo, queuedNew: none ? 0 : require('./queued').queuedCount(tweaks, round), hasWork: inboxNew > 0 || !none, color });
+    projects.push({ id: 'p:' + d.name, name: d.name, slug, dir, deploy, publish, siteState, liveUrl, deploying, gitVer: require('./gitversion').read(dir, hub), gh: require('./githubstatus').read(dir), currentRound: round, roundTitle: none ? '' : require('./titles').roundTitle(tweaks, round), roundNum: none ? 'Round: N/A' : require('./roundid').roundLabel(round, require('./roundid').roundsIn(tweaks)), upcoming: require('./ownerinbox').comingUp(tweaks), suggested, auto, autoCaption: require('./priority').autoCaption(auto), inboxNew, paused: pauseText != null, pauseText, running, lastReport, lastReportInfo, queuedNew: none ? 0 : require('./queued').queuedCount(tweaks, round), hasWork: inboxNew > 0 || !none, color });
   }
   return projects;
 }
@@ -202,7 +214,16 @@ function loadVault(vaultPath) {
     if (has('Builder')) edges.push({ id: `b:${p.id}`, from: 'Builder', to: p.id, kind: 'build', label: `Builder builds ${p.name}` });
   }
   const usage = require('./usage').latestUsage(read(path.join(P.PROJECTS, 'Network Dashboard', 'notes', 'Network Dashboard.md')));
-  return { vaultPath, brain: P.BRAIN, automation: P.AUTOMATION, agents, projects, handoffs, nodes, edges, priorityTable, usage };
+  // V1.0.16: every project's hub plus the central usage log feed the usage graph.
+  let usagePoints = [];
+  try {
+    const texts = [read(path.join(P.BRAIN, 'notes', 'Usage Log.md'))];
+    for (const d of fs.readdirSync(P.PROJECTS)) texts.push(read(path.join(P.PROJECTS, d, 'notes', d + '.md')));
+    usagePoints = require('./usagelog').parseAll(texts.filter(Boolean), false);
+    // the central log has no heading of its own: read it whole
+    const c = texts[0]; if (c && !/^##\s+Usage log\s*$/im.test(c)) usagePoints = require('./usagelog').parseAll([c], true).concat(usagePoints).sort((a, b) => a.t - b.t);
+  } catch { usagePoints = []; }
+  return { vaultPath, brain: P.BRAIN, automation: P.AUTOMATION, agents, projects, handoffs, nodes, edges, priorityTable, usage, usagePoints };
 }
 
 function selfTest() {
@@ -225,6 +246,7 @@ function selfTest() {
   if (!d.edges.some((e) => e.from === 'Project Manager' && e.to === 'Builder')) f.push('no edge Project Manager -> Builder');
   if (!d.projects.some((p) => p.name === 'Network Dashboard')) f.push('project "Network Dashboard" missing');
   if (!d.projects.some((p) => p.general && p.slug === 'General_tasks')) f.push('General tasks card missing');
+  if (d.projects.some((p) => !p.general && p.name === 'Central Information Network')) f.push('Central Information Network counted as a project');
   // R6b: every role in the real data has its own avatar (no fallback badge on the graph).
   const avatars = require('../renderer/art/avatars.js');
   for (const a of d.agents) if (!avatars.spec(a.title).known) f.push(`no avatar for role "${a.title}"`);
@@ -240,7 +262,17 @@ function selfTest() {
   if (s.details !== '' && s.summary === '') f.push('splitSummary missing Details');
   s = splitSummary('');
   if (s.summary !== '' || s.details !== '') f.push('splitSummary empty');
+  let a = askParts('Asking you to: move old notes. Suggested decision: Approve: nothing is lost. In short: x Details: y');
+  if (a.ask !== 'move old notes.' || a.decision !== 'Approve' || a.reason !== 'Nothing is lost.') f.push('askParts full');
+  a = askParts('Suggested decision: Approve - it is safe. Details: y');
+  if (a.decision !== 'Approve' || a.reason !== 'It is safe.') f.push('askParts dash');
+  a = askParts('Suggested decision: Decline, too risky. Details: y');
+  if (a.decision !== 'Decline' || a.reason !== 'Too risky.') f.push('askParts comma decline');
+  a = askParts('In short: x Details: y');
+  if (a.ask !== null || a.decision !== 'Decline' || !a.incomplete || !/no reason/.test(a.reason)) f.push('askParts missing');
+  a = askParts('In short: x Title: Move old notes Asking you to: go. Suggested decision: Approve: ok. Details: y');
+  if (a.title !== 'Move old notes' || a.ask !== 'go.' || a.incomplete) f.push('askParts title');
   return f;
 }
 
-module.exports = { findVault, loadVault, isVault, paths, selfTest, parsePriorityTable, splitSummary };
+module.exports = { findVault, loadVault, isVault, paths, selfTest, parsePriorityTable, splitSummary, askParts };

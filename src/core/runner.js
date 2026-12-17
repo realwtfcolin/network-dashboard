@@ -59,17 +59,31 @@ function lineSplit(onLine) {
 function spawnJob(kind, cmd, args, cwd, onLine, onExit, project) {
   const key = kind === 'install' ? 'install:' + project : kind === 'deploy' ? 'deploy:' + project : kind === 'publish' ? 'publish:' + project : project;
   if (jobs.has(key)) throw new Error(`${project} already has a job running.`);
-  const child = spawn(cmd, args, { shell: false, windowsHide: true, cwd });
+  // Rounds, tasks and deploys run detached with output going to live-<slug>.log, so closing the dashboard never stops them.
+  const detach = kind === 'run' || kind === 'deploy';
+  let fd = null, logFile = null;
+  if (detach) {
+    logFile = path.join(cwd, `live-${slugOf(project)}${kind === 'deploy' ? '-deploy' : ''}.log`);
+    try { fd = fs.openSync(logFile, 'w'); } catch { fd = null; }
+  }
+  const child = fd != null
+    ? spawn(cmd, args, { shell: false, windowsHide: true, cwd, detached: true, stdio: ['ignore', fd, fd], env: { ...process.env, ND_LIVELOG_STDIO: '1' } })
+    : spawn(cmd, args, { shell: false, windowsHide: true, cwd });
+  if (fd != null) { try { fs.closeSync(fd); } catch {} }
   const job = { child, kind, project, stopped: false };
   jobs.set(key, job);
   lastJob = job;
   const out = lineSplit(onLine), err = lineSplit(onLine);
-  child.stdout.on('data', (c) => out.push(c));
-  child.stderr.on('data', (c) => err.push(c));
+  let timer = null, offset = 0;
+  const pump = () => {
+    try { const t = require('./reattach').tailLog(fs.readFileSync(logFile, 'utf8'), offset); offset = t.offset; t.lines.forEach((l) => onLine(l)); } catch {}
+  };
+  if (fd != null) { timer = setInterval(pump, 400); child.unref(); }
+  else { child.stdout.on('data', (c) => out.push(c)); child.stderr.on('data', (c) => err.push(c)); }
   let done = false;
-  const end = (code, msg) => { if (done) return; done = true; out.flush(); err.flush(); if (jobs.get(key) === job) jobs.delete(key); onExit({ code, error: msg }); };
+  const end = (code, msg) => { if (done) return; done = true; if (timer) { clearInterval(timer); pump(); } out.flush(); err.flush(); if (jobs.get(key) === job) jobs.delete(key); onExit({ code, error: msg }); };
   child.on('error', (e) => end(-1, e.message));
-  child.on('close', (code) => end(code == null ? -1 : code));
+  child.on(fd != null ? 'exit' : 'close', (code) => end(code == null ? -1 : code));
   return child.pid;
 }
 
@@ -288,10 +302,11 @@ function selfTest() {
   // One job per project: two different projects may run, the same one twice is refused, stopping one leaves the other.
   try {
     const sleep = ['-e', 'setTimeout(()=>{},4000)'];
-    spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfA');
-    spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfB');
+    const tmp = require('os').tmpdir();
+    spawnJob('run', process.execPath, sleep, tmp, () => {}, () => {}, 'SelfA');
+    spawnJob('run', process.execPath, sleep, tmp, () => {}, () => {}, 'SelfB');
     if (!busy('SelfA') || !busy('SelfB')) f.push('two projects not both busy');
-    try { spawnJob('run', process.execPath, sleep, '.', () => {}, () => {}, 'SelfA'); f.push('same project started twice'); } catch {}
+    try { spawnJob('run', process.execPath, sleep, tmp, () => {}, () => {}, 'SelfA'); f.push('same project started twice'); } catch {}
     const a = jobs.get('SelfA'), b = jobs.get('SelfB');
     jobs.delete('SelfA'); // as if A ended
     if (!busy('SelfB')) f.push('stopping A affected B');

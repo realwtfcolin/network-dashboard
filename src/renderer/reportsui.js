@@ -34,7 +34,7 @@ const ReportsUI = (() => {
     for (const x of r.reports.slice(0, shown)) {
       const row = h('div', 'repRow');
       const top = h('div', 'repTop');
-      top.append(h('span', 'repWhen', x.stamp), h('span', 'repRound', x.round || '-'),
+      top.append(h('span', 'repWhen', x.stamp), h('span', 'repRound', Roundid.roundLabel(x.round, r.rounds)),
         h('span', 'repBadge ' + (x.ok ? 'ok' : 'bad'), x.ok ? 'OK' : 'STOPPED'), h('span', 'muted', ...(window.Money ? Money.nodes(x.cost ? 'cost ' + x.cost : '', document, 'cost') : [x.cost || ''])));
       const open = h('button', 'repOpen', 'Open');
       open.addEventListener('click', async () => {

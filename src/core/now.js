@@ -56,7 +56,7 @@ function buildNow(data, liveIn, nowMs = Date.now()) {
     const round = (mine && live.round) || p.currentRound || 'the round';
     if (mine) {
       const w = STEP_WORDS[live.step](p, round);
-      out.push({ kind: 'run', text: `${w.text}${live.since ? ` (${fmtElapsed(nowMs - live.since)})` : ''}.`, nodes: w.nodes, project: p.name, step: live.step, since: live.since, main: Activity.stepMain(live.step, round, p.name) });
+      out.push({ kind: 'run', text: `${w.text}${live.since ? ` (${fmtElapsed(nowMs - live.since)})` : ''}.`, nodes: w.nodes, project: p.name, version: p.gitVer ? p.gitVer.version : '', dirty: !!(p.gitVer && p.gitVer.dirty), step: live.step, since: live.since, main: Activity.stepMain(live.step, round, p.name), round: /^(?:R|V\d)/i.test(round) ? round : '', roundTitle: round === p.currentRound ? (p.roundTitle || '') : '', roundNum: round === p.currentRound ? (p.roundNum || '') : '' });
     } else out.push({ kind: 'run', text: `${p.name} is running a round.`, nodes: [p.id], project: p.name, step: live ? live.step : '', since: live ? live.since : 0, main: Activity.stepMain(live ? live.step : '', live ? live.round : '', p.name) });
   }
   if (running.length >= 3) out.push({ kind: 'run', text: `Heavy load: ${running.length} runs at once will use your usage very fast.`, nodes: [] });

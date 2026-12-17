@@ -26,9 +26,9 @@ function find(rows, line, name) {
 function approveLine(fileText, line, dateStr, note) {
   const rows = split(fileText), i = find(rows, line, 'Open');
   const t = rows[i].text;
-  if (!/\|\s*to Colin\s*\|/.test(t) || !/needs Colin/i.test(t)) throw new Error('That line is not waiting for Colin.');
+  if (!/needs Colin/i.test(t)) throw new Error('That line is not waiting for Colin: it has no "needs Colin" marker, so there is nothing to approve.');
   const n = cleanNote(note);
-  rows[i].text = t.replace(/\|\s*to Colin\s*\|/, '| to Project Manager |').replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
+  rows[i].text = t.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |').replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
   return join(rows);
 }
 
@@ -77,6 +77,9 @@ function check() {
     try { approveLine(txt, '- not there', '2026-12-17'); throw new Error('missing line accepted'); } catch (e) { if (e.message === 'missing line accepted') throw e; }
     try { approveLine(txt.replace(L2, L1), L1, '2026-12-17'); throw new Error('duplicate accepted'); } catch (e) { if (e.message === 'duplicate accepted') throw e; }
   }
+  const LP = '- 2026-12-17 | from Builder | to Project Manager | change | Do it. needs Colin';
+  const ap = approveLine(['## Open', LP, '', '## Done', ''].join('\n'), LP, '2026-12-17');
+  if (!ap.includes('| to Project Manager |') || !ap.includes('APPROVED by Colin 2026-12-17.') || /needs Colin/.test(ap)) throw new Error('PM needs-Colin line not approved');
   if (cleanNote('a|b\nc'.padEnd(300, 'x')).length > 200) throw new Error('note not limited');
   // A Project Manager to Vault Librarian lesson: type and to are read from the line, Open and Done are told apart.
   const LL = '- 2026-12-16 | from Project Manager | to Vault Librarian | lesson | File this.';

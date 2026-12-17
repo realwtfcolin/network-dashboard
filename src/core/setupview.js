@@ -3,11 +3,27 @@
 // Loaded by the renderer as window.SetupView and by Node.
 (() => {
   const GROUPS = [
-    ['Tools', (id) => id === 'node' || id === 'claude'],
+    ['Tools', (id) => ['node', 'claude', 'git:git'].includes(id)],
     ['Vault', (id) => ['vault', 'claudemd', 'home', 'runround'].includes(id)],
-    ['Projects', (id) => id.startsWith('deps:')],
-    ['Accounts', (id) => id === 'obsidian'],
+    ['Projects', (id) => /^(deps|pgit|pgh|pgc):/.test(id)],
   ];
+
+  // Per-project git rows. list: [{ name, dir, shared, isRepo, hasRemote }]. A real project without git is red (fail),
+  // the shared Claude home is amber. These rows are display only; they never feed the startup gate.
+  function projectGitRows(list) {
+    const out = [];
+    for (const p of list || []) {
+      if (!p.isRepo) {
+        out.push({ id: 'pgit:' + p.name, label: 'Not in Git repo: ' + p.name, level: p.shared ? 'warn' : 'fail', ok: false, shared: !!p.shared, dir: p.dir,
+          detail: p.shared ? 'shared Claude home, not a project: this is fine' : 'a project needs its own Git repo' });
+        continue;
+      }
+      out.push({ id: 'pgit:' + p.name, label: p.name + ': Git repo', level: 'ok', ok: true, dir: p.dir, detail: 'ok' });
+      if (!p.shared) out.push({ id: 'pgh:' + p.name, label: p.name + ': GitHub remote', level: p.hasRemote ? 'ok' : 'warn', ok: !!p.hasRemote, dir: p.dir, detail: p.hasRemote ? 'connected' : 'not connected' });
+      out.push({ id: 'pgc:' + p.name, label: p.name + ': Working tree', level: 'ok', ok: true, dir: p.dir, detail: p.dirty ? 'has uncommitted changes (information only)' : 'clean' });
+    }
+    return out;
+  }
 
   function groupChecks(rows) {
     const out = GROUPS.map(([name]) => ({ name, rows: [] }));
@@ -32,7 +48,14 @@
       { id: 'obsidian', ok: true }, { id: 'weird', ok: false },
     ];
     const g = groupChecks(rows).map((x) => x.name).join(',');
-    if (g !== 'Tools,Vault,Projects,Accounts,Other') f.push('group order: ' + g);
+    if (g !== 'Tools,Vault,Projects,Other') f.push('group order: ' + g);
+    const gg = groupChecks([{ id: 'git:git' }, { id: 'pgc:A' }, { id: 'pgit:A' }, { id: 'pgh:A' }]).map((x) => x.name + x.rows.length).join(',');
+    if (gg !== 'Tools1,Projects3') f.push('git grouping: ' + gg);
+    const pr = projectGitRows([{ name: 'Central Information Network', shared: true, isRepo: false }, { name: 'Real', isRepo: false }, { name: 'Ok', isRepo: true, hasRemote: false }]);
+    if (pr[0].level !== 'warn' || !/Not in Git repo: Central Information Network/.test(pr[0].label)) f.push('shared must be amber and named');
+    if (pr[1].level !== 'fail') f.push('real project without git must be red');
+    if (pr[2].level !== 'ok' || pr[3].id !== 'pgh:Ok' || pr[3].level !== 'warn' || pr[4].id !== 'pgc:Ok') f.push('repo rows');
+    if (projectGitRows(null).length !== 0) f.push('empty projects');
     if (groupChecks([{ id: 'node' }]).length !== 1) f.push('empty groups not dropped');
     if (groupChecks([]).length !== 0) f.push('empty input');
     const p = progress(rows);
@@ -40,7 +63,7 @@
     return f;
   }
 
-  const api = { groupChecks, progress, selfTest };
+  const api = { groupChecks, projectGitRows, progress, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.SetupView = api;
 })();

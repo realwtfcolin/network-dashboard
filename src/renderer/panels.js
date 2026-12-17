@@ -15,8 +15,9 @@ const Panels = (() => {
     if (!data.projects.length) box.append(h('div', 'muted', 'No projects found.'));
     for (const p of data.projects) {
       const dot = h('span', 'dot'); dot.style.background = p.color;
-      const rnd = (!p.currentRound || /^none$/i.test(p.currentRound)) ? 'N/A' : p.currentRound;
+      const rnd = p.roundNum || 'Round: N/A';
       const row1 = h('div', 'cardRow1', dot, h('span', 'name', p.name));
+      if (window.OwnerInbox && OwnerInbox.forProject(data.handoffs, p.name)) { const w = h('span', 'inboxDot'); w.title = 'Something here is waiting in the Owner Inbox'; row1.append(w); }
       const st = h('span', 'statusIco ' + (p.running ? 'on' : 'off'));
       st.setAttribute('role', 'img');
       const word = p.running ? 'Running' : (p.paused ? 'Paused: ' + (p.pauseText || 'paused') : 'Not running');
@@ -27,14 +28,23 @@ const Panels = (() => {
       row1.append(st);
       let head;
       if (p.general) {
-        const last = chip('Last: ' + (p.lastTask || 'N/A'), 'lastChip'); last.title = p.lastTask || 'No task has run yet';
+        const lastShort = String(p.lastTask || '').split(/\s*[(|.]\s*/)[0].trim(); const lastLabel = lastShort ? (lastShort.length > 40 ? lastShort.slice(0, 39).trimEnd() + '…' : lastShort) : 'N/A'; const last = chip('Last: ' + lastLabel, 'lastChip'); last.title = p.lastTask || 'No task has run yet';
         head = h('div', 'cardHead', row1, h('div', 'cardRow2', chip('Tasks waiting: ' + (p.waiting || 0)), last));
       } else {
         const pendShown = window.PendFx.shown(p.id, p.inboxNew || 0);
-        const pendChip = chip('Pending changes: ' + window.Queued.pendingText({ inboxNew: pendShown, queuedNew: p.queuedNew }));
+        const pcs = window.Queued.pendingChips({ inboxNew: pendShown }, OwnerInbox.waitingFor(data.handoffs, p.name));
+        const pendChip = chip(pcs[0].text); pendChip.title = pcs[0].title;
+        const waitChip = chip(pcs[1].text); waitChip.title = pcs[1].title;
         window.PendFx.apply(pendChip, p.id, pendShown);
-        const row2 = h('div', 'cardRow2', chip('Round: ' + rnd), pendChip);
+        const full = rnd + ': ' + p.roundTitle;
+        const rndChip = chip(p.roundTitle ? (full.length > 50 ? full.slice(0, 49).trimEnd() + '…' : full) : rnd);
+        if (p.roundTitle) rndChip.title = full;
+        const gv = p.gitVer || { version: 'N/A' };
+        const verChip = chip('Version: ' + gv.version + (gv.dirty ? ' *' : ''), 'verChip' + (gv.dirty ? ' dirty' : ''));
+        verChip.title = gv.dirty ? 'Uncommitted changes since ' + gv.version : 'Version from the latest git tag';
+        const row2 = h('div', 'cardRow2', rndChip, pendChip, waitChip, verChip);
         head = h('div', 'cardHead', row1, row2);
+        if (window.GhRow) head.append(window.GhRow.build(p));
         if (p.deploy) {
           const dp = p.deploy, many = dp.roundsSince >= 5;
           const last = chip('Last deployed: ' + (dp.lastDeployed || 'N/A'));
@@ -48,6 +58,8 @@ const Panels = (() => {
       if (api.decorate) api.decorate(card, p);
       card.addEventListener('click', () => onPick(p.id));
       box.append(card);
+      if (p.general && window.NightlyUI) box.append(NightlyUI.build());
+      if (p.general && data.projects.some((q) => !q.general)) box.append(h('hr', 'projDivider'), h('h3', 'projHead', 'Projects'));
     }
   }
 
@@ -55,15 +67,10 @@ const Panels = (() => {
   function renderRight(data, sel, onPick) {
     const box = document.getElementById('overview');
     box.replaceChildren();
-    const open = data.handoffs.filter((x) => x.status === 'open').sort((a, b) => Number(b.needsColin) - Number(a.needsColin));
-    const nb = document.getElementById('needBanner'), n = open.filter((x) => x.needsColin).length;
-    nb.hidden = !n; nb.replaceChildren();
-    if (n) {
-      const go = h('button', 'bannerBtn', 'Review and approve');
-      go.addEventListener('click', () => FixUI.open());
-      const first = open.find((x) => x.needsColin);
-      nb.append(h('div', 'bannerText', h('div', null, `${n} ${n === 1 ? 'thing needs' : 'things need'} your OK`), h('div', 'bannerSum', first.summary || first.text)), go);
-    }
+    // V1.0.7: needs-Colin items live in the Owner Inbox (top bar); the Overview lists only the rest.
+    const open = data.handoffs.filter((x) => x.status === 'open' && !x.needsColin);
+    const nb = document.getElementById('needBanner');
+    nb.hidden = true; nb.replaceChildren();
     box.append(h('h3', null, 'Overview'), h('div', 'muted', `${data.agents.length} agents · ${data.projects.length} projects · click a dot for its info`));
     box.append(h('h2', null, 'Open handoffs'));
     // Filter buttons with counts; the choice lives until the dashboard closes.

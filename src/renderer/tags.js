@@ -15,24 +15,37 @@ const Tags = (() => {
     const top = h('div', 'tagRow');
     if (x.needsColin) top.append(badge(colors.needs, 'needsTag'));
     top.append(badge(x.tag === 'other' ? { ...def, label: String(x.type).toUpperCase() } : def));
+    const st = window.Titles ? Titles.shortTitle(x.needsColin ? (x.summary || x.text) : x.text) : '';
+    if (st) { const t = h('span', 'tagTitle', st); t.title = x.text; top.append(t); }
+    const chipEl = (role) => {
+      const c = h('span', 'roleChip');
+      if (window.Avatars) { try { c.append(window.Avatars.get(role, 16)); } catch {} }
+      c.append(String(role));
+      return c;
+    };
+    const route = h('div', 'handRoute', chipEl(x.from), h('span', 'handArrow', '→'), chipEl(x.to), h('span', 'handDate muted', x.date));
     // Brief: one short line (about 70 characters); click to expand in place, tooltip has the full text.
     const brief = h('div', x.needsColin ? 'sumText' : 'briefText', x.needsColin ? (x.summary || x.text) : Activity.briefHandoff(x));
     if (!x.needsColin) brief.title = x.text;
-    const el = h('div', 'line' + (x.needsColin ? ' needs big' : ''), top, h('div', 'muted', `${x.date} · ${x.from} → ${x.to}`), brief);
-    if (!x.needsColin) {
-      let open = false;
-      el.addEventListener('click', () => { open = !open; brief.textContent = open ? x.text : Activity.briefHandoff(x); });
-    }
-    if (x.needsColin && x.status === 'open') {
-      const fix = h('button', 'fixBtn', 'Fix this issue');
-      fix.style.background = colors.needs.color;
-      fix.addEventListener('click', (e) => { e.stopPropagation(); FixUI.open(x); });
-      el.append(fix);
+    const askEl = x.needsColin && x.ask && x.ask.ask ? h('div', 'askLine', 'Asking you to: ' + x.ask.ask) : null;
+    const el = h('div', 'line' + (x.needsColin ? ' needs big' : ''), top, route, ...(askEl ? [askEl] : []), brief, ...(x.needsColin ? [decisionBlock(x.ask)] : []));
+    if (!x.needsColin && window.CardModal) {
+      el.tabIndex = 0;
+      el.addEventListener('click', () => CardModal.open(x, colors, el));
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') CardModal.open(x, colors, el); });
     }
     if (x.needsColin && x.status === 'open') { el.classList.add('clickable'); el.title = 'Click to review and approve'; el.addEventListener('click', () => FixUI.open(x)); return el; }
     el.addEventListener('click', () => onPick(x.from, x.to));
     return el;
   }
 
-  return { badge, card };
+  // V1.0.4: "Suggested decision" as its own block (divider, heading, chip, reason). Muted chip when missing.
+  function decisionBlock(ask) {
+    const sd = (ask && ask.decision) === 'Approve' ? 'Approve' : 'Decline';
+    const chip = h('span', 'chip decChip ' + (sd === 'Approve' ? 'dec-approve' : 'dec-decline'), sd);
+    const reason = (ask && ask.reason) || 'the sender gave no reason, so ask before approving';
+    return h('div', 'decBlock', h('div', 'decHead muted', 'Suggested decision'), chip, h('div', ask && ask.incomplete ? 'decReason muted' : 'decReason', reason), ...(ask && ask.incomplete ? [h('div', 'muted', 'Incomplete hand-off')] : []));
+  }
+
+  return { badge, card, decisionBlock };
 })();
