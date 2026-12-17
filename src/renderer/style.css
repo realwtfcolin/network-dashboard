@@ -78,6 +78,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .gicon.on { border-color: var(--gold); box-shadow: var(--glow-gold); }
 .gicon:disabled { opacity: .45; cursor: default; }
 .chip { display: inline-block; margin: 4px 4px 0 0; padding: 0 8px; border-radius: var(--radius-pill); background: var(--btn); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); font-size: 13px; }
+.chip.okChip, .chip.okChip .pushTick { background: #123d2a; color: #8ff0bd; border-color: #8ff0bd; }
 .chip.warn { background: #5a3d12; color: var(--gold-light); }
 .chip.verChip.dirty, .nowver.dirty { color: var(--gold-light); }
 .ghCtl { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); gap: 6px; }

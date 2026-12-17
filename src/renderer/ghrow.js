@@ -11,17 +11,16 @@ window.GhRow = (() => {
     const st = mk('span', 'chip');
     const setSt = (k) => {
       st.textContent = k + ' commit' + (k === 1 ? '' : 's') + ' not on GitHub';
-      st.className = 'chip' + (k ? ' warn' : ' pushedBadge');
+      st.className = 'chip' + (k ? ' warn' : ' pushedBadge okChip');
       if (!k) st.prepend(mk('span', 'pushTick', '✓ '));
     };
     setSt(n);
     row.append(st);
     const gv = p.gitVer || {};
     const unc = mk('span', 'chip');
-    const setUnc = (k) => { p.gitVer = Object.assign(p.gitVer || {}, { changed: k, dirty: k > 0 }); unc.textContent = k + ' uncommitted file' + (k === 1 ? '' : 's'); unc.className = 'chip' + (k ? ' warn' : ''); };
+    const setUnc = (k) => { p.gitVer = Object.assign(p.gitVer || {}, { changed: k, dirty: k > 0 }); unc.textContent = k + ' uncommitted file' + (k === 1 ? '' : 's'); unc.className = 'chip' + (k ? ' warn' : ' okChip'); };
     setUnc(gv.changed || 0);
     row.append(unc);
-    if (gv.tag && gv.commitsSince > 0) row.append(mk('span', 'chip', gv.commitsSince + ' commit' + (gv.commitsSince === 1 ? '' : 's') + ' since ' + gv.tag));
     if (gh.release) row.append(mk('span', 'chip', 'Release: ' + gh.release));
     const ctl = mk('div', 'cardRow2 ghCtl');
     const icon = (d) => { const b = mk('button', 'ghIcon'); b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; return b; };
@@ -105,6 +104,21 @@ window.GhRow = (() => {
       });
     });
     ctl.append(cm);
+    let gitBusy = false, wasBusy = busy();
+    const autoRefresh = async () => {
+      if (gitBusy || !row.isConnected) return;
+      gitBusy = true;
+      try { const c = await window.api.ghChanged(p.dir); if (c && c.ok) { setUnc(c.changed); syncCommit(); } } catch {}
+      gitBusy = false;
+    };
+    const tick = () => {
+      if (!row.isConnected) { clearInterval(t1); clearInterval(t2); window.removeEventListener('focus', autoRefresh); return; }
+      const b = busy(); syncPush(); syncCommit();
+      if (wasBusy && !b) autoRefresh();
+      wasBusy = b;
+    };
+    const t1 = setInterval(autoRefresh, 30000), t2 = setInterval(tick, 3000);
+    window.addEventListener('focus', autoRefresh);
     const wrap = mk('div', 'ghWrap');
     wrap.append(row, ctl);
     return wrap;
