@@ -338,8 +338,9 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .autoTag.wait { fill: #FF9800; }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .node.autoRun .shape, .node.autoAll .shape { animation: none; } }
-:root { --auto-orange: #FF9F1C; }   /* V1.2.27: shared by the Auto run button and the Right now box */
-.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; }
+:root { --auto-orange: #FF9F1C; --auto-bg: color-mix(in srgb, var(--auto-orange) 8%, var(--raised)); }   /* V1.2.42: shared Auto run tint */
+.nowline.run:has(.autoBox) { background: var(--auto-bg); }   /* V1.2.27: shared by the Auto run button and the Right now box */
+.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; background: var(--auto-bg); }
 .autoBox.wait { border-color: #FF9800; }
 .autoBox .autoHead { font-weight: 700; }
 .autoBox .autoIcon { color: var(--auto-orange); margin-right: 5px; font-weight: 700; }
@@ -686,7 +687,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ucModel { margin-top: 8px; font-size: 11px; } .ucRow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; flex-wrap: wrap; } .ucRow input { width: 160px; }
 #updated { color: var(--muted); font-size: 13px; margin-left: 8px; }
 /* V1.2.16: Auto run button (orange infinity) */
-.ibtn.autoRun { color: var(--auto-orange); border-color: var(--auto-orange); background: color-mix(in srgb, var(--auto-orange) 8%, var(--raised)); }
+.ibtn.autoRun { color: var(--auto-orange); border-color: var(--auto-orange); background: var(--auto-bg); }
 .ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, var(--auto-orange) 16%, var(--raised)); border-color: #FFB54D; }
 .ibtn.autoRun:disabled { opacity: .5; }
 /* V1.2.35: top-bar Auto run (same .ibtn.autoRun look as the per-project button), running state, Assistant glow, end line */
