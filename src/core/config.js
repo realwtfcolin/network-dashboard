@@ -10,6 +10,7 @@ const CONFIG = {
   NOW_REFRESH_MS: 10000, // refresh of the elapsed time in the Right now panel
   CONSOLE_MAX_LINES: 2000,
   REFRESH_POLL_MS: 5000, // backup check for vault changes if a watcher drops an event
+  GIT_LIMITS: { aheadRed: 5, changedRed: 15 }, // V1.2.24: git tags turn red at or above these counts
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
   COLORS: {
     active: '#7DF9C8',
@@ -30,11 +31,18 @@ const CONFIG = {
   GRAPH: { agentR: 26, colinR: 30, assistantR: 36, toolR: 20, projectR: 26, minZoom: 0.2, maxZoom: 3, fitPad: 90, ringMin: 240, ringPer: 42, curveMax: 40, fan: 22, avoidStep: 28, clearance: 14, tipGap: 1.2, badgeOff: 18 },
 };
 
+// 0 = green, 1 = amber, 2 = red (same rule as GhRow.level in the renderer).
+function gitLevel(count, limit) { return !count ? 0 : count >= limit ? 2 : 1; }
+
 function selfTest() {
   const f = [];
+  const L = CONFIG.GIT_LIMITS;
+  for (const [n, lim] of [[L.aheadRed, 'aheadRed'], [L.changedRed, 'changedRed']].map((x) => [x[1], x[0]])) {
+    if (gitLevel(0, lim) !== 0 || gitLevel(1, lim) !== 1 || gitLevel(lim - 1, lim) !== (lim > 1 ? 1 : 0) || gitLevel(lim, lim) !== 2 || gitLevel(lim + 7, lim) !== 2) f.push('gitLevel wrong for ' + n);
+  }
   if (!/^#[0-9A-Fa-f]{6}$/.test(CONFIG.COLORS.agent)) f.push('agent color invalid');
   if (!CONFIG.COLORS.projectCycle.length) f.push('projectCycle empty');
   return f;
 }
 
-module.exports = { CONFIG, selfTest };
+module.exports = { CONFIG, gitLevel, selfTest };

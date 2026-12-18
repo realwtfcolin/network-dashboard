@@ -22,6 +22,9 @@ window.GhRow = (() => {
     return out;
   }
 
+  // V1.2.24: 0 green, 1 amber, 2 red at or above the limit (limits come from CONFIG.GIT_LIMITS via app.js).
+  const level = (k, key, dflt) => { const lim = (window.GIT_LIMITS && window.GIT_LIMITS[key]) || dflt; return !k ? 0 : k >= lim ? 2 : 1; };
+
   function build(p) {
     const row = mk('div', 'cardRow2 ghRow');
     const gh = p.gh;
@@ -30,14 +33,16 @@ window.GhRow = (() => {
     const st = mk('span', 'chip');
     const setSt = (k) => {
       st.textContent = k + ' commit' + (k === 1 ? '' : 's') + ' not on GitHub';
-      st.className = 'chip' + (k ? ' warn' : ' pushedBadge okChip');
+      const lv = level(k, 'aheadRed', 5);
+      st.className = 'chip' + (lv === 2 ? ' redChip' : lv ? ' warn' : ' pushedBadge okChip');
+      st.title = lv === 2 ? k + ' commits are only on this computer: use Push' : '';
       if (!k) st.prepend(mk('span', 'pushTick', '✓ '));
     };
     setSt(n);
     row.append(st);
     const gv = p.gitVer || {};
     const unc = mk('span', 'chip');
-    const setUnc = (k) => { p.gitVer = Object.assign(p.gitVer || {}, { changed: k, dirty: k > 0 }); unc.textContent = k + ' uncommitted file' + (k === 1 ? '' : 's'); unc.className = 'chip' + (k ? ' warn' : ' okChip'); };
+    const setUnc = (k) => { p.gitVer = Object.assign(p.gitVer || {}, { changed: k, dirty: k > 0 }); unc.textContent = k + ' uncommitted file' + (k === 1 ? '' : 's'); const lv = level(k, 'changedRed', 15); unc.className = 'chip' + (lv === 2 ? ' redChip' : lv ? ' warn' : ' okChip'); unc.title = lv === 2 ? k + ' files are uncommitted: use Commit' : ''; };
     setUnc(gv.changed || 0);
     row.append(unc);
     const ctl = mk('div', 'cardRow2 ghCtl');
