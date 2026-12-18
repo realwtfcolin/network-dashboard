@@ -351,7 +351,7 @@ const RunUI = (() => {
       if (l.id === 'auto') bars = h('span', 'pbars pauto' + (cur === 'auto' ? ' autoOn' : ''), 'A');
       const sg = !view.locked && ringLevel === l.id;
       const sug = sg && cur !== l.id;
-      const b = h('button', 'tbtn pbtn' + (cur === l.id ? ' on' : '') + (sug ? ' suggested' : '') + (cur === 'auto' && l.id !== 'auto' ? ' dimmed' : ''), bars, h('span', null, l.label));
+      const b = h('button', 'tbtn pbtn' + (cur === l.id ? ' on' : '') + (sug ? ' suggested' : '') + (cur === 'auto' && l.id !== 'auto' ? ' dimmed' : '') + (view.autoPick && view.autoPick === l.id ? ' autoPick' : ''), bars, h('span', null, l.label));
       b.setAttribute('aria-pressed', cur === l.id ? 'true' : 'false');
       if (view.locked) { b.disabled = true; b.title = 'The level is locked until this run finishes'; seg.append(b); continue; }
       const rnd = p.roundNum || 'Round: N/A';

@@ -23,18 +23,20 @@ const Graph = (() => {
   S.trail = [];
   function noteModes() {
     for (const st of S.steps || []) {
-      const n = !st.queued && S.nodeById && S.nodeById.get(st.from);
+      const n = !st.queued && S.nodeById && S.nodeById.get(st.from === 'Assistant' ? st.to : st.from);
       if (n && n.mode && S.trail[S.trail.length - 1] !== n.id) { S.trail.push(n.id); if (S.trail.length > 4) S.trail.shift(); }
     }
   }
   function paintTrail() {
     if (!S.trailEl) return;
-    const ids = S.trail.filter((id) => S.nodeById.has(id));
-    if (ids.length < 2) { S.trailEl.style.display = 'none'; return; }
+    // V1.2.19: every recent mode switch is a short line from the Assistant (the hub) to that mode.
+    const ids = [...new Set(S.trail.filter((id) => S.nodeById.has(id)))];
+    if (!ids.length || !S.nodeById.has('Assistant')) { S.trailEl.style.display = 'none'; return; }
     let d = '';
-    for (let i = 1; i < ids.length; i++) {
-      const a = pos(ids[i - 1]), b = pos(ids[i]);
-      d += `M${a.x} ${a.y + radius(S.nodeById.get(ids[i - 1]))}Q${(a.x + b.x) / 2} ${Math.max(a.y, b.y) + 95} ${b.x} ${b.y + radius(S.nodeById.get(ids[i])) + 4}`;
+    const a = pos('Assistant'), ra = radius(S.nodeById.get('Assistant'));
+    for (const id of ids) {
+      const b = pos(id), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, rb = radius(S.nodeById.get(id)) + 4;
+      d += `M${a.x + dx / len * ra} ${a.y + dy / len * ra}L${b.x - dx / len * rb} ${b.y - dy / len * rb}`;
     }
     S.trailEl.setAttribute('d', d); S.trailEl.style.display = '';
   }
@@ -42,7 +44,7 @@ const Graph = (() => {
   function paintNowText() {
     const el = S.nodeEls && S.nodeEls.get('Assistant');
     if (!el || !el.nowEl) return;
-    const act = [...new Set((S.steps || []).filter((x) => !x.queued).map((x) => x.from).filter((id) => S.nodeById.has(id)))];
+    const act = [...new Set((S.steps || []).filter((x) => !x.queued).map((x) => (x.from === 'Assistant' ? x.to : x.from)).filter((id) => S.nodeById.has(id) && S.nodeById.get(id).type === 'agent'))];
     const modes = act.filter((id) => S.nodeById.get(id).mode);
     el.nowEl.textContent = modes.length ? `Right now: working as ${modes.join(' and ')}` : act.length ? `Right now: calling ${act.join(' and ')}` : 'Right now: idle';
     el.nowEl.classList.toggle('on', act.length > 0);
@@ -172,12 +174,16 @@ const Graph = (() => {
       const au = sts.filter((x) => x.auto && (id === x.from || id === x.to || id === x.autoNode));
       const look = au.some((x) => x.auto === 'wait') ? 'wait' : au.length ? 'auto' : '';
       el.classList.toggle('autoRun', look === 'auto'); el.classList.toggle('autoWait', look === 'wait');
-      const tagged = sts.find((x) => x.auto && x.autoNode === id);
+      // V1.2.19: the Assistant glows while anything runs and carries the Auto tag with the "Round N of 8" counter; modes glow while they work.
+      const live = sts.filter((x) => !x.queued);
+      el.classList.toggle('hubGlow', id === 'Assistant' && live.length > 0);
+      el.classList.toggle('modeWork', !!(S.nodeById.get(id) || {}).mode && live.some((x) => x.from === id || x.to === id));
+      const tagged = id === 'Assistant' ? sts.find((x) => x.auto === 'wait') || sts.find((x) => x.auto) : null;
       if (tagged && !el.autoTag) {
         const n = S.nodeById.get(id), r = radius(n);
         el.autoTag = mk('text', { class: 'autoTag', y: -r - 8 }, el);
       }
-      if (el.autoTag) { el.autoTag.textContent = tagged ? (tagged.auto === 'wait' ? 'Waiting for you' : 'Auto') : ''; el.autoTag.classList.toggle('wait', !!tagged && tagged.auto === 'wait'); }
+      if (el.autoTag) { el.autoTag.textContent = tagged ? (tagged.auto === 'wait' ? 'Waiting for you' : `Auto${tagged.prog ? ' · ' + tagged.prog : ''}`) : ''; el.autoTag.classList.toggle('wait', !!tagged && tagged.auto === 'wait'); }
     }
     // Idle (no step, no selection): lightly highlight the Open handoff lines only.
     const idle = !st && !S.sel && S.data.edges.some((e) => e.kind === 'message');
@@ -200,8 +206,9 @@ const Graph = (() => {
   // A lesson is "active" only while a live step touches the Vault Librarian (it is really running); otherwise it is only waiting.
   const lessonActive = () => (S.steps || []).some((st) => st.from === LESSON.to || st.to === LESSON.to);
   function updateLessonLabel() {
-    const active = lessonActive(), pairs = lessonFroms().map((f) => [f, LESSON.to, 'lesson']);
-    if (changeBack()) pairs.push([LESSON.to, LESSON.back, 'change']);
+    // V1.2.19: the labels sit on the line into the Assistant (sender to Assistant); a lesson sent by the Assistant itself uses its line to the Vault Librarian.
+    const active = lessonActive(), pairs = lessonFroms().map((f) => (f === 'Assistant' ? ['Assistant', LESSON.to, 'lesson'] : [f, 'Assistant', 'lesson']));
+    if (changeBack()) pairs.push([LESSON.to, 'Assistant', 'change']);
     for (const [f, t, txt] of pairs) {
       const el = S.edgeEls.get('m:' + f + '>' + t);
       if (!el) continue;
@@ -260,19 +267,23 @@ const Graph = (() => {
     }
     // Lessons: slower purple dots ONLY while the Vault Librarian is really running; waiting lessons are a dashed line + badge, no dots.
     for (const f of S.nodeById.has(LESSON.to) && lessonActive() ? lessonFroms() : []) {
-      const e = S.data.edges.find((x) => x.from === f && x.to === LESSON.to) || { from: f, to: LESSON.to };
-      const path = mk('path', { class: 'fxpath', d: geom(e).d }, S.fx);
-      path.style.stroke = LESSON.color;
-      const dot = mk('g', {}, S.fx);
-      mk('circle', { r: 5, fill: LESSON.color }, dot);
-      S.fxItems.push({ path, dot, len: path.getTotalLength(), off: 0, ph: 0.4, ms: S.cfg.DOT_MS * 2 });
-      S.fxPaths.push({ path, e, it: S.fxItems[S.fxItems.length - 1] });
+      for (const [a, b] of hubLegs([{ from: f, to: LESSON.to }]).map((x) => [x.from, x.to])) {
+        const e = S.data.edges.find((x) => x.from === a && x.to === b) || { from: a, to: b };
+        const path = mk('path', { class: 'fxpath', d: geom(e).d }, S.fx);
+        path.style.stroke = LESSON.color;
+        const dot = mk('g', {}, S.fx);
+        mk('circle', { r: 5, fill: LESSON.color }, dot);
+        S.fxItems.push({ path, dot, len: path.getTotalLength(), off: 0, ph: 0.4, ms: S.cfg.DOT_MS * 2 });
+        S.fxPaths.push({ path, e, it: S.fxItems[S.fxItems.length - 1] });
+      }
     }
     // A change from the Vault Librarian back to the Project Manager: a thin purple line with the label "change".
     if (changeBack() && S.nodeById.has(LESSON.to) && S.nodeById.has(LESSON.back)) {
-      const path = mk('path', { class: 'fxpath', d: geom({ from: LESSON.to, to: LESSON.back }).d }, S.fx);
-      path.style.stroke = LESSON.color; path.style.strokeWidth = '1.5';
-      S.fxPaths.push({ path, e: { from: LESSON.to, to: LESSON.back }, it: null });
+      for (const x of hubLegs([{ from: LESSON.to, to: LESSON.back }])) {
+        const path = mk('path', { class: 'fxpath', d: geom({ from: x.from, to: x.to }).d }, S.fx);
+        path.style.stroke = LESSON.color; path.style.strokeWidth = '1.5';
+        S.fxPaths.push({ path, e: { from: x.from, to: x.to }, it: null });
+      }
     }
   }
 
@@ -392,16 +403,29 @@ const Graph = (() => {
   // R5z15: brief colored pulse (4 s) along the sender-to-receiver edge; no extra dots. Does nothing if the two nodes are not linked.
   function pulseEdge(from, to, color) {
     if (!S.data) return;
-    const e = S.data.edges.find((x) => (x.from === from && x.to === to) || (x.from === to && x.to === from));
+    // V1.2.19: no direct line between two other nodes; pulse the line from the sender to the Assistant instead.
+    const via = from !== 'Assistant' && to !== 'Assistant' ? [from, 'Assistant'] : [from, to];
+    const e = S.data.edges.find((x) => (x.from === via[0] && x.to === via[1]) || (x.from === via[1] && x.to === via[0]));
     const el = e && S.edgeEls.get(e.id);
     if (!el) return;
     el.line.style.setProperty('--pulse', color || '#F59E0B');
     el.line.classList.remove('msgPulse'); void el.line.getBoundingClientRect(); el.line.classList.add('msgPulse');
     clearTimeout(el.pulseT); el.pulseT = setTimeout(() => { el.line.classList.remove('msgPulse'); el.line.style.removeProperty('--pulse'); }, 4000);
   }
+  // V1.2.19: everything goes through the Assistant. A step between two other nodes becomes two legs (from to Assistant, Assistant to to).
+  const HUB = 'Assistant';
+  function hubLegs(list) {
+    const out = [];
+    for (const st of list) {
+      if (!st || st.from === HUB || st.to === HUB || st.from === st.to) { out.push(st); continue; }
+      out.push({ ...st, to: HUB });
+      if (!st.queued) out.push({ ...st, from: HUB, auto: st.auto, prog: st.prog });
+    }
+    return out;
+  }
   // list = [{ from, to, live, color }] (node ids), one per running project; [] clears.
   function setSteps(list) {
-    const next = Array.isArray(list) ? list : [];
+    const next = hubLegs(Array.isArray(list) ? list : []);
     const key = (x) => `${x.from}>${x.to}|${x.color || ''}|${x.level || ''}|${x.queued ? 'q' : ''}|${x.auto || ''}`;
     const old = new Set((S.steps || []).map(key));
     const fresh = next.filter((x) => !old.has(key(x)));

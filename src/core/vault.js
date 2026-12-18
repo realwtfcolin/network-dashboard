@@ -199,24 +199,19 @@ function loadVault(vaultPath) {
   const msg = new Map();
   for (const h of handoffs) {
     if (h.status !== 'open' || !ids.has(h.from) || !ids.has(h.to)) continue;
-    const k = `${h.from}>${h.to}`;
-    if (!msg.has(k)) msg.set(k, { id: 'm:' + k, from: h.from, to: h.to, kind: 'message', tag: h.tag, count: 0, texts: [] });
-    const e = msg.get(k); e.count++; e.texts.push(`${h.type}: ${h.text}`);
+    // V1.2.19: every handoff flows through the Assistant (sender to Assistant to receiver).
+    const legs = [[h.from, 'Assistant'], ['Assistant', h.to]].filter(([a, b]) => a !== b);
+    for (const [f, t] of legs) {
+      const k = `${f}>${t}`;
+      if (!msg.has(k)) msg.set(k, { id: 'm:' + k, from: f, to: t, kind: 'message', tag: h.tag, count: 0, texts: [] });
+      const e = msg.get(k); e.count++; e.texts.push(`${h.type}: ${h.text}`);
+    }
   }
   for (const e of msg.values()) edges.push({ ...e, label: `${e.count} open handoff(s): ${e.texts.join(' | ').slice(0, 300)}` });
   const has = (t) => ids.has(t);
   for (const p of projects) {
-    if (p.general) {
-      edges.push({ id: `i:${p.id}`, from: 'Colin', to: p.id, kind: 'inbox', label: 'Colin adds general tasks' });
-      if (has('Project Manager')) edges.push({ id: `pl:${p.id}`, from: 'Project Manager', to: p.id, kind: 'plan', label: 'Project Manager looks after general tasks' });
-      // The role the next waiting task will use is linked as well.
-      const r = p.tasks[0] && p.tasks[0].role;
-      if (r && has(r) && r !== 'Project Manager') edges.push({ id: `tk:${p.id}`, from: r, to: p.id, kind: 'build', label: `${r} does the next general task` });
-      continue;
-    }
-    edges.push({ id: `i:${p.id}`, from: 'Colin', to: p.id, kind: 'inbox', label: `Colin writes the pending changes of ${p.name}` });
-    if (has('Project Manager')) edges.push({ id: `pl:${p.id}`, from: 'Project Manager', to: p.id, kind: 'plan', label: `Project Manager plans rounds for ${p.name}` });
-    if (has('Builder')) edges.push({ id: `b:${p.id}`, from: 'Builder', to: p.id, kind: 'build', label: `Builder builds ${p.name}` });
+    // V1.2.19: the Assistant is the only line to a project (Colin to Assistant to project); modes never connect to projects.
+    edges.push({ id: `a:${p.id}`, from: 'Assistant', to: p.id, kind: 'plan', label: p.general ? 'The Assistant looks after general tasks' : `The Assistant plans and builds ${p.name}` });
   }
   const usage = require('./usage').latestUsage(read(path.join(P.PROJECTS, 'Network Dashboard', 'notes', 'Network Dashboard.md')));
   // V1.0.16: every project's hub plus the central usage log feed the usage graph.

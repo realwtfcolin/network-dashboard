@@ -191,6 +191,11 @@
     check(an, g, 'assistant', f);
     const ad = tidyLayout(an, g);
     if (ad.Assistant.y <= ad.Colin.y || ['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ad[m].y <= ad.Assistant.y)) f.push('assistant layout: Colin, Assistant, modes not top to bottom');
+    // V1.2.19: every edge goes through the Assistant: no mode-to-mode, mode-to-project or specialist-to-project edges.
+    const hubEdges = [E('Colin', 'Assistant'), ...ORDER.map((r) => E('Assistant', r)), ...['p:General tasks', 'p:Network Dashboard', 'p:Clip N Farm', 'p:Third'].map((p) => E('Assistant', p)), E('Builder', 'Assistant')];
+    if (hubEdges.some((e) => e.from !== 'Assistant' && e.to !== 'Assistant' && e.from !== 'Colin')) f.push('hub edges must touch the Assistant');
+    const hubLay = tidyLayout(an, g, hubEdges);
+    if (crossings(hubLay, hubEdges) !== 0) f.push('hub layout has crossings');
     const small = tidyLayout(nodes.slice(0, 3), g);
     if (Object.keys(small).length !== 3) f.push('small list not fully placed');
     return f;

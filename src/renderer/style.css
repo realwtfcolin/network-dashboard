@@ -287,6 +287,11 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 /* V1.2.15: Run until done look (cyan ring + "Auto" tag) and waiting-for-you state (orange). Reduced motion: static. */
 .node.autoRun .shape { stroke: #38BDF8; stroke-width: 3; stroke-dasharray: 6 4; filter: drop-shadow(0 0 6px #38BDF8); animation: autoSpin 6s linear infinite; }
 .node.autoWait .shape { stroke: #FF9800; stroke-width: 3; filter: drop-shadow(0 0 8px #FF9800); }
+/* V1.2.19: the Assistant glows while anything runs; a mode glows softly while it works. Restrained, static under reduced motion. */
+.node.hubGlow .shape { filter: drop-shadow(0 0 7px var(--gold)); animation: hubBreath 2.4s ease-in-out infinite; }
+.node.modeWork .shape { filter: drop-shadow(0 0 5px var(--gold-light)); transition: filter .6s ease; }
+@keyframes hubBreath { 50% { filter: drop-shadow(0 0 12px var(--gold)); } }
+@media (prefers-reduced-motion: reduce) { .node.hubGlow .shape { animation: none; } }
 .autoTag { fill: #38BDF8; font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 .autoTag.wait { fill: #FF9800; }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
@@ -541,6 +546,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .autoCap { font-size: 13px; margin-top: 2px; }
 .pbtn.dimmed { opacity: .5; filter: grayscale(1); }
 .pbtn.dimmed:hover { opacity: .8; }
+.pbtn.dimmed.autoPick { opacity: .85; box-shadow: 0 0 8px 1px rgba(255,255,255,.28); }   /* V1.2.20: level Auto chose; static, so reduced motion needs nothing */
 .pbars.pauto.autoOn { animation: autoPulse 1s ease-in-out infinite; color: var(--gold); }
 @keyframes autoPulse { 0%, 100% { transform: scale(1); text-shadow: 0 0 2px rgba(245,197,66,.4); } 50% { transform: scale(1.25); text-shadow: 0 0 10px rgba(245,197,66,.95); } }
 @media (prefers-reduced-motion: reduce) { .pbars.pauto.autoOn { animation: none; text-shadow: 0 0 8px rgba(245,197,66,.9); } }

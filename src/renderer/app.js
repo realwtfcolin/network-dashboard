@@ -21,7 +21,7 @@
   const pushSteps = () => {
     const arr = Array.from(liveBy.values());
     const q = window.RoleQueue.queueForRole(arr.map((l) => ({ project: l.project, role: l.to, since: Number(l.since) || 0 })));
-    Graph.setSteps(arr.map((l) => ({ from: l.from, to: l.to, live: true, color: l.color, level: lvlOf(l), project: l.project, auto: window.AutoLook ? AutoLook.look(l.project) : '', autoNode: (data && (data.projects.find((x) => x.name === l.project) || {}).id) || '', queued: window.RoleQueue.isQueued(q, l.to, l.project) })));
+    Graph.setSteps(arr.map((l) => ({ from: l.from, to: l.to, live: true, color: l.color, level: lvlOf(l), project: l.project, auto: window.AutoLook ? AutoLook.look(l.project) : '', prog: window.AutoLook && AutoLook.active(l.project) ? AutoLook.progress(l.project) : '', autoNode: (data && (data.projects.find((x) => x.name === l.project) || {}).id) || '', queued: window.RoleQueue.isQueued(q, l.to, l.project) })));
     if (data) NowUI.render(liveArr(), (a, b) => Graph.select(a, b));
   };
   setInterval(() => { if (data && (live || liveBy.size)) NowUI.render(liveArr(), (a, b) => Graph.select(a, b)); }, 10000);

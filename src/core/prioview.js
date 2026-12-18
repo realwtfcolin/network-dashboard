@@ -8,7 +8,9 @@
       const start = (runInfo && runInfo.startLevel) || '';
       return { locked: true, level: start || chosen, label: start ? 'Running on ' : 'Running', startLevel: start, suggested: '' };
     }
-    return { locked: false, level: chosen, label: '', startLevel: '', suggested: (p && p.suggested && p.suggested.level) || '' };
+    const sug = (p && p.suggested && p.suggested.level) || '';
+    // V1.2.20: under Auto, autoPick is the level Auto chose (glows, grayed); '' when undecided or a manual pick.
+    return { locked: false, level: chosen, label: '', startLevel: '', suggested: sug, autoPick: chosen === 'auto' ? sug : '' };
   }
   function selfTest() {
     const f = [], p = { running: true, currentRound: 'R1', suggested: { level: 'high' } };
@@ -19,6 +21,9 @@
     if (priorityView(p, null, 'high').label !== 'Running') f.push('external run shows plain Running');
     const c = priorityView({ running: false, suggested: { level: 'medium' } }, null, 'low');
     if (c.locked || c.suggested !== 'medium' || c.level !== 'low') f.push('unlocked view returns suggestion, keeps chosen');
+    if (priorityView({ running: false }, null, 'auto').autoPick !== '') f.push('Auto undecided: no glow');
+    if (priorityView({ running: false, suggested: { level: 'high' } }, null, 'auto').autoPick !== 'high') f.push('Auto decided: glow on chosen level');
+    if (priorityView({ running: false, suggested: { level: 'high' } }, null, 'low').autoPick !== '') f.push('manual pick: no glow');
     return f;
   }
   const T = { priorityView, selfTest };
