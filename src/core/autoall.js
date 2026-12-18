@@ -52,9 +52,9 @@
   const needsYou = (st) => !!(st.halt || st.parked.length || st.failed.length);
   const endLine = (st) => (needsYou(st) ? 'Stopped: needs you' : 'Finished: nothing left');
   function summaryLine(date, st) {
-    const nv = needsYou(st), list = (a) => one(a.join(', ')) || 'nothing';
-    return `- ${date} | from Builder | to Colin | finding | In short: Auto run (everything) ended: ${nv ? 'stopped, needs you' : 'nothing left'}. ` +
-      `Title: Auto run (everything) ended Asking you to: ${nv ? 'read what stopped or was parked, then run again' : 'test the builds and mark this done'}. ` +
+    const nv = needsYou(st), list = (a) => one(a.join(', ')) || 'nothing', lb = one(st.label) || 'Auto run (everything)';
+    return `- ${date} | from Builder | to Colin | finding | In short: ${lb} ended: ${nv ? 'stopped, needs you' : 'nothing left'}. ` +
+      `Title: ${lb} ended Asking you to: ${nv ? 'read what stopped or was parked, then run again' : 'test the builds and mark this done'}. ` +
       `Suggested decision: ${nv ? 'Decline - Something was parked or stopped; check it first.' : 'Approve - Everything waiting was done.'} ` +
       `Details: Done: ${list(st.done)}. Parked: ${list(st.parked)}. Failed: ${list(st.failed)}.${st.halt ? ' Halted: ' + one(st.halt) + '.' : ''} Each project's own Run until done summary is in the Owner Inbox too. needs Colin`;
   }

@@ -13,6 +13,7 @@ const CONFIG = {
   REFRESH_POLL_MS: 5000, // backup check for vault changes if a watcher drops an event
   GIT_LIMITS: { aheadRed: 5, changedRed: 15 }, // V1.2.24: git tags turn red at or above these counts
   STOP_WAIT_MS: 60000, // V1.2.36: a graceful Stop that has not ended by then becomes a forced stop
+  GT_AUTO_MAX_TASKS: 25, // V1.2.44: General tasks Auto run does at most this many tasks per run
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
   COLORS: {
     active: '#7DF9C8',

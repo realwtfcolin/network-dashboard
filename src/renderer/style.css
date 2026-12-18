@@ -615,6 +615,14 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 @keyframes runDotP { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .card.running-glow { animation: none; box-shadow: 0 0 10px 1px color-mix(in srgb, var(--accent, var(--muted)) 45%, transparent); } .runDot { animation: none; } }
 .sugChip { font-size: 13px; opacity: .9; }
+/* V1.2.45: Nightly Vault check card: violet look, status indicator, running glow */
+.card.nightly { --accent: var(--nightly); background: color-mix(in srgb, var(--nightly) 12%, transparent); border-color: color-mix(in srgb, var(--nightly) 60%, transparent); }
+.card.nightly .cardRow1 { align-items: center; }
+.card.nightly .statusIco { margin-left: auto; }
+.card.nightly .statusIco.on { background: color-mix(in srgb, var(--nightly) 25%, #121315); color: var(--nightly); }
+.card.nightly .statusIco.off { color: var(--nightly); background: color-mix(in srgb, var(--nightly) 14%, #121315); }
+.card.nightly .roundCkLab { flex: 1 1 auto; min-width: 0; }
+.card.nightly .cardRow1 .runDot { margin-left: 6px; }
 .pbtn { width: auto; gap: 6px; padding: 0 8px; font-size: 13px; }
 .pbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
 .lIcon { vertical-align: -3px; flex-shrink: 0; }
@@ -697,6 +705,10 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, var(--auto-orange) 16%, var(--raised)); border-color: #FFB54D; }
 .ibtn.autoRun:disabled { opacity: .5; }
 /* V1.2.35: top-bar Auto run (same .ibtn.autoRun look as the per-project button), running state, Assistant glow, end line */
+/* V1.2.44: General tasks card while its Auto run loop is going */
+.card.gtAutoOn, .gtAutoOn { border-color: var(--auto-orange); background: var(--auto-bg); }
+.gtAutoProg { color: var(--auto-orange); font-weight: 700; }
+.gtAutoProg .autoIcon { margin-right: 5px; }
 #autoAllBtn.going { box-shadow: 0 0 8px var(--auto-orange); opacity: 1; }
 #autoAllNow .muted { font-size: 11px; }
 .console-needs { color: var(--auto-orange); font-weight: 700; }

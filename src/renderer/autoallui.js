@@ -69,9 +69,11 @@ const AutoAllUI = (() => {
       let res;
       if (step.kind === 'task') {
         const before = live.tasks;
-        res = (await r.runOne({ ...r.optsFor(live.gt, false), kinds: AutoAll.taskKinds(live.gt.kinds) })) || { error: 'could not start' };
+        // V1.2.44: the task phase is the General tasks Auto run (same stop rules); its own summary is skipped here.
+        const g = window.GtAutoUI ? await GtAutoUI.loop({ noSummary: true }) : { error: 'General tasks run missing' };
         await r.reload();
-        res = { ...res, before, after: liveOf(r.data()).tasks };
+        res = { code: g.error || g.failed ? 1 : g.halt ? 3 : 0, error: g.error, stopped: g.stopped, usage: g.usage, usageText: g.halt, before, after: liveOf(r.data()).tasks };
+        if (g.halt && !g.stopped && !g.usage) res.after = Math.max(res.after, before);   // parked: the task phase ends
       } else {
         const p = r.data().projects.find((x) => x.name === step.name);
         res = (p && (await r.runOne({ ...r.optsFor(p, false), untilDone: true }))) || { error: 'could not start' };

@@ -156,7 +156,7 @@ const RunUI = (() => {
     active.delete(name);
     if (!opts.dryRun && sp && !sp.general && window.PendFx) { PendFx.markProcessed(sp.id, sp.inboxNew || 0); ctx.refresh(); }
     openConsole();
-    addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run next task' : opts.untilDone ? 'Run until done' : 'Run round'}`, name);
+    addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run' : opts.untilDone ? 'Run until done' : 'Run round'}`, name);
     if (window.RunAlert) RunAlert.markDry(name, !!opts.dryRun);
     setBusy(name, true);
     if (opts.untilDone && window.AutoLook) AutoLook.start(name);
@@ -233,6 +233,7 @@ const RunUI = (() => {
   }
   async function stop(name) {
     aborted = true;
+    if (window.GtAutoUI) GtAutoUI.halt();   // V1.2.44: Stop on an Auto run of the General tasks ends the whole loop
     if (stopping.has(name)) return forceStop(name, false);
     const r = await window.api.runStop(name);
     if (!r.ok) { addLine('Could not stop: ' + (r.error || 'not running'), name); return; }
@@ -445,7 +446,8 @@ const RunUI = (() => {
       else {
         fn = () => startOne(p, false);
         if (!p.general) { const ui = untilInfo(p); const ab = btn('Auto run', () => startUntilDone(p), ui.disabled, 'autoRun', '∞', ui.tip); ab.setAttribute('aria-label', 'Auto run'); row.append(ab); }   // V1.2.16: left of Run
-        if (p.general) { label = 'Run next task'; tip = window.HQueue && window.GtAdd ? HQueue.runView(p.waiting, GtAdd.kindsOn(), p.kinds).tip : 'Run the first waiting task'; }
+        if (p.general && window.GtAutoUI) { const gv = GtAutoUI.view(); const ab = btn('Auto run', () => GtAutoUI.go(), gv.disabled || state === 'running' || state === 'stopped', 'autoRun', '∞', gv.tip); ab.setAttribute('aria-label', 'Auto run'); row.append(ab); }   // V1.2.44: left of Run
+        if (p.general) { label = 'Run'; tip =window.HQueue && window.GtAdd ? HQueue.runView(p.waiting, GtAdd.kindsOn(), p.kinds).tip : 'Run the first waiting task'; }
         if (state === 'nothing') tip = p.general ? 'No tasks are waiting' : window.NoWork.TIP; else dis = dis || noGen;
         if (state === 'idle' && !p.general && p.inboxNew > 0) cls = 'nudge runGo';
         if (state === 'idle' && stoppedAt.has(p.name)) { label = 'Resume'; tip = 'Continue from where you stopped'; }   // V1.2.36
@@ -459,6 +461,11 @@ const RunUI = (() => {
       ra.disabled = none || !gateOpen(); ra.title = !gateOpen() ? gateLine() : none ? window.NoWork.TIP : 'Run one round for every project with work';
     }
     card.classList.toggle('running-glow', !!locked);
+    if (p.general && window.GtAutoUI && GtAutoUI.active()) {   // V1.2.44: orange Auto run look with progress while the task loop runs
+      card.classList.add('gtAutoOn');
+      const pg = h('div', 'cardRow2 gtAutoProg', h('span', 'autoIcon', '∞'), 'Auto run: ' + GtAutoUI.view().progress);
+      card.append(pg);
+    } else card.classList.remove('gtAutoOn');
     if (stopLine) card.append(stopLine);
     card.append(row);
     // Publish live lives in the heading (rocket) and the info pop-up, not in this button row.

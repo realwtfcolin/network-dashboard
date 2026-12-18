@@ -20,7 +20,7 @@ const NightlyUI = (() => {
   async function start(manual) {
     if (typeof RunUI === 'undefined') return;
     const r = await RunUI.runNightly(Nightly.PROMPT, Nightly.ROLE);
-    if (r && r.ok) { save({ ...load(), lastRun: Date.now() }); }
+    if (r && r.ok) { save({ ...load(), lastRun: Date.now() }); active = true; seen = false; startedAt = Date.now(); }
     else if (manual) { RunUI.openConsole(); RunUI.addLine('Nightly check not started: ' + ((r && r.error) || 'unknown'), 'General tasks'); }
     fill();
   }
@@ -49,6 +49,24 @@ const NightlyUI = (() => {
     runBtn.disabled = v.disabled; runBtn.title = v.title;
   }
 
+  // V1.2.45: round indicator (same statusIco look as the other cards) + running glow, in violet.
+  let ind = null, active = false, seen = false, startedAt = 0;
+  const gt = () => (data ? data.projects.find((p) => p.general) : null);
+  function applyState() {
+    const g = gt(), busy = !!(g && (g.running || (typeof RunUI !== 'undefined' && RunUI.isRunning(g.name))));
+    if (active) { if (busy) seen = true; else if (seen || Date.now() - startedAt > 60000) { active = false; seen = false; } }
+    const on = active && busy, off = !on && (!settings().enabled || !!(g && g.paused));
+    if (wrap) wrap.classList.toggle('running-glow', on);
+    if (!ind) return;
+    const word = on ? 'Running' : off ? 'Off: ' + (g && g.paused ? 'General tasks are paused' : 'the nightly check is switched off') : 'Idle: waiting for the next nightly run';
+    ind.className = 'statusIco ' + (on ? 'on' : 'off');
+    ind.title = word; ind.setAttribute('aria-label', word);
+    ind.innerHTML = on
+      ? '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="26 9"/></svg>'
+      : off ? '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M4 2.5h3v11H4zm5 0h3v11H9z" fill="currentColor"/></svg>'
+      : '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  }
+
   function fill() {
     if (!wrap) return;
     const s = settings(), st = load();
@@ -60,6 +78,8 @@ const NightlyUI = (() => {
     const lab = el('label', 'name roundCkLab'); lab.append(toggle, ring, document.createTextNode('Nightly Vault check'));
     lab.title = 'Vault Librarian, once per night';
     const row1 = el('div', 'cardRow1', null, lab);
+    ind = el('span', 'statusIco'); ind.setAttribute('role', 'img'); row1.append(ind);
+    applyState();
     const win = el('label', 'chip'); win.append(document.createTextNode('Starts at '),
       timeInput(s.startMin, (v) => { const o = { ...load(), startMin: v }; delete o.startHour; delete o.endHour; save(o); fill(); refreshNow(); }));
     const run = el('button', null, 'Run now'); run.type = 'button';
@@ -75,13 +95,13 @@ const NightlyUI = (() => {
   const refreshNow = () => { document.querySelectorAll('[data-nightly]').forEach((e) => { e.textContent = summary(); }); };
 
   function build() {
-    wrap = el('div', 'card general schedBox');
+    wrap = el('div', 'card general nightly schedBox');
     fill();
     const box = el('div');
     box.append(el('h3', 'schedHead', 'Scheduled tasks'), wrap);
     return box;
   }
-  function setData(d) { data = d; applyRun(); if (!timer) timer = setInterval(tick, 60000); setTimeout(tick, 3000); }
+  function setData(d) { data = d; applyRun(); applyState(); if (!timer) timer = setInterval(tick, 60000); setTimeout(tick, 3000); }
 
   return { build, summary, setData };
 })();

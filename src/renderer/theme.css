@@ -13,6 +13,7 @@
   --purple: #8C929B;
   --purple-bright: var(--ui-accent);
   --lesson: #B388FF;
+  --nightly: #A56BFF; /* V1.2.45: Nightly Vault check card (violet) */
   /* Gold (hub, highlights, current step) */
   --gold: #F5C542;
   --gold-light: #FFE08A;

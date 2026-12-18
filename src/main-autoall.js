@@ -25,7 +25,7 @@ function register(getVault, onChanged) {
     try {
       const file = path.join(paths(getVault()).AGENTS, 'Handoffs.md');
       const s = st || {}, arr = (a) => (Array.isArray(a) ? a.map(String) : []);
-      const line = summaryLine(today(), { done: arr(s.done), parked: arr(s.parked), failed: arr(s.failed), halt: String(s.halt || '') });
+      const line = summaryLine(today(), { done: arr(s.done), parked: arr(s.parked), failed: arr(s.failed), halt: String(s.halt || ''), label: String(s.label || '').slice(0, 60) });
       if (!writeOnce(file, line) && !writeOnce(file, line)) throw new Error('Handoffs.md kept changing. Nothing was written.');
       if (onChanged) onChanged();
       return { ok: true };
