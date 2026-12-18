@@ -8,6 +8,7 @@
   function handoffTask(h, hubLink) {
     const role = one(h && h.to);
     if (!role || /^colin$/i.test(role)) return null;
+    if (h && h.needsColin) return null;   // V1.2.23: a line waiting for Colin's decision belongs to the Owner Inbox, no Run button
     const body = one((h && (h.summary || h.text)) || '');
     if (!body) return null;
     return { role, text: `Handle this open handoff from ${one(h.from) || 'a role'}: ${body.slice(0, 300)} (see ${hubLink || '[[Handoffs]]'})` };
@@ -25,6 +26,7 @@
     if (!t || t.role !== 'Vault Librarian' || !/\[\[Handoffs\]\]/.test(t.text) || /\|/.test(t.text)) f.push('normal role');
     if (handoffTask({ from: 'Builder', to: 'Colin', text: 'x' }) !== null) f.push('Colin-addressed not null');
     if (handoffTask({ from: 'Builder', to: '', text: 'x' }) !== null) f.push('missing role not null');
+    if (handoffTask({ from: 'Vault Librarian', to: 'Project Manager', text: 'x', needsColin: true }) !== null) f.push('needs-Colin not null');
     if (!canRun('Builder', [])) f.push('idle blocked');
     if (canRun('Builder', [{ project: 'General tasks' }])) f.push('general lane not blocking');
     if (canRun('Builder', [{ project: 'Clip N Farm', role: 'Builder' }])) f.push('busy role not blocking');

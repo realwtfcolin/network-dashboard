@@ -40,6 +40,11 @@ try {
   const ud = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'until-done.mjs')).href);
   for (const msg of ud.selfTest()) failures.push(`selfTest until-done: ${msg}`);
 } catch (e) { failures.push(`load: until-done: ${e.message}`); }
+// V1.2.22: parking (an item fails twice, the queue moves on, no pause file, status not OK).
+try {
+  const pk = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'parking.mjs')).href);
+  for (const msg of pk.selfTest()) failures.push(`selfTest parking: ${msg}`);
+} catch (e) { failures.push(`load: parking: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

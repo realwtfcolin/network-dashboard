@@ -6,10 +6,11 @@
   const MODELS = ['haiku', 'sonnet', 'opus', 'fable'];
   const EFFORTS = { low: 1, medium: 2, high: 3 };
   const SHAPES = {
-    haiku: { d: 'M3 13C3 7 7 3 13 3C13 9 9 13 3 13ZM3 13L9 7', line: true },
-    sonnet: { d: 'M8 1L9.6 6.4L15 8L9.6 9.6L8 15L6.4 9.6L1 8L6.4 6.4Z', line: false },
-    opus: { d: 'M4 2H12L15 6L8 14L1 6ZM1 6H15M5.5 6L8 14L10.5 6', line: true },
-    fable: { d: 'M2 3.5C5 2.5 7 3 8 4.5C9 3 11 2.5 14 3.5V13C11 12 9 12.5 8 14C7 12.5 5 12 2 13ZM8 4.5V14', line: true },
+    // V1.2.13: models as written works, bigger model = bigger work (all one line style).
+    haiku: { d: 'M5 5H11M3.5 8H12.5M6 11H10', line: true }, // tiny three-line poem
+    sonnet: { d: 'M3.5 1.5H12.5V14.5H3.5ZM6 5H10M6 7.5H10M6 10H8.5', line: true }, // single page, a few lines
+    opus: { d: 'M5 1.5H14V11.5M2 4H11V14.5H2ZM4.5 7.5H8.5M4.5 10H8.5', line: true }, // stack of pages
+    fable: { d: 'M1.5 3C4.5 2 7 2.5 8 4C9 2.5 11.5 2 14.5 3V13C11.5 12 9 12.5 8 14C7 12.5 4.5 12 1.5 13ZM8 4V14M3.5 5.5L6 5.8M3.5 8L6 8.3M10 5.8L12.5 5.5M10 8.3L12.5 8', line: true }, // open storybook
     dot: { d: 'M8 5A3 3 0 1 1 8 11A3 3 0 1 1 8 5Z', line: false },
   };
   const NS = 'http://www.w3.org/2000/svg';

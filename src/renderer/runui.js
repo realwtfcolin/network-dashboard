@@ -157,9 +157,10 @@ const RunUI = (() => {
     addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run next task' : opts.untilDone ? 'Run until done' : 'Run round'}`, name);
     if (window.RunAlert) RunAlert.markDry(name, !!opts.dryRun);
     setBusy(name, true);
+    if (opts.untilDone && window.AutoLook) AutoLook.start(name);
     if (!opts.dryRun && window.api.usagePreview) { try { const pv = await window.api.usagePreview(name); if (pv && pv.ok) addLine(pv.text, name); } catch {} }
     const r = await window.api.runStart(opts);
-    if (!r.ok) { addLine('Could not start: ' + r.error, name); setBusy(name, false); return { code: -1 }; }
+    if (!r.ok) { addLine('Could not start: ' + r.error, name); if (window.AutoLook) AutoLook.end(name); setBusy(name, false); return { code: -1 }; }
     return new Promise((res) => { waiters.set(name, res); });
   }
   // Deploy: confirm every time, then the fixed run-deploy.mjs job (build, then the whitelisted Netlify deploy).
@@ -397,14 +398,11 @@ const RunUI = (() => {
       let fn, dis = d.disabled, cls = d.cls, label = d.label, tip = d.tip;
       if (d.id === 'stop') { fn = mine ? () => stop(p.name) : () => stopExternal(p); dis = !mine && !p.running; if (!mine) tip = 'Stop the run in progress (started outside the dashboard)'; }
       else if (d.id === 'resume') { fn = doResume; if (!gateOpen()) dis = true, tip = gateLine(); }
-      else if (d.id === 'until') {
-        if (p.general) continue;   // V1.2.8: projects only
-        fn = () => startUntilDone(p);
-        if (state === 'nothing') tip = window.NoWork.TIP;
-      }
+      else if (d.id === 'until') continue;   // V1.2.14: Run until done is now an icon next to the GitHub icons (ghrow.js)
       else if (d.id === 'test') { fn = () => startOne(p, true); if (state === 'nothing') tip = window.NoWork.TIP; else if (state === 'running') dis = true, tip = busyTip; else dis = dis || noGen; }
       else {
         fn = () => startOne(p, false);
+        if (!p.general) { const ui = untilInfo(p); const ab = btn('Auto run', () => startUntilDone(p), ui.disabled, 'autoRun', '∞', ui.tip); ab.setAttribute('aria-label', 'Auto run'); row.append(ab); }   // V1.2.16: left of Run
         if (p.general) { label = 'Run next task'; tip = 'Run the first waiting task'; }
         if (state === 'nothing') tip = window.NoWork.TIP; else dis = dis || noGen;
         if (state === 'idle' && !p.general && p.inboxNew > 0) cls = 'nudge runGo';
@@ -464,6 +462,10 @@ const RunUI = (() => {
     $('consoleFilter').addEventListener('change', (e) => { filter = e.target.value; renderConsole(); });
     window.api.onRunLine(({ line, event, project }) => {
       addLine(line, project); applyEvent(event, project);
+      if (project && window.AutoLook) { // V1.2.15: auto / waiting look while Run until done is active
+        const ch = AutoLook.noteLine(project, line) | (event && event.type === 'step' && AutoLook.stepStarted(project));
+        if (ch && ctx.autoChanged) ctx.autoChanged();
+      }
       if (project && event && event.type === 'step' && event.role) {
         const STEP = { 'pm-plan': 'Plan', builder: 'Build', 'pm-review': 'Review', task: 'Task' };
         const label = STEP[event.step] || 'Step';
@@ -475,6 +477,8 @@ const RunUI = (() => {
         ctx.reload(); // re-read the real pending count on each step change
         ctx.refresh();
       }
+      const pl = project && /^(Parked|Left): (.+)$/.exec(line); // V1.2.22: parked items and what is left, for the banner
+      if (pl) { const ri = runInfo.get(project) || { round: '', models: [], start: Date.now() }; ri[pl[1].toLowerCase()] = pl[2]; runInfo.set(project, ri); }
       if (window.NowUI && NowUI.noteLine) NowUI.noteLine(project, line);
       const lm = project && /^Live: (https:\/\/\S+)$/.exec(line);
       if (lm) liveUrls.set(project, lm[1]);
@@ -484,14 +488,15 @@ const RunUI = (() => {
     window.api.onRunExit((r) => {
       const nothing = nothingRuns.delete(r.project) && !r.error && r.code === 0 && !r.stopped;
       if (nothing) addLine('○ Oops, nothing to do: no round pending and no pending changes.', r.project, 'console-nothing');
-      else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : ' (failed)'}`, r.project);
+      else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : r.code === 3 ? ' (stopped: needs you)' : ' (failed)'}`, r.project);
       if (r.stopped) addLine('Stopped. Click Resume to continue.', r.project);
       const ri = runInfo.get(r.project); runInfo.delete(r.project);
       if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && window.api.usageEstRun) window.api.usageEstRun(r.project).catch(() => {}); // V1.0.31: est. log entry
       if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && !nothing && window.Banner) {
         const okRun = !r.error && r.code === 0;
         const show = (summary) => {
-          const parts = Banner.buildBannerLines(okRun ? 'ok' : 'failed', ri && ri.round, ri && ri.models, summary);
+          const kind = okRun ? 'ok' : !r.error && r.code === 3 ? 'parked' : 'failed'; // V1.2.22: exit 3 = parked / not finished
+          const parts = Banner.buildBannerLines(kind, ri && ri.round, ri && ri.models, summary, { parked: ri && ri.parked, left: ri && ri.left });
           if (parts.length) addLine(parts.map((p) => p.text).join('\n'), r.project, 'console-banner', parts);
         };
         if (window.RunSummary) {
@@ -504,6 +509,7 @@ const RunUI = (() => {
       }
       if (r.install) { ctx.reload(); return; }
       active.delete(r.project);
+      if (window.AutoLook) AutoLook.end(r.project);
       const xp = data && data.projects.find((x) => x.name === r.project);
       if (xp && window.PendFx) PendFx.clearProcessed(xp.id);
       exitOk.set(r.project, !r.error && r.code === 0);
@@ -515,5 +521,14 @@ const RunUI = (() => {
     });
   }
   const setData = (d) => { data = d; fillFilter(); };
-  return { runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
+  // V1.2.14: used by the Run until done icon in ghrow.js (same rules as the old card button).
+  const untilInfo = (p) => {
+    if (running.has(p.name) || p.running) return { disabled: true, tip: 'A run is in progress' };
+    if (p.paused) return { disabled: true, tip: 'Paused: use Resume first' };
+    if (window.NoWork.nothingToRun(p)) return { disabled: true, tip: window.NoWork.TIP };
+    if (!gateOpen()) return { disabled: true, tip: gateLine() };
+    return { disabled: false, tip: 'Run until done in Claude Code' };
+  };
+  return { stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
 })();
+window.RunUI = RunUI;   // V1.2.14: ghrow.js reads window.RunUI (a top-level const is not a window property)

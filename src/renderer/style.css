@@ -83,6 +83,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .chip.verChip.dirty, .nowver.dirty { color: var(--gold-light); }
 .ghCtl { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.08); gap: 6px; }
 .ghIcon { width: 24px; height: 24px; padding: 0; border-radius: 50%; background: none; border: 1px solid transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.ghDivider { width: 1px; height: 16px; background: rgba(255,255,255,.2); margin: 0 4px; align-self: center; }
 .ghIcon:hover:not(:disabled) { border-color: var(--gold-light); }
 .ghIcon:disabled { opacity: .6; cursor: default; }
 .pushedBadge { border-radius: 999px; border-color: var(--gold-light); animation: pushGlow 1.6s ease-out 1; }
@@ -283,6 +284,18 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .node.pulse .shape { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke: var(--gold-light); stroke-width: 6px; } }
 @media (prefers-reduced-motion: reduce) { .node.pulse .shape, .node.lessonpulse .shape { animation: none; } }
+/* V1.2.15: Run until done look (cyan ring + "Auto" tag) and waiting-for-you state (orange). Reduced motion: static. */
+.node.autoRun .shape { stroke: #38BDF8; stroke-width: 3; stroke-dasharray: 6 4; filter: drop-shadow(0 0 6px #38BDF8); animation: autoSpin 6s linear infinite; }
+.node.autoWait .shape { stroke: #FF9800; stroke-width: 3; filter: drop-shadow(0 0 8px #FF9800); }
+.autoTag { fill: #38BDF8; font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.autoTag.wait { fill: #FF9800; }
+@keyframes autoSpin { to { stroke-dashoffset: -20; } }
+@media (prefers-reduced-motion: reduce) { .node.autoRun .shape { animation: none; } }
+.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid #38BDF8; border-radius: 8px; font-size: 12px; }
+.autoBox.wait { border-color: #FF9800; }
+.autoBox .autoHead { font-weight: 700; }
+.autoBox ul { margin: 4px 0 6px 16px; padding: 0; color: var(--muted, #9aa4b2); }
+.autoBox .autoStop { padding: 2px 10px; }
 /* right now */
 #now { padding-bottom: 10px; }
 .nowline { padding: 6px 8px; margin-bottom: 6px; background: var(--raised); border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; border-left: 3px solid var(--border); box-shadow: var(--shadow-panel); }
@@ -558,3 +571,6 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .um.est .umBar { outline: 1px dashed var(--muted, #9a96b0); } .um.est .umBar > span { opacity: 0.55; background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgba(255,255,255,.35) 3px 5px); }
 .ucModel { margin-top: 8px; font-size: 11px; } .ucRow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; flex-wrap: wrap; } .ucRow input { width: 160px; }
 #updated { color: var(--muted); font-size: 13px; margin-left: 8px; }
+/* V1.2.16: Auto run button (orange infinity) */
+.ibtn.autoRun { color: #FF9F1C; border-color: #FF9F1C; }
+.ibtn.autoRun:disabled { opacity: .5; }

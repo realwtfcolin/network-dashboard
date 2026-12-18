@@ -4,24 +4,28 @@ window.GhRow = (() => {
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   // V1.2.7: "Open in Claude Code" (visible terminal in the project folder, prompt loaded from notes/Claude Code Prompt.md).
-  function ccButton(p) {
-    const box = mk('div', 'cardRow2');
-    const b = mk('button', null, 'Open in Claude Code');
-    const msg = mk('span', 'chip');
-    b.title = 'Opens a visible terminal in this project with the saved prompt loaded';
+  // V1.2.14: two icon buttons (Open in Claude Code, Run until done) after a thin divider. Returns an array of elements.
+  function ccIcons(p) {
+    const icon = (d, label) => { const b = mk('button', 'ghIcon'); b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; b.title = label; b.setAttribute('aria-label', label); return b; };
+    const div = mk('span', 'ghDivider');
+    // V1.2.18: the message holder is only a pill while it has text; empty it was the stray oval next to the </> icon.
+    const msg = mk('span', ''); msg.hidden = true;
+    const show = (t) => { msg.textContent = t || ''; msg.className = t ? 'chip warn' : ''; msg.hidden = !t; };
+    const b = icon('<path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path d="M14 5l-4 14"/>', 'Open in Claude Code');
     b.addEventListener('click', async (e) => {
-      e.stopPropagation(); b.disabled = true; msg.textContent = '';
-      try { const r = await window.api.openProjectClaude(p.dir); if (!r || !r.ok) msg.textContent = (r && r.error) || 'Could not open'; } catch { msg.textContent = 'Could not open'; }
+      e.stopPropagation(); b.disabled = true; show('');
+      try { const r = await window.api.openProjectClaude(p.dir); if (!r || !r.ok) show((r && r.error) || 'Could not open'); } catch { show('Could not open'); }
       b.disabled = false;
     });
-    box.append(b, msg);
-    return box;
+    const out = [div, b];   // V1.2.16: Auto run moved next to the Run button (runui.js)
+    out.push(msg);
+    return out;
   }
 
   function build(p) {
     const row = mk('div', 'cardRow2 ghRow');
     const gh = p.gh;
-    if (!gh || !gh.hasRemote) { row.append(mk('span', 'chip', 'No GitHub remote yet (see Git Manage)')); const w0 = mk('div', 'ghWrap'); w0.append(row, ccButton(p)); return w0; }
+    if (!gh || !gh.hasRemote) { row.append(mk('span', 'chip', 'No GitHub remote yet (see Git Manage)')); const w0 = mk('div', 'ghWrap'); const c0 = mk('div', 'cardRow2 ghCtl'); c0.append(...ccIcons(p).slice(1)); w0.append(row, c0); return w0; }
     const n = gh.ahead || 0;
     const st = mk('span', 'chip');
     const setSt = (k) => {
@@ -36,7 +40,6 @@ window.GhRow = (() => {
     const setUnc = (k) => { p.gitVer = Object.assign(p.gitVer || {}, { changed: k, dirty: k > 0 }); unc.textContent = k + ' uncommitted file' + (k === 1 ? '' : 's'); unc.className = 'chip' + (k ? ' warn' : ' okChip'); };
     setUnc(gv.changed || 0);
     row.append(unc);
-    if (gh.release) row.append(mk('span', 'chip', 'Release: ' + gh.release));
     const ctl = mk('div', 'cardRow2 ghCtl');
     const icon = (d) => { const b = mk('button', 'ghIcon'); b.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; return b; };
     if (gh.repoUrl) {
@@ -135,7 +138,8 @@ window.GhRow = (() => {
     const t1 = setInterval(autoRefresh, 30000), t2 = setInterval(tick, 3000);
     window.addEventListener('focus', autoRefresh);
     const wrap = mk('div', 'ghWrap');
-    wrap.append(row, ctl, ccButton(p));
+    ctl.append(...ccIcons(p));
+    wrap.append(row, ctl);
     return wrap;
   }
   return { build };

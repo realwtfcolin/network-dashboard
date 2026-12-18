@@ -150,7 +150,7 @@ const Graph = (() => {
     if (n.type === 'assistant') return `Assistant\n${d.purpose}`;
     if (n.type === 'agent') return `${n.label}${n.mode ? ' (mode)' : ' (specialist, on demand)'}\n${d.purpose}\nModel: ${d.model || '?'} · Effort: ${d.effort || '?'}`;
     if (n.type === 'project' && d.general) return `${n.label}\nTasks waiting: ${d.waiting}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
-    if (n.type === 'project') return `${n.label}\n${d.roundNum || 'Round: N/A'}\n${window.Queued.pendingText(d, OwnerInbox.waitingFor((S.data && S.data.handoffs) || [], d.name))}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
+    if (n.type === 'project') return `${n.label}\n${d.roundNum && d.roundNum !== 'Round: N/A' ? d.roundNum + '\n' : ''}${window.Queued.pendingText(d, OwnerInbox.waitingFor((S.data && S.data.handoffs) || [], d.name))}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
     return 'Colin (you): writes the pending changes and tests the builds.';
   }
   function showTip(ev, text) {
@@ -168,6 +168,16 @@ const Graph = (() => {
     for (const [id, el] of S.nodeEls) {
       el.classList.toggle('dim', on && !keep.has(id)); el.classList.toggle('sel', id === S.sel);
       el.classList.toggle('pulse', sts.some((x) => x.live && id === x.from));
+      // V1.2.15: Run until done look (auto ring) or waiting-for-you state on the project node and the mode trail.
+      const au = sts.filter((x) => x.auto && (id === x.from || id === x.to || id === x.autoNode));
+      const look = au.some((x) => x.auto === 'wait') ? 'wait' : au.length ? 'auto' : '';
+      el.classList.toggle('autoRun', look === 'auto'); el.classList.toggle('autoWait', look === 'wait');
+      const tagged = sts.find((x) => x.auto && x.autoNode === id);
+      if (tagged && !el.autoTag) {
+        const n = S.nodeById.get(id), r = radius(n);
+        el.autoTag = mk('text', { class: 'autoTag', y: -r - 8 }, el);
+      }
+      if (el.autoTag) { el.autoTag.textContent = tagged ? (tagged.auto === 'wait' ? 'Waiting for you' : 'Auto') : ''; el.autoTag.classList.toggle('wait', !!tagged && tagged.auto === 'wait'); }
     }
     // Idle (no step, no selection): lightly highlight the Open handoff lines only.
     const idle = !st && !S.sel && S.data.edges.some((e) => e.kind === 'message');
@@ -392,7 +402,7 @@ const Graph = (() => {
   // list = [{ from, to, live, color }] (node ids), one per running project; [] clears.
   function setSteps(list) {
     const next = Array.isArray(list) ? list : [];
-    const key = (x) => `${x.from}>${x.to}|${x.color || ''}|${x.level || ''}|${x.queued ? 'q' : ''}`;
+    const key = (x) => `${x.from}>${x.to}|${x.color || ''}|${x.level || ''}|${x.queued ? 'q' : ''}|${x.auto || ''}`;
     const old = new Set((S.steps || []).map(key));
     const fresh = next.filter((x) => !old.has(key(x)));
     const had = (S.steps || []).length > 0;

@@ -43,7 +43,7 @@ const Panels = (() => {
         const gv = p.gitVer || { version: 'N/A' };
         const verChip = chip('Version: ' + gv.version + (gv.dirty ? ' *' : ''), 'verChip' + (gv.dirty ? ' dirty' : ''));
         verChip.title = gv.dirty ? 'Uncommitted changes since ' + gv.version : 'Version from the latest git tag';
-        const row2 = h('div', 'cardRow2', rndChip, pendChip, waitChip, verChip);
+        const row2 = h('div', 'cardRow2', ...(!p.roundTitle && rnd === 'Round: N/A' ? [] : [rndChip]), pendChip, waitChip, verChip);   // V1.2.16: no "Round: N/A" tag
         head = h('div', 'cardHead', row1, row2);
         if (window.GhRow) head.append(window.GhRow.build(p));
         if (p.deploy) {

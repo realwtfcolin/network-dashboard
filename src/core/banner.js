@@ -14,21 +14,28 @@ const norm = (s) => (typeof s === 'string' ? { text: s } : s);
 
 const RULE = '─'.repeat(48);
 // V1.0.11: plain closing line between two rules, then the step rows, then a short "Worth knowing" list.
-function buildBannerLines(kind, roundName, models, summary) {
+// V1.2.22: kind 'parked' (run-round exit 3: an item was parked or the round is not finished) never says OK.
+// info: { parked, left } from the run's "Parked: ..." and "Left: ..." console lines.
+function buildBannerLines(kind, roundName, models, summary, info) {
   const sum = (Array.isArray(summary) ? summary : []).map(norm).filter((l) => l && typeof l.text === 'string');
-  if (kind !== 'ok' && kind !== 'failed') return [];
-  const failed = kind === 'failed';
+  if (kind !== 'ok' && kind !== 'failed' && kind !== 'parked') return [];
+  const failed = kind === 'failed', parked = kind === 'parked';
+  const inf = info || {};
   const hasBad = sum.some((l) => l.tone === 'bad');
   const rows = failed && !hasBad ? [] : sum; // only a table that really shows a failure (the newest report may be an older run)
-  const warn = !failed && sum.some((l) => l.tone === 'warn');
+  const warn = !failed && (parked || sum.some((l) => l.tone === 'warn'));
   const tone = failed ? 'bad' : warn ? 'warn' : 'ok';
   const name = String(roundName || '').replace(/[^\x20-\x7e]/g, '').trim();
   const totals = (sum.find((l) => /Time: /.test(l.text)) || { text: '' }).text;
   const time = (totals.match(/Time: (\d+m \d+s|\d+s)/) || [, ''])[1];
   const cost = (totals.match(/Estimated cost: (\$[\d.,]+)/) || [, ''])[1];
   const extra = [time, cost].filter(Boolean).join(', ');
-  const out = [{ text: RULE, tone }, { text: `Job finished: ${name ? name + ' ' : ''}${failed ? 'FAILED' : warn ? 'WARN' : 'OK'}${extra ? ` (${extra})` : ''}`, tone }, { text: RULE, tone }];
+  const head = parked ? `Stopped: needs you${name ? ' (' + name + ')' : ''}${extra ? ` (${extra})` : ''}`
+    : `Job finished: ${name ? name + ' ' : ''}${failed ? 'FAILED' : warn ? 'WARN' : 'OK'}${extra ? ` (${extra})` : ''}`;
+  const out = [{ text: RULE, tone }, { text: head, tone }, { text: RULE, tone }];
   const know = [];
+  if (parked) know.push(inf.parked ? `Parked (needs you, see the Owner Inbox): ${String(inf.parked).slice(0, 80)}. Nothing was paused; the queue moved on.` : 'The round is not finished: see the report.');
+  if (inf.left) know.push(`Left: ${String(inf.left).slice(0, 80)}.`);
   const bc = (totals.match(/Build check: (\w+)/) || [, ''])[1];
   if (bc) know.push(`Build ${bc === 'OK' ? 'passed' : 'did not pass'}.`);
   const ml = modelsLine(models); if (ml) know.push(`Models: ${ml.slice(0, 85)}`);
@@ -41,8 +48,8 @@ function buildBannerLines(kind, roundName, models, summary) {
   if (know.length) out.push({ text: '' }, { text: 'Worth knowing', tone: 'muted' }, ...know.map((t) => ({ text: '  - ' + t })));
   return out;
 }
-function buildBanner(kind, roundName, models, _rand, summary) {
-  return buildBannerLines(kind, roundName, models, summary).map((l) => l.text).join('\n');
+function buildBanner(kind, roundName, models, _rand, summary, info) {
+  return buildBannerLines(kind, roundName, models, summary, info).map((l) => l.text).join('\n');
 }
 
 function selfTest() {
@@ -62,6 +69,12 @@ function selfTest() {
   const fl = buildBannerLines('failed', 'R1', m, [{ text: 'Build | x | FAILED  boom', tone: 'bad' }]);
   if (fl[1].tone !== 'bad' || !fl[1].text.includes('FAILED') || !fl.some((l) => l.text.includes('FAILED  boom'))) f.push('failed table missing');
   if (buildBannerLines('failed', 'R1', m, [{ text: 'Build | OK', tone: 'ok' }]).some((l) => l.text === 'Build | OK')) f.push('failed must ignore an all-OK table');
+  const pk = buildBannerLines('parked', 'V1.2.18', m, tbl, { parked: 'V1.2.18-1', left: '4 rounds, 9 items still pending' });
+  if (pk[1].text !== 'Stopped: needs you (V1.2.18) (1m 2s, $0.50)' || /\bOK\b|Job finished/.test(pk[1].text) || pk[1].tone !== 'warn') f.push('parked head: ' + pk[1].text);
+  const pt = pk.map((l) => l.text).join('\n');
+  if (!pt.includes('Parked (needs you, see the Owner Inbox): V1.2.18-1') || !pt.includes('Left: 4 rounds, 9 items still pending.')) f.push('parked know');
+  if (!buildBanner('parked', 'R1', m, 0).includes('The round is not finished')) f.push('not finished');
+  if (!buildBanner('ok', 'R1', m, 0, [], { left: '0 rounds, 0 items still pending' }).includes('Left: 0 rounds')) f.push('left on ok');
   if (buildBanner('stopped', 'R1', m, 0) !== '' || buildBanner('nothing', 'R1', m, 0) !== '') f.push('stopped/nothing must be empty');
   return f;
 }

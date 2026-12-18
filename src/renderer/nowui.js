@@ -121,10 +121,28 @@ const NowUI = (() => {
     if (l.nodes && l.nodes.length) { head.style.cursor = 'pointer'; head.addEventListener('click', () => onPick(l.nodes[0], l.nodes[1])); }
     const rowsEl = document.createElement('div'); rowsEl.className = 'ckrows';
     const logEl = document.createElement('div'); logEl.className = 'cklog';
-    box.append(head, rowsEl, logEl);
-    const e = { l, box, rowsEl, sub, logEl, modelEl, ak: '', sig: '' };
+    const autoEl = document.createElement('div');   // V1.2.15: filled only while Run until done is active
+    box.append(head, autoEl, rowsEl, logEl);
+    const e = { l, box, rowsEl, sub, logEl, modelEl, autoEl, ak: '', sig: '', asig: '' };
     checkEls.push(e);
     return box;
+  }
+  // V1.2.15: "Running on its own until done" block: progress, stop rules, Stop button (reuses RunUI.stop). Empty for a normal run.
+  function paintAuto(e, act) {
+    const AL = window.AutoLook, p = e.l.project, look = AL ? AL.look(p) : '';
+    const mode = act && act.role ? act.role : '';
+    const sig = look + '|' + (look ? AL.progress(p, mode) : '');
+    if (sig === e.asig) return;
+    e.asig = sig;
+    if (!look) { e.autoEl.replaceChildren(); e.autoEl.className = ''; return; }
+    e.autoEl.className = 'autoBox' + (look === 'wait' ? ' wait' : '');
+    const head = document.createElement('div'); head.className = 'autoHead'; head.textContent = look === 'wait' ? 'Waiting for you' : 'Running on its own until done';
+    const prog = document.createElement('div'); prog.textContent = AL.progress(p, mode);
+    const ul = document.createElement('ul');
+    for (const s of AL.STOPS) { const li = document.createElement('li'); li.textContent = s; ul.append(li); }
+    const stop = document.createElement('button'); stop.className = 'autoStop'; stop.textContent = 'Stop';
+    stop.addEventListener('click', () => { if (window.RunUI && RunUI.stop) RunUI.stop(p); });
+    e.autoEl.replaceChildren(head, prog, ul, stop);
   }
   function paintCheck(e, now) {
     e.sub.textContent = e.l.since ? Activity.elapsed(now - e.l.since) : '';
@@ -137,6 +155,7 @@ const NowUI = (() => {
       e.ak = ak;
       e.modelEl.replaceChildren(...(act && window.Chips ? [Chips.chip(act.label + ': ' + act.role, act.model, act.effort, liveColor(e.l.project), true, true)] : []));
     }
+    paintAuto(e, act);
     noteStep(e.l.project, e.l.step || '', liveRound(e.l.project), ll && ll.text, now);
     const list = Checklist.buildChecklist({ step: e.l.step, round: liveRound(e.l.project), since: e.l.since, lastLine: ll && ll.text }, e.l.tweaks, now);
     const rows = Checklist.visibleRows(list, expanded.has(e.l.project), 8, trackFor(e.l.project).msgs, now);

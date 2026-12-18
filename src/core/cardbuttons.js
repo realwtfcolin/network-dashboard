@@ -10,8 +10,8 @@
     switch (state) {
       case 'running': return [{ id: 'stop', label: 'Stop', icon: '■', cls: 'danger', disabled: false, tip: 'Stop this run' }, test(false)];
       case 'stopped': return [{ id: 'resume', label: 'Resume', icon: '▶', cls: 'resume', disabled: false, tip: reason || 'Continue where it stopped' }, test(false)];
-      case 'nothing': return [{ id: 'run', label: 'Run round', icon: '▶', cls: 'runGo', disabled: true, tip: 'Already built' }, until(true), test(true)];
-      default: return [{ id: 'run', label: 'Run round', icon: '▶', cls: 'runGo', disabled: false, tip: 'Run one round' }, until(false), test(false)];
+      case 'nothing': return [{ id: 'run', label: 'Run', icon: '▶', cls: 'runGo', disabled: true, tip: 'Already built' }, until(true), test(true)];
+      default: return [{ id: 'run', label: 'Run', icon: '▶', cls: 'runGo', disabled: false, tip: 'Run one round' }, until(false), test(false)];
     }
   }
 
