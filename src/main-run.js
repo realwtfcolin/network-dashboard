@@ -68,12 +68,15 @@ function register(getWin, getVault) {
   ipcMain.handle('site:offline', (_e, project) => safe(() => siteJob(project, 'offline')));
   ipcMain.handle('site:online', (_e, project) => safe(() => siteJob(project, 'live')));
   const toConsole =(line, project) => send('run:line', { line, project: project || null, event: null });
-  ipcMain.handle('run:stop', (_e, project) => safe(() => {
+  // V1.2.36: the first Stop asks the run to stop at its next safe point (graceful); force (Stop now, or ~60 s) kills it as before.
+  ipcMain.handle('run:stop', (_e, project, force) => safe(() => {
     if (typeof project !== 'string' || !names().includes(project)) throw new Error('Unknown project.');
+    if (!force && runner.requestStop(project, names(), A())) return { ok: true, graceful: true };
     return { ok: runner.stopRun(project, (l) => toConsole(l, project), () => send('vault:changed')) };
   }));
   // Run started outside the dashboard: pid from the lock file, only node.exe is stopped.
-  ipcMain.handle('run:stopExternal', (_e, project) => safe(() => {
+  ipcMain.handle('run:stopExternal', (_e, project, force) => safe(() => {
+    if (!force && runner.requestStop(project, names(), A())) return { ok: true, graceful: true };
     runner.stopExternal(project, names(), A(), (l) => toConsole(l, project), () => send('vault:changed'));
     return { ok: true };
   }));

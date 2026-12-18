@@ -101,6 +101,7 @@
     $('usageW').style.width = uv.week + '%'; $('usageW').style.background = uv.colorWeek;
     if (window.UsageChart && window.UsageChart.decorate) window.UsageChart.decorate(d.usagePoints);
     window.GIT_LIMITS = d.config.GIT_LIMITS;
+    window.STOP_WAIT_MS = d.config.STOP_WAIT_MS;
     Graph.render(d, d.config);
     refreshPanels();
     FixUI.autoOpen();

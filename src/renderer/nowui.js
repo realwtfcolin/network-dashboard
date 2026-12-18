@@ -134,7 +134,7 @@ const NowUI = (() => {
   function paintAuto(e, act) {
     const AL = window.AutoLook, p = e.l.project, look = AL ? AL.look(p) : '';
     const mode = act && act.role ? act.role : '';
-    const sig = look + '|' + (look ? AL.progress(p, mode) : '');
+    const sig = look + '|' + (look ? AL.progress(p, mode) : '') + (window.RunUI && RunUI.isStopping && RunUI.isStopping(p) ? '|stopping' : '');
     if (sig === e.asig) return;
     e.asig = sig;
     if (!look) { e.autoEl.replaceChildren(); e.autoEl.className = ''; return; }
@@ -145,7 +145,7 @@ const NowUI = (() => {
     const prog = document.createElement('div'); prog.textContent = AL.progress(p, mode);
     const ul = document.createElement('ul');
     for (const s of AL.STOPS) { const li = document.createElement('li'); li.textContent = s; ul.append(li); }
-    const stop = document.createElement('button'); stop.className = 'autoStop'; stop.textContent = 'Stop';
+    const stop = document.createElement('button'); stop.className = 'autoStop'; stop.textContent = window.RunUI && RunUI.isStopping && RunUI.isStopping(p) ? 'Stop now' : 'Stop';   // V1.2.36
     stop.addEventListener('click', () => { if (window.RunUI && RunUI.stop) RunUI.stop(p); });
     e.autoEl.replaceChildren(head, prog, ul, stop);
   }

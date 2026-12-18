@@ -101,7 +101,7 @@ ipcMain.handle('vault:load', async () => {
     data.priorities = {};
     for (const p of data.projects) data.priorities[p.name] = priority.migrate(pr[p.name]);
     data.priorityLevels = Object.entries(priority.LEVELS).map(([id, l]) => ({ id, ...l, describe: priority.describe(id, data.priorityTable, role('Project Manager'), role('Builder')) }));
-    data.config = { COLORS: CONFIG.COLORS, GRAPH: CONFIG.GRAPH, DOT_MS: CONFIG.DOT_MS, CAPS: CONFIG.CAPS, CONSOLE_MAX_LINES: CONFIG.CONSOLE_MAX_LINES, NOW_REFRESH_MS: CONFIG.NOW_REFRESH_MS };
+    data.config = { COLORS: CONFIG.COLORS, GRAPH: CONFIG.GRAPH, DOT_MS: CONFIG.DOT_MS, CAPS: CONFIG.CAPS, CONSOLE_MAX_LINES: CONFIG.CONSOLE_MAX_LINES, NOW_REFRESH_MS: CONFIG.NOW_REFRESH_MS, STOP_WAIT_MS: CONFIG.STOP_WAIT_MS };
     // A Project Manager to Vault Librarian lesson that left Open means the Librarian filed it: remember when (shown for 10 s).
     const prevLessons = lastData ? lessonsOpen(lastData.handoffs) : -1;
     data.lessonFiledAt = prevLessons > lessonsOpen(data.handoffs) ? Date.now() : (lastData && lastData.lessonFiledAt) || 0;

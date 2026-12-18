@@ -106,8 +106,11 @@ function startRun(opts, projects, automationDir, onLine, onExit) {
   let ref = null;
   const wrapped = (r) => {
     const stopped = !!(ref && ref.stopped);
+    try { fs.unlinkSync(path.join(automationDir, `STOP-${slugOf(opts.project)}.txt`)); } catch {}
     if (stopped || r.code === -1) { try { cleanupStopped(automationDir, slugOf(opts.project)); } catch {} }
-    onExit({ ...r, stopped });
+    // V1.2.36: a forced stop writes its stop note from what is known before the exit is reported.
+    if (stopped) forcedNote(automationDir, opts.project, onLine, () => onExit({ ...r, stopped }));
+    else onExit({ ...r, stopped });
   };
   const pid = spawnJob('run', 'node', args, automationDir, onLine, wrapped, opts.project);
   ref = lastJob;
@@ -234,12 +237,28 @@ function stopTree(pid, onLine, done) {
   });
 }
 
-// After a stop: delete the lock the killed script could not remove and leave a pause note.
-function cleanupStopped(automationDir, slug, now = new Date()) {
-  try { fs.unlinkSync(path.join(automationDir, `.lock-${slug}`)); } catch {}
-  const z = (n) => String(n).padStart(2, '0');
-  const stamp = `${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())} ${z(now.getHours())}:${z(now.getMinutes())}`;
-  fs.writeFileSync(path.join(automationDir, `PAUSED-${slug}.txt`), `Stopped by Colin at ${stamp}. A partial round may exist; check the project before running again.\n`);
+// After a stop: delete the lock and stop request the killed script could not remove.
+// V1.2.36: a stop is not a failure, so no PAUSED file is written any more.
+function cleanupStopped(automationDir, slug) {
+  for (const f of [`.lock-${slug}`, `STOP-${slug}.txt`]) { try { fs.unlinkSync(path.join(automationDir, f)); } catch {} }
+}
+// V1.2.36 forced stop: stopreq.mjs writes the stop note (report, Owner Inbox, live log) from the last log line and git state.
+function forcedNote(automationDir, project, onLine, done) {
+  execFile('node', ['stopreq.mjs', 'note', '--project', project, '--forced'], { cwd: automationDir, windowsHide: true, timeout: 60000 }, (e, out) => {
+    String(out || '').split(/\r?\n/).filter(Boolean).forEach((l) => onLine(l));
+    if (e && !out) onLine('Stop note not written: ' + e.message);
+    done();
+  });
+}
+// V1.2.36 graceful stop: write the stop request the run scripts check at safe points; no process is touched.
+// False when there is no run for this project (nothing to ask), or the job is a deploy or publish (those stop at once).
+function requestStop(project, projects, automationDir) {
+  if (typeof project !== 'string' || !projects.includes(project)) throw new Error('Unknown project.');
+  const job = jobs.get(project), slug = slugOf(project);
+  if (!(job && job.kind === 'run') && !fs.existsSync(path.join(automationDir, `.lock-${slug}`))) return false;
+  fs.writeFileSync(path.join(automationDir, `STOP-${slug}.txt`), `Stop requested by Colin at ${new Date().toISOString()}\n`);
+  if (job) job.stopReq = true;
+  return true;
 }
 
 // Stop the dashboard's own run and everything under it; cleanup happens in the exit wrapper of startRun.
@@ -274,7 +293,7 @@ function stopExternal(project, projects, automationDir, onLine, done) {
       done();
       return;
     }
-    stopTree(pid, onLine, () => { try { cleanupStopped(automationDir, slug); } catch (e) { onLine('Could not write the pause file: ' + e.message); } done(); });
+    stopTree(pid, onLine, () => { try { cleanupStopped(automationDir, slug); } catch (e) { onLine('Could not clear the lock: ' + e.message); } forcedNote(automationDir, project, onLine, done); });
   });
 }
 
@@ -311,9 +330,14 @@ function selfTest() {
   try {
     const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nd-stop-'));
     fs.writeFileSync(path.join(dir, '.lock-X'), '1 t');
-    cleanupStopped(dir, 'X', new Date(2026, 0, 2, 3, 4));
+    // V1.2.36: graceful request writes STOP-X.txt (only with a run); cleanup clears lock and request; never a PAUSED file.
+    if (requestStop('X', ['X', 'Y'], dir) !== true || !fs.existsSync(path.join(dir, 'STOP-X.txt'))) f.push('stop request not written');
+    if (requestStop('Y', ['X', 'Y'], dir) !== false) f.push('stop request for a project with no run');
+    try { requestStop('Nope', ['X'], dir); f.push('stop request accepted unknown project'); } catch {}
+    cleanupStopped(dir, 'X');
     if (fs.existsSync(path.join(dir, '.lock-X'))) f.push('lock not deleted');
-    if (!/^Stopped by Colin at 2026-01-02 03:04\./.test(fs.readFileSync(path.join(dir, 'PAUSED-X.txt'), 'utf8'))) f.push('pause text wrong');
+    if (fs.existsSync(path.join(dir, 'STOP-X.txt'))) f.push('stop request not cleared');
+    if (fs.readdirSync(dir).some((x) => /^PAUSED/i.test(x))) f.push('pause file written on stop');
     fs.rmSync(dir, { recursive: true, force: true });
   } catch (e) { f.push('cleanup threw ' + e.message); }
   try { stopExternal('Nope', P, '.', () => {}, () => {}); f.push('stopExternal accepted unknown project'); } catch {}
@@ -335,4 +359,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };
+module.exports = { buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };

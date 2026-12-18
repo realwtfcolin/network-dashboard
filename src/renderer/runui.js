@@ -150,6 +150,7 @@ const RunUI = (() => {
     if (running.has(name)) return null;
     if (!gateOpen()) { openConsole(); addLine(gateLine(), name); return null; }
     if (opts.level) startLevels.set(name, opts.level);
+    stoppedAt.delete(name);
     const sp = data && data.projects.find((x) => x.name === name);
     startCaps.set(name, opts.level === 'auto' && sp && sp.autoCaption ? sp.autoCaption : '');
     active.delete(name);
@@ -217,20 +218,55 @@ const RunUI = (() => {
   // Deploy (R5z) wins over Publish live (R5z3) when a project has both.
   const canPub = (p) => !p.general && !!(p.deploy || p.publish);
   const publishLive = (p) => (p.deploy ? deploy(p) : publish(p));
+  // V1.2.36: two-stage Stop. First click: the run finishes its current step, writes a stop note and stops (Stopping...).
+  // Second click (Stop now) or about 60 s without stopping: forced stop, plus a stop note from what is known.
+  const stopping = new Map(); // project -> { line, timer }
+  const stoppedAt = new Map(); // project -> true after a stop: the Run button says Resume (continues from the stopped item)
+  const waitMs = () => window.STOP_WAIT_MS || 60000;
+  const whereNow = (name) => { const a = active.get(name), ri = runInfo.get(name); return `${a ? `the ${a.label} step` : 'the current step'}${ri && ri.round ? ' of ' + ri.round : ''}`; };
+  function paintStop() { const b = $('stopAll'); if (b) { b.textContent = stopping.size ? 'Stop now' : 'Stop'; b.title = stopping.size ? 'End the runs right away (forced stop)' : 'Stop every run after its current step'; } }
+  function endStopping(name) { const s = stopping.get(name); if (s) clearTimeout(s.timer); stopping.delete(name); paintStop(); }
+  function beginStopping(name, line, onTimeout) {
+    stopping.set(name, { line, timer: setTimeout(onTimeout, waitMs()) });
+    addLine(`Stopping... ${line}, then stopping. Click Stop now to end it right away.`, name);
+    paintStop(); ctx.refresh();
+  }
   async function stop(name) {
     aborted = true;
+    if (stopping.has(name)) return forceStop(name, false);
     const r = await window.api.runStop(name);
-    if (r.ok) addLine('Stop requested. A partial round may exist; check the project before running again.', name);
+    if (!r.ok) { addLine('Could not stop: ' + (r.error || 'not running'), name); return; }
+    if (!r.graceful) { addLine('Stop requested. A partial round may exist; check the project before running again.', name); return; }
+    beginStopping(name, `Finishing ${whereNow(name)}`, () => { if (running.has(name)) forceStop(name, true); else endStopping(name); });
   }
-  // The top-bar Stop ends every run the dashboard started.
+  async function forceStop(name, timedOut) {
+    endStopping(name);
+    addLine(timedOut ? 'It did not stop within about 60 seconds: forcing the stop.' : 'Stop now: forcing the stop.', name);
+    const r = await window.api.runStop(name, true);
+    if (!r.ok) addLine('Could not stop: ' + (r.error || 'not running'), name);
+    ctx.refresh();
+  }
+  // The top-bar Stop asks every run the dashboard started to stop; a second click forces them.
   function stopAll() { for (const n of Array.from(running)) stop(n); }
   async function stopExternal(p) {
-    const ok = await confirmModal(`Stop the run in progress for ${p.name}?`, [h('div', null, 'A partial round may exist.')], 'Stop');
+    if (stopping.has(p.name)) return forceExternal(p, false);
+    const ok = await confirmModal(`Stop the run in progress for ${p.name}?`, [h('div', null, 'It finishes its current step, saves where it was, then stops. Click Stop now to end it right away.')], 'Stop');
     if (!ok) return;
     openConsole();
     const r = await window.api.runStopExternal(p.name);
+    if (!r.ok) { addLine('Could not stop: ' + r.error, p.name); return; }
+    if (!r.graceful) { stoppedAt.set(p.name, true); ctx.reload(); return; }
+    beginStopping(p.name, 'Finishing the current step', () => {
+      const q = data && data.projects.find((x) => x.name === p.name);
+      if (q && q.running) forceExternal(p, true); else { endStopping(p.name); stoppedAt.set(p.name, true); ctx.reload(); }
+    });
+  }
+  async function forceExternal(p, timedOut) {
+    endStopping(p.name);
+    addLine(timedOut ? 'It did not stop within about 60 seconds: forcing the stop.' : 'Stop now: forcing the stop.', p.name);
+    const r = await window.api.runStopExternal(p.name, true);
     if (!r.ok) addLine('Could not stop: ' + r.error, p.name);
-    else addLine('Stopped. Click Resume to continue.', p.name);
+    else { stoppedAt.set(p.name, true); addLine('Stopped by you (forced). Click Resume to continue from where it stopped.', p.name); }
     ctx.reload();
   }
   async function clearLock(p) {
@@ -395,9 +431,14 @@ const RunUI = (() => {
       await ctx.reload();
       startOne(p, false);
     };
+    let stopLine = null;
     for (const d of window.Cardbuttons.cardButtons(state, p.pauseText)) {
       let fn, dis = d.disabled, cls = d.cls, label = d.label, tip = d.tip;
-      if (d.id === 'stop') { fn = mine ? () => stop(p.name) : () => stopExternal(p); dis = !mine && !p.running; if (!mine) tip = 'Stop the run in progress (started outside the dashboard)'; }
+      if (d.id === 'stop') {
+        fn = mine ? () => stop(p.name) : () => stopExternal(p); dis = !mine && !p.running; if (!mine) tip = 'Stop the run in progress (started outside the dashboard)';
+        const sg = stopping.get(p.name);   // V1.2.36: Stopping... line, the button becomes Stop now
+        if (sg) { label = 'Stop now'; tip = 'End it right away (forced stop)'; dis = false; stopLine = h('div', 'stoppingLine', `Stopping... ${sg.line}, then stopping`); }
+      }
       else if (d.id === 'resume') { fn = doResume; if (!gateOpen()) dis = true, tip = gateLine(); }
       else if (d.id === 'until') continue;   // V1.2.14: Run until done is now an icon next to the GitHub icons (ghrow.js)
       else if (d.id === 'test') { fn = () => startOne(p, true); if (state === 'nothing') tip = window.NoWork.TIP; else if (state === 'running') dis = true, tip = busyTip; else dis = dis || noGen; }
@@ -407,6 +448,7 @@ const RunUI = (() => {
         if (p.general) { label = 'Run next task'; tip = window.HQueue && window.GtAdd ? HQueue.runView(p.waiting, GtAdd.kindsOn(), p.kinds).tip : 'Run the first waiting task'; }
         if (state === 'nothing') tip = p.general ? 'No tasks are waiting' : window.NoWork.TIP; else dis = dis || noGen;
         if (state === 'idle' && !p.general && p.inboxNew > 0) cls = 'nudge runGo';
+        if (state === 'idle' && stoppedAt.has(p.name)) { label = 'Resume'; tip = 'Continue from where you stopped'; }   // V1.2.36
       }
       if (d.id !== 'stop' && !gateOpen()) { dis = true; tip = gateLine(); }
       row.append(btn(label, fn, dis, cls, d.icon, tip));
@@ -417,6 +459,7 @@ const RunUI = (() => {
       ra.disabled = none || !gateOpen(); ra.title = !gateOpen() ? gateLine() : none ? window.NoWork.TIP : 'Run one round for every project with work';
     }
     card.classList.toggle('running-glow', !!locked);
+    if (stopLine) card.append(stopLine);
     card.append(row);
     // Publish live lives in the heading (rocket) and the info pop-up, not in this button row.
     const r1 = card.querySelector('.cardRow1');
@@ -489,11 +532,16 @@ const RunUI = (() => {
     window.api.onRunExit((r) => {
       const nothing = nothingRuns.delete(r.project) && !r.error && r.code === 0 && !r.stopped;
       if (nothing) addLine('○ Oops, nothing to do: no round pending and no pending changes.', r.project, 'console-nothing');
-      else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : r.code === 3 ? ' (stopped: needs you)' : ' (failed)'}`, r.project);
-      if (r.stopped) addLine('Stopped. Click Resume to continue.', r.project);
+      else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : r.code === 3 ? ' (stopped: needs you)' : r.code === 4 ? ' (stopped by you)' : ' (failed)'}`, r.project);
+      // V1.2.36: exit 4 = stopped by you at a safe point (not a failure); stopped = forced stop.
+      const byYou = !r.error && r.code === 4;
+      endStopping(r.project);
+      if (byYou || r.stopped) stoppedAt.set(r.project, true);
+      if (r.stopped) addLine('Stopped by you (forced). Click Resume to continue from where it stopped.', r.project);
+      else if (byYou) addLine('Click Resume to continue from where it stopped.', r.project);
       const ri = runInfo.get(r.project); runInfo.delete(r.project);
       if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && window.api.usageEstRun) window.api.usageEstRun(r.project).catch(() => {}); // V1.0.31: est. log entry
-      if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && !nothing && window.Banner) {
+      if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && !byYou && !nothing && window.Banner) {
         const okRun = !r.error && r.code === 0;
         const show = (summary) => {
           const kind = okRun ? 'ok' : !r.error && r.code === 3 ? 'parked' : 'failed'; // V1.2.22: exit 3 = parked / not finished
@@ -532,6 +580,6 @@ const RunUI = (() => {
   };
   // V1.2.35: used by the top-bar Auto run (autoallui.js).
   const auto = { runOne, optsFor, levelOf, levelInfo, data: () => data, reload: () => (ctx ? ctx.reload() : null), refresh: () => ctx && ctx.refresh(), gateOpen, gateLine, busy: () => running.size > 0 || !!(data && data.projects.some((p) => p.running)) };
-  return { auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
+  return { auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), isStopping: (n) => stopping.has(n), activeFor: (n) => active.get(n) || null };
 })();
 window.RunUI = RunUI;   // V1.2.14: ghrow.js reads window.RunUI (a top-level const is not a window property)

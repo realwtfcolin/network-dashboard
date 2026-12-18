@@ -55,6 +55,11 @@ try {
   const ib = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'inbox-move.mjs')).href);
   for (const msg of ib.selfTest()) failures.push(`selfTest inbox-move: ${msg}`);
 } catch (e) { failures.push(`load: inbox-move: ${e.message}`); }
+// V1.2.36: graceful Stop (stop request between items, stop note before exit, force path, no PAUSED file).
+try {
+  const sr = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'stopreq.mjs')).href);
+  for (const msg of sr.selfTest()) failures.push(`selfTest stopreq: ${msg}`);
+} catch (e) { failures.push(`load: stopreq: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

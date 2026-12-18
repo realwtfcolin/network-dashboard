@@ -228,6 +228,7 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .modal h3 { margin-top: 0; }
 .modalBtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .warnText { color: var(--gold-light); margin-top: 8px; }
+.stoppingLine { color: var(--gold-light); font-size: 13px; margin: 4px 0; }   /* V1.2.36: "Stopping... Finishing X, then stopping" */
 #checkBtn { display: inline-flex; align-items: center; gap: 7px; font-weight: bold; }
 .checkIcon { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; color: #fff; flex: none; }
 .checkIcon.wait { background: var(--muted); }
