@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('api', {
   openReport: (name, file) => ipcRenderer.invoke('report:open', name, file),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
+  autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35
   flash: () => ipcRenderer.send('alert:flash'),
   saveAlert: (a) => ipcRenderer.send('settings:alert', a),
   chooseVault: () => ipcRenderer.invoke('vault:choose'),

@@ -177,6 +177,7 @@ const Graph = (() => {
       // V1.2.19: the Assistant glows while anything runs and carries the Auto tag with the "Round N of 8" counter; modes glow while they work.
       const live = sts.filter((x) => !x.queued);
       el.classList.toggle('hubGlow', id === 'Assistant' && live.length > 0);
+      el.classList.toggle('autoAll', id === 'Assistant' && !!(window.AutoAllUI && AutoAllUI.active()));   // V1.2.35: orange while the top-bar Auto run works
       el.classList.toggle('modeWork', !!(S.nodeById.get(id) || {}).mode && live.some((x) => x.from === id || x.to === id));
       const tagged = id === 'Assistant' ? sts.find((x) => x.auto === 'wait') || sts.find((x) => x.auto) : null;
       if (tagged && !el.autoTag) {

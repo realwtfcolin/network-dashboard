@@ -665,3 +665,8 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ibtn.autoRun { color: var(--auto-orange); border-color: var(--auto-orange); background: color-mix(in srgb, var(--auto-orange) 8%, var(--raised)); }
 .ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, var(--auto-orange) 16%, var(--raised)); border-color: #FFB54D; }
 .ibtn.autoRun:disabled { opacity: .5; }
+/* V1.2.35: top-bar Auto run (same .ibtn.autoRun look as the per-project button), running state, Assistant glow, end line */
+#autoAllBtn.going { box-shadow: 0 0 8px var(--auto-orange); opacity: 1; }
+.node.autoAll .shape { stroke: var(--auto-orange); stroke-width: 3; filter: drop-shadow(0 0 8px var(--auto-orange)); }
+#autoAllNow .muted { font-size: 11px; }
+.console-needs { color: var(--auto-orange); font-weight: 700; }

@@ -1,0 +1,113 @@
+'use strict';
+// V1.2.35: top-bar "Auto run" for everything. Pure planning and stop logic; the per-project safeguards stay in
+// run-round.mjs --until-done (definition of done, 8 rounds, 2 failed rounds, usage, git checkpoint, ask before push/deploy/delete).
+// Works in Node (selfTest) and the renderer (window.AutoAll).
+(() => {
+  const STOPS = ['the definition of done is met (per project)', '8 rounds per project', 'two failed rounds in a row', 'about 70% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'];
+  const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)/i;
+  const one = (s) => String(s || '').replace(/[|\r\n]+/g, ' ').trim();
+
+  // What is waiting: queued General tasks first, then each project with pending changes or a current round.
+  function plan(projects) {
+    const ps = projects || [], gt = ps.find((p) => p.general);
+    const tasks = gt && !gt.paused ? Number(gt.waiting) || 0 : 0;
+    const projs = ps.filter((p) => !p.general && p.hasWork && !p.paused).map((p) => p.name);
+    return { tasks, projects: projs, any: tasks > 0 || projs.length > 0 };
+  }
+  function buttonView(pl, o) {
+    const x = o || {};
+    if (x.active) return { disabled: false, running: true, tip: 'Auto run is working through everything waiting' };
+    if (x.gate) return { disabled: true, running: false, tip: x.gate };
+    if (!pl || !pl.any) return { disabled: true, running: false, tip: 'Nothing to do' };
+    if (x.busy) return { disabled: true, running: false, tip: 'A run is in progress' };
+    return { disabled: false, running: false, tip: 'Do all waiting work on its own' };
+  }
+  // Kind order for queued tasks: lessons, then changes, then findings (oldest first inside a kind; [] = oldest of any kind).
+  const taskKinds = (counts) => { const k = ['lesson', 'change', 'finding'].find((x) => ((counts || {})[x] || 0) > 0); return k ? [k] : []; };
+  const orderText = (pl) => [pl.tasks ? `${pl.tasks} General task${pl.tasks === 1 ? '' : 's'} (lessons, changes, findings)` : '', ...pl.projects.map((n) => `${n} (Run until done)`)].filter(Boolean);
+
+  // Run state: General tasks first (stop that phase when a task is stuck), then projects one at a time.
+  const start = (pl) => ({ projects: pl.projects.slice(), idx: 0, taskRuns: 0, taskCap: Math.max(0, pl.tasks) + 2, taskStuck: false, done: [], parked: [], failed: [], halt: '' });
+  // live: { tasks: waiting now, has: (name) => still has work }. Returns { kind: 'task' } | { kind: 'project', name } | null.
+  function next(st, live) {
+    if (st.halt) return null;
+    if (!st.taskStuck && st.taskRuns < st.taskCap && live && live.tasks > 0) return { kind: 'task' };
+    while (st.idx < st.projects.length) {
+      const n = st.projects[st.idx++];
+      if (!live || !live.has || live.has(n)) return { kind: 'project', name: n };
+    }
+    return null;
+  }
+  // r: { code, error, stopped, usage, before, after } (before/after = waiting tasks, for kind 'task').
+  function after(st, step, r) {
+    const x = r || {}, name = step.kind === 'task' ? 'General tasks' : step.name;
+    if (step.kind === 'task') st.taskRuns++;
+    if (x.stopped) { st.halt = 'stopped by you'; return st; }
+    if (x.usage) { st.halt = 'usage: ' + (x.usageText || 'the usage rule stopped the run'); if (!st.parked.includes(name)) st.parked.push(name); return st; }
+    const ok = !x.error && x.code === 0;
+    if (step.kind === 'task' && (!ok || (x.after != null && x.before != null && x.after >= x.before))) { st.taskStuck = true; if (!st.parked.includes(name)) st.parked.push(name); return st; }
+    if (ok) { if (!st.done.includes(name)) st.done.push(name); } else if (!x.error && x.code === 3) st.parked.push(name); else st.failed.push(name);
+    return st;
+  }
+  const needsYou = (st) => !!(st.halt || st.parked.length || st.failed.length);
+  const endLine = (st) => (needsYou(st) ? 'Stopped: needs you' : 'Finished: nothing left');
+  function summaryLine(date, st) {
+    const nv = needsYou(st), list = (a) => one(a.join(', ')) || 'nothing';
+    return `- ${date} | from Builder | to Colin | finding | In short: Auto run (everything) ended: ${nv ? 'stopped, needs you' : 'nothing left'}. ` +
+      `Title: Auto run (everything) ended Asking you to: ${nv ? 'read what stopped or was parked, then run again' : 'test the builds and mark this done'}. ` +
+      `Suggested decision: ${nv ? 'Decline - Something was parked or stopped; check it first.' : 'Approve - Everything waiting was done.'} ` +
+      `Details: Done: ${list(st.done)}. Parked: ${list(st.parked)}. Failed: ${list(st.failed)}.${st.halt ? ' Halted: ' + one(st.halt) + '.' : ''} Each project's own Run until done summary is in the Owner Inbox too. needs Colin`;
+  }
+  // Insert a line at the end of the "## Open" section of Handoffs.md text (before the next "## " heading).
+  function appendOpen(text, line) {
+    const ls = String(text).split('\n'), i = ls.findIndex((l) => /^## Open\b/.test(l));
+    if (i < 0) return null;
+    let j = i + 1; while (j < ls.length && !/^## /.test(ls[j])) j++;
+    let k = j; while (k > i + 1 && ls[k - 1].trim() === '') k--;
+    ls.splice(k, 0, line);
+    return ls.join('\n');
+  }
+
+  function selfTest() {
+    const f = [];
+    const P = (o) => ({ name: 'X', hasWork: false, paused: false, ...o });
+    const none = plan([P({ general: true, name: 'General tasks', waiting: 0 }), P({ name: 'A' })]);
+    if (none.any || !buttonView(none, {}).disabled || buttonView(none, {}).tip !== 'Nothing to do') f.push('disabled when nothing is waiting');
+    if (plan([P({ name: 'A', hasWork: true, paused: true })]).any) f.push('paused project counted');
+    const pl = plan([P({ name: 'A', hasWork: true }), P({ general: true, name: 'General tasks', waiting: 2 }), P({ name: 'B', hasWork: true })]);
+    if (buttonView(pl, {}).disabled || !buttonView(pl, { busy: true }).disabled || buttonView(pl, { active: true }).disabled) f.push('button states');
+    // Order of work: tasks first, then projects in order.
+    let st = start(pl), tasks = 2; const seen = [];
+    const live = () => ({ tasks, has: () => true });
+    for (let s = next(st, live()); s; s = next(st, live())) {
+      seen.push(s.kind === 'task' ? 'T' : s.name);
+      if (s.kind === 'task') { after(st, s, { code: 0, before: tasks, after: tasks - 1 }); tasks--; } else after(st, s, { code: s.name === 'A' ? 3 : 0 });
+    }
+    if (seen.join(',') !== 'T,T,A,B') f.push('order of work ' + seen.join(','));
+    if (taskKinds({ lesson: 0, change: 1, finding: 3 }).join() !== 'change' || taskKinds({ lesson: 2, finding: 1 }).join() !== 'lesson' || taskKinds({}).length) f.push('task kind order');
+    // A parked item does not stop the whole run, but the end line is never OK.
+    if (!st.parked.includes('A') || !st.done.includes('B') || endLine(st) !== 'Stopped: needs you') f.push('parked item must not stop the run');
+    // A stuck task stops the task phase only.
+    st = start(pl); tasks = 2;
+    let s = next(st, live()); after(st, s, { code: 0, before: 2, after: 2 });
+    s = next(st, live()); if (!s || s.kind !== 'project' || s.name !== 'A') f.push('stuck task should move on to projects');
+    // Stop rules still enforced: usage halts everything, Stop halts everything.
+    st = start(pl); tasks = 0; s = next(st, live()); after(st, s, { code: 3, usage: true });
+    if (next(st, live()) !== null || endLine(st) !== 'Stopped: needs you') f.push('usage rule must halt the run');
+    if (!USAGE.test('Stopped: needs you: Run until done stopped: 5-hour usage is about 80%') || !USAGE.test('Run until done ask: needs you: log a usage reading (estimate)') || USAGE.test('Run until done done: the definition of done is met')) f.push('usage regex');
+    st = start(pl); s = next(st, { tasks: 0, has: () => true }); after(st, s, { stopped: true });
+    if (next(st, live()) !== null) f.push('stop must halt the run');
+    st = start(pl); tasks = 0; for (let q = next(st, live()); q; q = next(st, live())) after(st, q, { code: 0 });
+    if (endLine(st) !== 'Finished: nothing left') f.push('clean end line');
+    const sl = summaryLine('2026-12-18', st);
+    for (const k of ['| to Colin |', 'In short:', 'Title:', 'Asking you to:', 'Suggested decision:', 'Details:', 'needs Colin']) if (!sl.includes(k)) f.push('summary ' + k);
+    const ap = appendOpen('# H\n\n## Open\n- a\n\n## Done\n- b', '- new');
+    if (ap !== '# H\n\n## Open\n- a\n- new\n\n## Done\n- b') f.push('appendOpen ' + JSON.stringify(ap));
+    if (appendOpen('no open', '- x') !== null) f.push('appendOpen without Open');
+    return f;
+  }
+
+  const T = { STOPS, USAGE, plan, buttonView, taskKinds, orderText, start, next, after, needsYou, endLine, summaryLine, appendOpen, selfTest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = T;
+  else window.AutoAll = T;
+})();

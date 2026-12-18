@@ -203,6 +203,7 @@ require('./src/main-tasks').register(() => win, () => vaultPath);
 require('./src/main-runlog').register(() => win, () => vaultPath);
 require('./src/main-usage').register(() => win, () => vaultPath);
 require('./src/main-handoff').register(() => vaultPath, () => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); });
+require('./src/main-autoall').register(() => vaultPath, () => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); });   // V1.2.35
 app.whenReady().then(createWindow);
 const closeAll = () => { try { require('./src/core/runner').stopRun(); } catch {} closeWatchers(); clearInterval(liveTimer); liveTimer = null; clearInterval(pollTimer); pollTimer = null; };
 app.on('before-quit', closeAll);

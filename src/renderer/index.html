@@ -15,6 +15,8 @@
   <span class="spacer"></span>
   <span id="runProgress"></span>
   <button id="stopAll" class="danger" hidden>Stop</button>
+  <button id="autoAllStop" class="danger" title="Stop the Auto run and the run it is on" hidden>Stop</button>
+  <button id="autoAllBtn" class="ibtn autoRun" title="Nothing to do" aria-label="Auto run" disabled><span class="ico" aria-hidden="true">∞</span><span>Auto run</span></button>
   <button id="needChip" class="needChip" title="Owner Inbox" aria-label="Owner Inbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg><span id="needCount" class="needCount"></span></button>
   <span class="tbSep"></span>
   <span id="loadMeter" title="A simulated measure: more runs at once means more of your usage is being used."><span id="loadBar"><span id="loadFill"></span></span><span id="loadLabel">Idle</span><span id="loadCount" hidden></span></span>
@@ -36,7 +38,7 @@
   <div id="paneMain"><div id="needBanner" hidden></div><div id="overview"></div></div>
   <div id="paneReports" hidden></div>
   </section>
-  <section id="colSt"><div id="now"></div><div id="histHandle" class="recentHandle"></div><div id="histBox"></div></section>
+  <section id="colSt"><div id="autoAllNow" hidden></div><div id="now"></div><div id="histHandle" class="recentHandle"></div><div id="histBox"></div></section>
 </aside>
 <section id="console" class="collapsed">
   <div id="consoleBar"><button id="consoleToggle">Console</button><button id="consoleCopy">Copy</button><button id="consoleClear">Clear</button><label class="cfilter">Show <select id="consoleFilter" aria-label="Console project filter"><option value="">All</option></select></label><span id="consoleNote" class="warnText"></span></div>
@@ -101,6 +103,8 @@
 <script src="gtadd.js"></script>
 <script src="../core/nowork.js"></script>
 <script src="runui.js"></script>
+<script src="../core/autoall.js"></script>
+<script src="autoallui.js"></script>
 <script src="obsui.js"></script>
 <script src="setupui.js"></script>
 <script src="handoffsui.js"></script>

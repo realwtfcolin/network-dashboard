@@ -134,6 +134,7 @@ const RunUI = (() => {
     if ($('runAll')) $('runAll').disabled = !!allMode;
     updateNote();
     ctx.refresh();
+    if (window.AutoAllUI) AutoAllUI.paint();
   }
   // V1.0.23: every run entry (Run round, Test run, task, handoff, nightly) passes here; locked until the startup gate opens.
   const gateOpen = () => typeof SetupUI === 'undefined' || SetupUI.gate().unlocked;
@@ -520,7 +521,7 @@ const RunUI = (() => {
       if (w) { waiters.delete(r.project); w(r); }
     });
   }
-  const setData = (d) => { data = d; fillFilter(); };
+  const setData = (d) => { data = d; fillFilter(); if (window.AutoAllUI) AutoAllUI.paint(); };
   // V1.2.14: used by the Run until done icon in ghrow.js (same rules as the old card button).
   const untilInfo = (p) => {
     if (running.has(p.name) || p.running) return { disabled: true, tip: 'A run is in progress' };
@@ -529,6 +530,8 @@ const RunUI = (() => {
     if (!gateOpen()) return { disabled: true, tip: gateLine() };
     return { disabled: false, tip: 'Run until done in Claude Code' };
   };
-  return { stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
+  // V1.2.35: used by the top-bar Auto run (autoallui.js).
+  const auto = { runOne, optsFor, levelOf, levelInfo, data: () => data, reload: () => (ctx ? ctx.reload() : null), refresh: () => ctx && ctx.refresh(), gateOpen, gateLine, busy: () => running.size > 0 || !!(data && data.projects.some((p) => p.running)) };
+  return { auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), activeFor: (n) => active.get(n) || null };
 })();
 window.RunUI = RunUI;   // V1.2.14: ghrow.js reads window.RunUI (a top-level const is not a window property)
