@@ -63,7 +63,7 @@
   function draw(points, opts) {
     const o = opts || {}, now = o.now || Date.now(), range = RANGES[o.range] ? o.range : '24h';
     const t1 = now, t0 = now - RANGES[range];
-    const all = (points || []).filter((p) => p.hasTime).sort((a, b) => a.t - b.t);
+    const all = window.UsageLog.bucketPoints((points || []).filter((p) => p.hasTime), range === 'week' ? 3 * 3600e3 : 15 * 60e3);
     const first = all.findIndex((p) => p.t >= t0);
     // one point before the range so the lines enter from the left edge (clipped)
     const pts = first < 0 ? [] : all.slice(Math.max(0, first - 1)).filter((p) => p.t <= t1 + 60e3);
@@ -136,7 +136,7 @@
       const cx = x(best.t);
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
       tip.textContent = '';
-      tip.append(el('div', 'ugTipTime', stamp(best.t)), row(SERIES[0], best.fiveHour), row(SERIES[1], best.weekly), el('div', 'ugTipKind' + (best.est ? ' est' : ''), best.est ? 'Estimated (not a reading)' : 'Real reading' + (best.label ? `, after ${best.label}` : '')));
+      tip.append(el('div', 'ugTipTime', stamp(best.t) + (best.runs > 1 ? ` · ${best.runs} runs` : '')), row(SERIES[0], best.fiveHour), row(SERIES[1], best.weekly), el('div', 'ugTipKind' + (best.est ? ' est' : ''), best.est ? 'Estimated (not a reading)' : 'Real reading' + (best.label ? `, after ${best.label}` : '')));
       tip.hidden = false;
       const px = cx * k;
       tip.style.left = (px > r.width * 0.55 ? px - tip.offsetWidth - 12 : px + 12) + 'px';

@@ -66,14 +66,16 @@
   function modelSection(panel) {
     const M = window.UsageModel;
     const box = el('div', 'ucModel muted', 'Estimator: ' + M.learnedText(state && state.model) + '.');
-    const row = el('div', 'ucRow');
-    const f5 = el('input'), fw = el('input'), save = el('button', null, 'Save resets'), ref = el('button', null, 'Refresh'), msg = el('span', 'muted');
+    // V1.2.40-3: two tidy rows (label left, selector right), saving on change.
+    const f5 = el('input'), fw = el('input'), ref = el('button', null, 'Refresh'), msg = el('span', 'muted');
     f5.type = fw.type = 'datetime-local';
     f5.value = toLocal(state && state.resets && state.resets.five); fw.value = toLocal(state && state.resets && state.resets.week);
-    row.append(el('span', null, '5-hour resets at'), f5, el('span', null, 'Weekly resets at'), fw, save, ref, msg);
-    save.addEventListener('click', async () => { const r = await window.api.usageSetResets(f5.value, fw.value); applyState(r); msg.textContent = r && r.ok ? 'Saved.' : 'Could not save.'; });
+    const mk = (label, inp) => { const r = el('div', 'ucRow'); r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px'; r.append(el('span', null, label), inp); return r; };
+    const save = async () => { const r = await window.api.usageSetResets(f5.value, fw.value); applyState(r); msg.textContent = r && r.ok ? 'Saved.' : 'Could not save.'; };
+    f5.addEventListener('change', save); fw.addEventListener('change', save);
     ref.addEventListener('click', async () => { msg.textContent = 'Recalculating...'; const r = await window.api.usageModel(); applyState(r); render(panel); });
-    panel.append(box, row);
+    const foot = el('div', 'ucRow'); foot.append(ref, msg);
+    panel.append(box, mk('5-hour reset:', f5), mk('Weekly reset:', fw), foot);
   }
 
   // Bars: latest reading (estimates drawn lighter and dashed, with the range), "resets in ..." text on each bar, model state.
@@ -123,6 +125,7 @@
     document.addEventListener('mousedown', (e) => { if (!panel.hidden && !panel.contains(e.target) && !meter.contains(e.target)) panel.hidden = true; });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') panel.hidden = true; });
     window.UsageChart.refresh = () => { if (!panel.hidden && !panel.contains(document.activeElement)) render(panel); };
+    setInterval(() => window.UsageChart.refresh(), 5 * 60e3); // V1.2.40-2: redraw on a timer
   }
 
   window.UsageChart = { decorate, applyState, setPoints:(p) => { points = p || []; if (window.UsageChart.refresh) window.UsageChart.refresh(); }, init };

@@ -61,6 +61,18 @@
     };
   }
 
+  // V1.2.40-2: at most one point per time bucket; newest wins, a real reading replaces estimates in its bucket. runs = lines covered.
+  function bucketPoints(points, ms) {
+    const map = new Map();
+    for (const p of (points || []).slice().sort((a, b) => a.t - b.t)) {
+      const k = Math.floor(p.t / ms), cur = map.get(k);
+      if (!cur) { map.set(k, { p, runs: 1, real: !p.est }); continue; }
+      cur.runs++;
+      if (!p.est || !cur.real) { cur.p = p; cur.real = cur.real || !p.est; }
+    }
+    return [...map.values()].map((c) => Object.assign({}, c.p, { runs: c.runs }));
+  }
+
   const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
   function formatUsageLine(date, fiveHour, weekly) {
     const d = date instanceof Date ? date : new Date(date);
@@ -93,6 +105,10 @@
     if (s.five.length !== 2 || s.five[0].length !== 2 || s.weekly.length !== 2) f.push('gap split');
     const e = buildSeries([]);
     if (!e.empty || e.five.length !== 0 || e.latest !== null) f.push('empty');
+    const B = 15 * 60e3, bk = bucketPoints([{ t: 1, fiveHour: 1, weekly: 1, est: true }, { t: 2, fiveHour: 2, weekly: 1, est: true }, { t: 3, fiveHour: 5, weekly: 2 }, { t: 4, fiveHour: 6, weekly: 2, est: true }, { t: B + 1, fiveHour: 9, weekly: 3, est: true }], B);
+    if (bk.length !== 2 || bk[0].fiveHour !== 5 || bk[0].est || bk[0].runs !== 4 || bk[1].fiveHour !== 9) f.push('bucket: ' + JSON.stringify(bk));
+    const bl = bucketPoints([{ t: 1, fiveHour: 1, weekly: 1, est: true }, { t: 2, fiveHour: 2, weekly: 1, est: true }], B);
+    if (bl.length !== 1 || bl[0].fiveHour !== 2) f.push('bucket latest wins');
     const line = formatUsageLine(new Date('2026-12-17T13:05:00'), 120, -4.4);
     if (line !== '- 2026-12-17, 01:05 PM: 5-hour 100%, weekly 0%') f.push('format: ' + line);
     const back = parseLine(line);
@@ -106,7 +122,7 @@
     return f;
   }
 
-  const U = { parseLine, parseAll, buildSeries, formatUsageLine, highWarning, clamp, selfTest };
+  const U = { parseLine, parseAll, buildSeries, bucketPoints, formatUsageLine, highWarning, clamp, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   else window.UsageLog = U;
 })();
