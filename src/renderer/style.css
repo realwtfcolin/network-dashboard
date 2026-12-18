@@ -338,7 +338,7 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .autoTag.wait { fill: #FF9800; }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .node.autoRun .shape, .node.autoAll .shape { animation: none; } }
-:root { --auto-orange: #FF9F1C; --auto-bg: color-mix(in srgb, var(--auto-orange) 8%, var(--raised)); }   /* V1.2.42: shared Auto run tint */
+:root { --auto-orange: #FF9F1C; --auto-bg: color-mix(in srgb, var(--auto-orange) 20%, #1a0f06); }   /* V1.2.42: shared Auto run tint */
 .nowline.run:has(.autoBox) { background: var(--auto-bg); }   /* V1.2.27: shared by the Auto run button and the Right now box */
 .autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; background: var(--auto-bg); }
 .autoBox.wait { border-color: #FF9800; }
@@ -357,7 +357,7 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 #now { padding-bottom: 10px; }
 .nowline { padding: 6px 8px; margin-bottom: 6px; background: var(--raised); border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; border-left: 3px solid var(--border); box-shadow: var(--shadow-panel); }
 .nowline:hover { background: var(--btn); }
-.nowline.run { border-left-color: var(--gold); background: color-mix(in srgb, var(--running) 16%, var(--raised)); }
+.nowline.run { border-left-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, #14130a); }   /* V1.2.46: yellowish (olive-gold) normal Status now */
 .nowline.paused { border-left-color: var(--warning); }
 .nowline.wait { border-left-color: #FF5A36; }
 .nowline.handoff { border-left-color: var(--purple); }
@@ -706,7 +706,8 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ibtn.autoRun:disabled { opacity: .5; }
 /* V1.2.35: top-bar Auto run (same .ibtn.autoRun look as the per-project button), running state, Assistant glow, end line */
 /* V1.2.44: General tasks card while its Auto run loop is going */
-.card.gtAutoOn, .gtAutoOn { border-color: var(--auto-orange); background: var(--auto-bg); }
+/* V1.2.46: General tasks card stays blue in Auto run (no orange border or brown background) */
+.card.gtAutoOn, .gtAutoOn { }
 .gtAutoProg { color: var(--auto-orange); font-weight: 700; }
 .gtAutoProg .autoIcon { margin-right: 5px; }
 #autoAllBtn.going { box-shadow: 0 0 8px var(--auto-orange); opacity: 1; }
