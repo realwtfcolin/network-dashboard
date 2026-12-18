@@ -269,6 +269,16 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .setupBox.big { width: 30px; height: 30px; font-size: 17px; }
 .treeArrow { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px; transition: transform .15s; }
 .treeArrow.shut { transform: rotate(-90deg); }
+/* V1.2.38: Tools, Vault, Projects side by side; heading and icon bar stay visible; stacked when narrow */
+.setupCard:has(.setupColsRow) { width: min(1400px, 90vw); max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; }
+.setupCard .setupColsRow { display: flex; gap: 14px; align-items: flex-start; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.setupCard .setupColumn { flex: 1 1 0; min-width: 0; max-height: 100%; overflow-y: auto; }
+.setupCard .setupColumn:last-child { flex: 1.5 1 0; }
+@media (max-width: 900px) {
+  .setupCard .setupColsRow { flex-direction: column; overflow-y: auto; align-items: stretch; }
+  .setupCard .setupColumn { flex: none; max-height: none; overflow: visible; }
+  .setupCard .setupColumn:last-child { flex: none; }
+}
 .setupFlat { margin-left: 8px; }
 .setupProjects { margin-left: 14px; padding-left: 8px; border-left: 1px solid #3a3f52; }
 .setupKids { margin-left: 22px; padding-left: 16px; border-left: 1px solid #3a3f52; }

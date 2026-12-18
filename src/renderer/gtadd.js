@@ -22,15 +22,21 @@ const GtAdd = (() => {
       }
       box.append(chips);
     }
-    const list = el('div', 'gtQueue');
-    for (const t of ((gt && gt.tasks) || []).slice(0, 5)) {
-      const row = el('div', 'cardRow2');
-      const chip = el('span', 'chip', t.role); chip.title = 'Role that will run this task';
-      const shown = t.text.replace(/\s*\[hq \w+ \w+\]$/, '');
-      const txt = el('span', 'muted', shown.length > 48 ? shown.slice(0, 47).trimEnd() + '…' : shown); txt.title = shown;
-      row.append(chip, txt); list.append(row);
+    // V1.2.38: only the next task as one short line, "Tasks waiting: N", and the full list behind a closed fold (no role chips).
+    const tasks = (gt && gt.tasks) || [];
+    const clean = (t) => t.text.replace(/\s*\[hq \w+ \w+\]$/, '');
+    const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+    const waiting = gt && gt.waiting != null ? gt.waiting : tasks.length;
+    if (tasks.length) {
+      const next = el('div', 'cardRow2'), nt = el('span', 'muted', 'Next: ' + short(clean(tasks[0]), 48)); nt.title = clean(tasks[0]);
+      next.append(nt); box.append(next);
     }
-    box.append(list);
+    box.append(el('div', 'cardRow2 muted', 'Tasks waiting: ' + waiting));
+    if (tasks.length) {
+      const det = el('details', 'gtQueue'); det.append(el('summary', 'muted', 'Show list'));
+      for (const t of tasks) { const row = el('div', 'cardRow2 muted', short(clean(t), 60)); row.title = clean(t); det.append(row); }
+      box.append(det);
+    }
     return box;
   }
   // Kinds Run next task should prefer: toggled kinds that still have waiting tasks (empty = oldest of any kind).

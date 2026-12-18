@@ -82,7 +82,7 @@ const SetupUI = (() => {
     const top = busy ? ['wait', 'Checking'] : ready ? ['ok', 'Ready'] : ['warn', 'Needs attention'];
     box.classList.add('setupCard');
     box.append(h('h3', null, 'Setup'), h('div', 'setupStatus ' + top[0], h('span', 'setupDot'), h('b', null, top[1])), h('div', 'setupProg muted', busy ? 'Checking...' : pr.text));
-    const tree = h('div', 'setupTree');
+    const tree = h('div', 'setupTree setupColsRow');
     box.append(tree);
     const rowEl = (r) => {
       const st = stateOf(r, busy);
@@ -98,10 +98,12 @@ const SetupUI = (() => {
     const count = (p) => (busy ? '' : `${p.children.filter((c) => SetupView.rowState(c) === 'ok').length}/${p.children.length}`);
     const head = (p, arrow) => { const ps = busy ? 'wait' : p.state; return h('div', 'setupParent', ...(arrow ? [arrow] : []), h('span', 'setupBox big ' + ps + (pop && !busy ? ' pop' : ''), MARK[ps]), h('b', null, p.name), h('span', 'muted', count(p))); };
     for (const s of SetupView.buildTree(all)) {
-      tree.append(head(s));
-      if (s.kind === 'flat') { const flat = h('div', 'setupFlat'); for (const r of s.children) flat.append(rowEl(r)); tree.append(flat); continue; }
+      const col = h('div', 'setupColumn');
+      tree.append(col);
+      col.append(head(s));
+      if (s.kind === 'flat') { const flat = h('div', 'setupFlat'); for (const r of s.children) flat.append(rowEl(r)); col.append(flat); continue; }
       const list = h('div', 'setupProjects');
-      tree.append(list);
+      col.append(list);
       for (const p of s.projects) {
         const shut = folded.has(p.name);
         const kids = h('div', 'setupKids');
