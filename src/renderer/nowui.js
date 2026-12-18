@@ -103,7 +103,7 @@ const NowUI = (() => {
     const head = document.createElement('div'); head.className = 'ckhead';
     const dot = document.createElement('span'); dot.className = 'ckdot'; if (color) dot.style.background = color;
     const name = document.createElement('strong'); name.textContent = l.project;
-    const sub = document.createElement('span'); sub.className = 'nowsub';
+    const sub = document.createElement('span'); sub.className = 'nowsub nowtimer';
     const modelEl = document.createElement('span'); modelEl.className = 'ckmodel';
     const top = document.createElement('div'); top.className = 'ckname'; top.append(dot, name);
     const meta = document.createElement('div'); meta.className = 'ckmeta';
@@ -116,7 +116,7 @@ const NowUI = (() => {
     if (l.round) {
       const full = (l.roundNum || 'Round: N/A') + (l.roundTitle ? ': ' + l.roundTitle : '');
       const rt = document.createElement('span'); rt.className = 'nowsub nowround';
-      rt.textContent = full.length > 50 ? full.slice(0, 49).trimEnd() + '…' : full; rt.title = full;
+      rt.textContent = full; rt.title = full;
       meta.append(rt);
     }
     meta.append(sub);
@@ -151,6 +151,7 @@ const NowUI = (() => {
   }
   function paintCheck(e, now) {
     e.sub.textContent = e.l.since ? Activity.elapsed(now - e.l.since) : '';
+    e.sub.dataset.lvl = e.l.since ? Activity.timerLevel(now - e.l.since, window.TIMER_LIMITS) : 0;   // V1.2.43
     const ll = lastLine.get(e.l.project);
     e.logEl.textContent = ll ? Activity.shorten(ll.text, 80) : '';
     // R5z18: the real model of the active step (Plan, Build, Review), from the run log.

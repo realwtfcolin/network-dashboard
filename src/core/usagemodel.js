@@ -113,7 +113,7 @@
     if (!ms) return '';
     const min = Math.max(0, Math.round((ms - nowMs) / 60000));
     if (min < 60) return `Resets: ~${min}m`;
-    return `Resets: ~${Math.floor(min / 60)}h ${min % 60}m`;
+    return `Resets: ~${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
   }
 
   function selfTest() {
@@ -139,7 +139,7 @@
     const r2 = rollover({ five: 80, weekly: 40 }, { five: now + 1, week: now - 8 * 24 * 3600e3 }, now);
     if (r2.cur.weekly !== 0 || r2.cur.five !== 80 || r2.resets.week <= now) f.push('rollover week');
     if (rollover({ five: 1, weekly: 1 }, { five: now + 5, week: now + 5 }, now).changed) f.push('no early roll');
-    if (resetsIn(now + 130 * 60000, now) !== 'Resets: ~2h 10m' || resetsIn(now + 45 * 60000, now) !== 'Resets: ~45m' || resetsIn(now + 3130 * 60000, now) !== 'Resets: ~52h 10m' || resetsIn(null, now) !== '') f.push('resetsIn');
+    if (resetsIn(now + 130 * 60000, now) !== 'Resets: ~2h 10m' || resetsIn(now + 45 * 60000, now) !== 'Resets: ~45m' || resetsIn(now + 3130 * 60000, now) !== 'Resets: ~52h 10m' || resetsIn(now + 125 * 60000, now) !== 'Resets: ~2h 05m' || resetsIn(null, now) !== '') f.push('resetsIn');
     if (parseCost('Script estimate $0.63') !== 0.63) f.push('cost');
     // V1.2.26 case: real 62% yesterday, estimates stacked up to 70%, real 33% now.
     const Y = new Date('2026-12-17T06:16:00').getTime(), N = new Date('2026-12-18T04:05:00').getTime();

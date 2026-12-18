@@ -18,10 +18,7 @@ function fmtTime(hhmm) {
   const h = Number(m[1]);
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
-function fmtElapsed(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
-}
+const fmtElapsed = (ms) => Activity.elapsed(ms); // V1.2.43: one shared formatter
 
 // live: one { project, step, round, since } or an array of them, one per running project (strings and a number only).
 function cleanLive(live) {

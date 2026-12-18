@@ -29,10 +29,15 @@
 
   function elapsed(ms) {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    if (s < 60) return `${s} s`;
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m} min ${s % 60} s`;
-    return `${Math.floor(m / 60)} h ${m % 60} min`;
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60), pad = (n) => String(n).padStart(2, '0');
+    if (m < 60) return `${m}m ${pad(s % 60)}s`;
+    return `${Math.floor(m / 60)}h ${pad(m % 60)}m ${pad(s % 60)}s`;
+  }
+  // V1.2.43: 0 normal, 1 yellow, 2 red by run length; limits { yellowMs, redMs } come from CONFIG.TIMER_LIMITS.
+  function timerLevel(ms, lim) {
+    const l = lim || { yellowMs: 600000, redMs: 1800000 };
+    return ms >= l.redMs ? 2 : ms >= l.yellowMs ? 1 : 0;
   }
 
   // A real log line from the last 15 s is shown as it is; otherwise a generic phrase rotates every 5 s.
@@ -69,14 +74,15 @@
     if (a === b) f.push('phrase did not rotate');
     if (activity('x', '', 0, 0).text !== 'Working') f.push('unknown step phrase');
     if (stepMain('builder', 'R5z8') !== 'Builder is working on R5z8') f.push('stepMain builder');
-    if (elapsed(80000) !== '1 min 20 s') f.push('elapsed ' + elapsed(80000));
+    if (elapsed(0) !== '0s' || elapsed(45000) !== '45s' || elapsed(134000) !== '2m 14s' || elapsed(3912000) !== '1h 05m 12s') f.push('elapsed ' + elapsed(80000));
+    if (timerLevel(599999) !== 0 || timerLevel(600000) !== 1 || timerLevel(1800000) !== 2) f.push('timerLevel');
     if (shorten('a'.repeat(100), 70).length !== 70 || !shorten('a'.repeat(100), 70).endsWith('…')) f.push('shorten');
     if (briefHandoff({ from: 'A', to: 'B', summary: 'Short.' }) !== 'A -> B: Short.') f.push('briefHandoff');
     if (briefHandoff({ from: 'A', to: 'B', text: 'x'.repeat(200) }).length > 70) f.push('briefHandoff length');
     return f;
   }
 
-  const T = { stepPhrases, stepMain, elapsed, activity, shorten, briefHandoff, REAL_MS, selfTest };
+  const T = { stepPhrases, stepMain, elapsed, timerLevel, activity, shorten, briefHandoff, REAL_MS, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = T;
   else window.Activity = T;
 })();
