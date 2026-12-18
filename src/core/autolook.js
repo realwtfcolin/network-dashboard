@@ -3,7 +3,8 @@
 // Works in Node (selfTest) and the renderer (window.AutoLook).
 (() => {
   const MAX_ROUNDS = 8;
-  const STOPS = ['the definition of done is met', `${MAX_ROUNDS} rounds`, 'about 70% of the 5-hour usage', 'two failed rounds in a row'];
+  const MAX_FIVE = 70, MAX_FAILS = 2;   // mirror MAX_LOOP / MAX_FIVE / MAX_FAILS in Claude/Automation/until-done.mjs
+  const STOPS = ['The definition of "done" is met.', `${MAX_ROUNDS} rounds are run.`, `About ${MAX_FIVE}% of the 5-hour usage is used.`, `${MAX_FAILS} rounds fail in a row.`];
   const st = new Map(); // project -> { finished, waiting }
   const WAIT = /(waiting for you|needs your (ok|approval)|asking you|before (a |any |the )?(push|deploy|real delete|delete))/i;
   const DONE = /^Run until done: round (\d+) of at most/i;

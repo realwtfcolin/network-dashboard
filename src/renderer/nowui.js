@@ -141,10 +141,10 @@ const NowUI = (() => {
     e.autoEl.className = 'autoBox' + (look === 'wait' ? ' wait' : '');
     const head = document.createElement('div'); head.className = 'autoHead';
     const icon = document.createElement('span'); icon.className = 'autoIcon'; icon.textContent = '∞'; icon.setAttribute('aria-hidden', 'true');
-    head.append(icon, look === 'wait' ? 'Waiting for you' : 'Running on its own until done');
-    const prog = document.createElement('div'); prog.textContent = AL.progress(p, mode);
-    const ul = document.createElement('ul');
-    for (const s of AL.STOPS) { const li = document.createElement('li'); li.textContent = s; ul.append(li); }
+    head.append(icon, look === 'wait' ? 'Waiting for you · ' + AL.progress(p, mode) : AL.progress(p, mode));
+    const prog = document.createElement('div'); prog.textContent = look === 'wait' ? '' : 'Running on its own until...'; prog.hidden = look === 'wait';
+    const ul = document.createElement('div'); ul.className = 'autoTree';
+    for (const s of AL.STOPS) { const li = document.createElement('div'); li.className = 'autoLeaf'; li.textContent = s; ul.append(li); }
     const stop = document.createElement('button'); stop.className = 'autoStop'; stop.textContent = window.RunUI && RunUI.isStopping && RunUI.isStopping(p) ? 'Stop now' : 'Stop';   // V1.2.36
     stop.addEventListener('click', () => { if (window.RunUI && RunUI.stop) RunUI.stop(p); });
     e.autoEl.replaceChildren(head, prog, ul, stop);

@@ -343,6 +343,10 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .autoBox.wait { border-color: #FF9800; }
 .autoBox .autoHead { font-weight: 700; }
 .autoBox .autoIcon { color: var(--auto-orange); margin-right: 5px; font-weight: 700; }
+.autoBox .autoTree { margin: 4px 0 6px 6px; border-left: 1px solid var(--border); }
+.autoBox .autoLeaf { position: relative; margin-left: 12px; padding: 1px 0 1px 14px; color: var(--muted); }
+.autoBox .autoLeaf::before { content: ''; position: absolute; left: -12px; top: 50%; width: 12px; border-top: 1px solid var(--border); }
+.autoBox .autoLeaf::after { content: '✓'; position: absolute; left: 1px; top: 1px; font-size: 10px; color: var(--auto-orange); }
 .autoBox .autoStop { background: #7a1f2b; border: 1px solid #a8323f; color: #fff; cursor: pointer; }
 .autoBox .autoStop:hover:not(:disabled) { background: #9a2a39; border-color: #c0404f; }
 .autoBox .autoStop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
