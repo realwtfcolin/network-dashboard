@@ -49,8 +49,16 @@
   // Tools for the General task runner: only the Vault Librarian gets the narrow shell.
   const toolsFor = (role) => (String(role || '').toLowerCase() === ROLE.toLowerCase() ? BASE_TOOLS + ',' + NARROW_SHELL : BASE_TOOLS);
 
+  // V1.2.23: pure state of the Run now button from the project list.
+  const runNowView = (projects) => {
+    const p = (projects || []).find((x) => x && x.running);
+    return p ? { disabled: true, title: 'Disabled: a run is in progress in ' + (p.name || 'a project') } : { disabled: false, title: 'Queue the nightly check as a General task right now' };
+  };
+
   function selfTest() {
     const f = [];
+    if (!runNowView([{ name: 'A', running: true }]).disabled || runNowView([{ name: 'A', running: true }]).title.indexOf('in A') < 0) f.push('run now not disabled while running');
+    if (runNowView([{ name: 'A', running: false }]).disabled || runNowView([]).disabled) f.push('run now not enabled after run');
     const day = (h, m = 0) => new Date(2026, 11, 17, h, m).getTime();
     const s = DEFAULTS;
     if (!inWindow(day(3), s) || inWindow(day(5), s) || inWindow(day(1, 59), s)) f.push('window edges');
@@ -75,7 +83,7 @@
     return f;
   }
 
-  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, selfTest };
+  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, runNowView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   else if (typeof window !== 'undefined') window.Nightly = U;
 })();

@@ -386,6 +386,17 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .gtAdd select { max-width: 120px; background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .schedBox input[type=time] { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .schedBox label { display: inline-flex; gap: 6px; align-items: center; }
+/* V1.2.23: round toggle check (ring fills, check draws in, ~250 ms) */
+.roundCk { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.roundCkLab { position: relative; cursor: pointer; }
+.roundCkBox { width: 20px; height: 20px; flex: none; display: inline-flex; }
+.roundCkBox svg { width: 20px; height: 20px; }
+.roundCkBox circle { fill: transparent; stroke: var(--muted, #9aa); stroke-width: 1.6; transition: fill .25s ease, stroke .25s ease; }
+.roundCkBox path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .25s ease; }
+.roundCk:checked + .roundCkBox circle { fill: var(--purple, #AB47BC); stroke: var(--purple, #AB47BC); }
+.roundCk:checked + .roundCkBox path { stroke-dashoffset: 0; }
+.roundCk:focus-visible + .roundCkBox { outline: 2px solid var(--purple-bright, #CE93D8); outline-offset: 2px; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .roundCkBox circle, .roundCkBox path { transition: none; } }
 .schedBox select { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .projDivider { border: 0; border-top: 1px solid var(--border, rgba(255,255,255,.18)); margin: 8px 0; }
 .cmBack { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 9999; }

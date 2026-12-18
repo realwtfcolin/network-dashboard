@@ -41,20 +41,29 @@ const NightlyUI = (() => {
     return t;
   }
 
+  // V1.2.23: re-evaluate Run now on every data update, not only when the card is redrawn.
+  let runBtn = null;
+  function applyRun() {
+    if (!runBtn) return;
+    const v = Nightly.runNowView(data ? data.projects : []);
+    runBtn.disabled = v.disabled; runBtn.title = v.title;
+  }
+
   function fill() {
     if (!wrap) return;
     const s = settings(), st = load();
     wrap.replaceChildren();
-    const toggle = el('input'); toggle.type = 'checkbox'; toggle.checked = s.enabled;
+    const toggle = el('input', 'roundCk'); toggle.type = 'checkbox'; toggle.checked = s.enabled;
     toggle.addEventListener('change', () => { save({ ...load(), enabled: toggle.checked }); fill(); refreshNow(); });
-    const lab = el('label', 'name'); lab.append(toggle, document.createTextNode('Nightly Vault check'));
+    const ring = el('span', 'roundCkBox');
+    ring.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M5.8 10.4l3 3 5.4-6.2"/></svg>';
+    const lab = el('label', 'name roundCkLab'); lab.append(toggle, ring, document.createTextNode('Nightly Vault check'));
     lab.title = 'Vault Librarian, once per night';
     const row1 = el('div', 'cardRow1', null, lab);
     const win = el('label', 'chip'); win.append(document.createTextNode('Starts at '),
       timeInput(s.startMin, (v) => { const o = { ...load(), startMin: v }; delete o.startHour; delete o.endHour; save(o); fill(); refreshNow(); }));
     const run = el('button', null, 'Run now'); run.type = 'button';
-    run.title = 'Queue the nightly check as a General task right now';
-    run.disabled = anyRunning();
+    runBtn = run; applyRun();
     run.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
     const lastC = el('span', 'chip', 'Last: ' + Nightly.fmt(st.lastRun));
     const nextC = el('span', 'chip', 'Next: ' + (s.enabled ? Nightly.fmt(Nightly.nextRun(Date.now(), s, st.lastRun)) : 'off'));
@@ -72,7 +81,7 @@ const NightlyUI = (() => {
     box.append(el('h3', 'schedHead', 'Scheduled tasks'), wrap);
     return box;
   }
-  function setData(d) { data = d; if (!timer) timer = setInterval(tick, 60000); setTimeout(tick, 3000); }
+  function setData(d) { data = d; applyRun(); if (!timer) timer = setInterval(tick, 60000); setTimeout(tick, 3000); }
 
   return { build, summary, setData };
 })();
