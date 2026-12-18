@@ -64,7 +64,7 @@
 
   async function load() {
     const d = await window.api.loadVault();
-    if (!d || d.error) { $('status').textContent = (d && d.error) || 'Load failed.'; return; }
+    if (!d || d.error) { $('updated').textContent = (d && d.error) || 'Load failed.'; return; }
     const first = !data;
     data = d;
     if (first) { Resize.init(d.layout); $('layoutReset').addEventListener('click', () => Resize.reset()); }
@@ -78,7 +78,6 @@
     if (window.HistRuns) HistRuns.setData(d);
     Popover.setData(d, (a, b) => Graph.select(a, b));
     $('vaultPath').textContent = d.vaultPath;
-    $('status').textContent = `${d.agents.length} roles, ${d.projects.filter((p) => !p.general && p.name !== 'Central Information Network').length} projects`;
     $('updated').textContent = 'updated ' + new Date().toLocaleTimeString('en-GB');
     RunAlert.update(d);
     const ld = Load.loadLevel(d.projects.filter((p) => p.running).length);
@@ -94,7 +93,6 @@
     um.classList.toggle('old', !!d.usage && uv.old);
     $('usageNone').hidden = !!d.usage;
     um.querySelectorAll('.um').forEach((e) => { e.hidden = !d.usage; });
-    $('usageOld').hidden = !(d.usage && uv.old);
     const plan = String(uv.planLabel || '').toLowerCase();
     $('usagePlan').textContent = uv.planLabel;
     $('usagePlan').className = 'umPlan' + (/^(free|pro|max)$/.test(plan) ? ' plan-' + plan : '');

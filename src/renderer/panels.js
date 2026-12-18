@@ -85,7 +85,9 @@ const Panels = (() => {
     const open = data.handoffs.filter((x) => x.status === 'open' && !x.needsColin);
     const nb = document.getElementById('needBanner');
     nb.hidden = true; nb.replaceChildren();
-    box.append(h('h3', null, 'Overview'), h('div', 'muted', `${data.agents.length} agents · ${data.projects.length} projects · click a dot for its info`));
+    const nProj = data.projects.filter((p) => !p.general && p.name !== 'Central Information Network').length;
+    const stat = (n, label) => h('div', 'ovStat', h('b', null, String(n)), h('span', null, label));
+    box.append(h('h3', null, 'Overview'), h('div', 'ovStats', stat(data.agents.length, 'roles'), stat(nProj, 'projects')), h('div', 'muted', 'click a dot for its info'));
     box.append(h('h2', null, 'Open handoffs'));
     // Filter buttons with counts; the choice lives until the dashboard closes.
     const KINDS = [['all', 'All', 'handoffs'], ['lesson', 'Lessons', 'lessons'], ['change', 'Changes', 'changes'], ['finding', 'Findings', 'findings']];
