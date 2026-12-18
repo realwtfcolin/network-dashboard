@@ -596,11 +596,11 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 #usageMeter { display: inline-flex; align-items: center; gap: 10px; margin-left: 12px; font-size: 13px; color: var(--text); }
 #usageMeter.old { opacity: .55; }
 #usageMeter .umPlan { color: var(--muted, #9a96b0); font-size: 13px; }
-.ucPanel { position: fixed; z-index: 60; width: 470px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-modal); color: var(--text); }
+.ucPanel { position: fixed; z-index: 60; width: 580px; max-width: calc(100vw - 16px); padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-modal); color: var(--text); }
 .ucPanel[hidden] { display: none; }
 .ucHead { font-weight: bold; color: var(--gold); margin-bottom: 6px; }
 .ucBig { display: flex; align-items: baseline; gap: 14px; margin-bottom: 4px; }
-.ucNum { font-size: 24px; font-weight: bold; } .ucNum.five { color: #f5c542; } .ucNum.week { color: #6F9BD1; }
+.ucNum { font-size: 24px; font-weight: bold; color: var(--text); display: inline-flex; align-items: center; gap: 4px; }
 .ucPlan { font-size: 12px; color: var(--muted); margin-right: auto; }
 .ucKey { font-size: 11px; margin-top: 2px; } .ucNone { padding: 14px 0; }
 .ucForm { display: flex; gap: 6px; align-items: center; margin-top: 10px; } .ucForm input { width: 82px; }
@@ -610,6 +610,42 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .umBar > span { display: block; height: 100%; width: 0; border-radius: 4px; }
 .umR { font-size: 10px; color: var(--muted, #9a96b0); margin-left: 4px; white-space: nowrap; }
 .um.est .umBar { outline: 1px dashed var(--muted, #9a96b0); } .um.est .umBar > span { opacity: 0.55; background-image: repeating-linear-gradient(45deg, transparent 0 3px, rgba(255,255,255,.35) 3px 5px); }
+/* V1.2.26: usage graph (usagegraph.js) and last-real-reading badges */
+.umAge { font-size: 13px; color: var(--muted); white-space: nowrap; } .umAge.stale { color: var(--warning); }
+.ucTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; } .ucTop .ucHead { margin: 0; }
+.ucEst { font-size: 13px; color: var(--muted); border: 1px dashed var(--muted); border-radius: var(--radius-pill); padding: 0 8px; }
+.ucNext { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.ugBadge { font-size: 13px; color: var(--muted); padding: 1px 9px; border: 1px solid var(--border); border-radius: var(--radius-pill); white-space: nowrap; }
+.ugBadge.stale { color: var(--warning); border-color: rgba(255, 152, 0, 0.45); }
+.ugBar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 4px; }
+.ugLegend { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.ugKey { display: inline-flex; align-items: center; gap: 5px; }
+.ugSw { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--muted); }
+.ugSw.five { border-color: var(--gold); } .ugSw.week { border-color: var(--ui-accent); }
+.ugSw.est { border-top-style: dashed; opacity: 0.7; } .ugSw.limit { border-top: 1px dashed var(--warning); } .ugSw.reset { border-top: 2px dotted var(--muted); }
+.ugDot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.ugRange { display: inline-flex; flex: none; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.ugRange button { background: transparent; border: 0; border-radius: 0; color: var(--muted); font-size: 13px; padding: 3px 9px; cursor: pointer; }
+.ugRange button + button { border-left: 1px solid var(--border); }
+.ugRange button.on { background: var(--raised); color: var(--text); }
+.ugWrap { position: relative; }
+.ugSvg { display: block; width: 100%; height: auto; }
+.ugGrid { stroke: var(--border); stroke-width: 1; } .ugTick { stroke: var(--border); stroke-width: 1; }
+.ugAxis { fill: var(--muted); font-size: 13px; font-family: var(--font); }
+.ugLimit { stroke: var(--warning); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.8; }
+.ugLimitText { fill: var(--muted); font-size: 13px; font-family: var(--font); }
+.ugReset { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; opacity: 0.6; }
+.ugSeg { fill: none; stroke-width: 2; stroke-linecap: round; } .ugSeg.five { stroke: var(--gold); } .ugSeg.week { stroke: var(--ui-accent); }
+.ugSeg.est { stroke-dasharray: 4 5; opacity: 0.5; }
+.ugPt { stroke: var(--panel); stroke-width: 2; } .ugPt.five { fill: var(--gold); } .ugPt.week { fill: var(--ui-accent); }
+.ugPt.est { fill: var(--panel); stroke-width: 1.5; opacity: 0.75; } .ugPt.est.five { stroke: var(--gold); } .ugPt.est.week { stroke: var(--ui-accent); }
+.ugEnd { fill: var(--text); font-size: 13px; font-family: var(--font); } .ugEndSw { stroke-width: 2; } .ugEndSw.five { stroke: var(--gold); } .ugEndSw.week { stroke: var(--ui-accent); }
+.ugCross { stroke: var(--muted); stroke-width: 1; opacity: 0.6; pointer-events: none; }
+.ugTip { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; padding: 6px 9px; font-size: 13px; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-raised); }
+.ugTip[hidden] { display: none; }
+.ugTipTime, .ugTipKind { color: var(--muted); } .ugTipTime { margin-bottom: 3px; } .ugTipKind { margin-top: 3px; } .ugTipKind.est { font-style: italic; }
+.ugTipRow { display: flex; align-items: center; gap: 6px; }
+.ugNone { padding: 28px 0; text-align: center; color: var(--muted); }
 .ucModel { margin-top: 8px; font-size: 11px; } .ucRow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; flex-wrap: wrap; } .ucRow input { width: 160px; }
 #updated { color: var(--muted); font-size: 13px; margin-left: 8px; }
 /* V1.2.16: Auto run button (orange infinity) */

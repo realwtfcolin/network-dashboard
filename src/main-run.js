@@ -22,7 +22,7 @@ function register(getWin, getVault) {
     const isTask = !!(raw && raw.project === 'General tasks');
     // V1.2.8 Run until done: pass the learned 5-hour points per dollar so the script can estimate usage between readings.
     const untilDone = !isTask && !!(raw && raw.untilDone);
-    const fivePerDollar = untilDone ? (() => { try { const m = require('./core/usagemodel').fit(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
+    const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
       ...(isTask ? { priority: level === 'auto' ? '' : level } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };

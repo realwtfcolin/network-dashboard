@@ -7,15 +7,20 @@ const { ipcMain, app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { paths, loadVault } = require('./core/vault');
-const { formatUsageLine, clamp } = require('./core/usagelog');
+const { formatUsageLine, clamp, parseLine } = require('./core/usagelog');
 const M = require('./core/usagemodel');
 
+const modelFile = () => path.join(app.getPath('userData'), 'usage-model.json');
+const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const loadState = () => { try { return JSON.parse(read(modelFile())) || {}; } catch { return {}; } };
+const saveState = (s) => { try { fs.writeFileSync(modelFile(), JSON.stringify(s, null, 2), 'utf8'); } catch {} };
+// V1.2.26: the fitted model times the recalibration scale learned from real readings.
+const scaledModel = (pts, st) => { const s = st || loadState(); return M.scaled(s.model || M.fit(pts || []), s.scale); };
+// Cost of the runs since the newest real reading (reset when a newer real reading exists).
+const sinceCost = (st, real) => (st.since && real && st.since.at === real.t ? Number(st.since.cost) || 0 : 0);
+
 function register(getWin, getVault) {
-  const modelFile = () => path.join(app.getPath('userData'), 'usage-model.json');
   const logFile = () => path.join(paths(getVault()).BRAIN, 'notes', 'Usage Log.md');
-  const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
-  const loadState = () => { try { return JSON.parse(read(modelFile())) || {}; } catch { return {}; } };
-  const saveState = (s) => { try { fs.writeFileSync(modelFile(), JSON.stringify(s, null, 2), 'utf8'); } catch {} };
   const changed = () => setTimeout(() => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('vault:changed'); }, 200);
   const header = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `---\ntitle: Usage Log\ntags: [usage]\nupdated: ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}\n---\n\nPart of [[Claude Home]]\n\n# Usage Log\nNumbers Colin reads from the usage page: 5-hour window % and weekly %. Lines marked est. are estimates and are replaced by the next real entry.\n`; };
   const append = (lines) => { const cur = read(logFile()) || header(); fs.writeFileSync(logFile(), cur.replace(/\n*$/, '\n') + lines.join('\n') + '\n', 'utf8'); };
@@ -41,16 +46,26 @@ function register(getWin, getVault) {
       }
     }
     saveState(st);
-    return { ok: true, model: st.model, learned: M.learnedText(st.model), resets: st.resets || { five: null, week: null }, notes };
+    const real = M.lastReal(pts);
+    return { ok: true, model: scaledModel(pts, st), learned: M.learnedText(st.model), resets: st.resets || { five: null, week: null }, notes, lastRealAt: real ? real.t : null };
   }
 
   ipcMain.handle('usage:log', (_e, five, weekly) => safe(() => {
     if (!Number.isFinite(Number(five)) || !Number.isFinite(Number(weekly))) throw new Error('Enter two numbers.');
     const f = logFile();
+    // V1.2.26-1: compare the real reading with the estimate for this moment and rescale the model.
+    const st = loadState(), pts = points(), real = M.lastReal(pts), now = Date.now();
+    const est = M.estimateNow(real, scaledModel(pts, st), sinceCost(st, real), now, st.resets);
+    st.scale = M.recalibrate(st.scale, est, { fiveHour: clamp(five), weekly: clamp(weekly) });
     let cur = read(f) || header();
     cur = cur.split(/\r?\n/).filter((ln) => !M.isEst(ln)).join('\n'); // a real entry replaces earlier estimates
-    const line = formatUsageLine(new Date(), clamp(five), clamp(weekly));
+    const line = formatUsageLine(new Date(now), clamp(five), clamp(weekly));
     fs.writeFileSync(f, cur.replace(/\n*$/, '\n') + line + '\n', 'utf8');
+    const p = parseLine(line);
+    st.since = { at: p ? p.t : now, cost: 0 };
+    saveState(st);
+    // V1.2.26-2: a run paused for "log a usage reading" may go on: clear only those pause files.
+    try { const A = paths(getVault()).AUTOMATION; for (const n of fs.readdirSync(A)) if (/^PAUSED-.*\.txt$/.test(n) && /log a usage reading/.test(read(path.join(A, n)))) fs.unlinkSync(path.join(A, n)); } catch {}
     changed();
     refresh();
     return { ok: true, line };
@@ -73,10 +88,13 @@ function register(getWin, getVault) {
     const cost = M.parseCost(cols[7]);
     const st = loadState();
     if (!last || !cost || st.lastRun === name + '|' + cols[0]) return { ok: true, skipped: true };
-    const pts = points(), l = latest(pts), model = st.model || M.fit(pts);
-    const e = M.estimate(model, cost);
-    if (!e || !l) return { ok: true, skipped: true, why: 'no model yet' };
-    append([M.estLine(new Date(), l.fiveHour + e.five, l.weekly + e.week, `after ${cols[1] || name}, ${e.fiveLo}-${e.fiveHi} / ${e.weekLo}-${e.weekHi} points`)]);
+    // V1.2.26-1: the estimate is the newest REAL reading plus all runs since it (never stacked on an earlier estimate).
+    const pts = points(), real = M.lastReal(pts), model = scaledModel(pts, st);
+    if (!M.estimate(model, cost) || !real) return { ok: true, skipped: true, why: 'no model yet' };
+    const total = sinceCost(st, real) + cost;
+    const n = M.estimateNow(real, model, total, Date.now(), st.resets);
+    append([M.estLine(new Date(), n.five, n.weekly, `after ${cols[1] || name}: real reading ${M.stampLine(new Date(real.t))} plus about $${total.toFixed(2)} of runs since`)]);
+    st.since = { at: real.t, cost: total };
     st.lastRun = name + '|' + cols[0];
     saveState(st);
     changed();
@@ -84,7 +102,7 @@ function register(getWin, getVault) {
   }));
   // V1.0.32-4: per-run estimate text for the History rows (one string per cost; '' when there is no model or no cost).
   ipcMain.handle('usage:estCosts', (_e, costs) => safe(() => {
-    const model = loadState().model || M.fit(points());
+    const model = scaledModel(points());
     const out = (Array.isArray(costs) ? costs : []).map((c) => { const e = M.estimate(model, M.parseCost(c)); return e ? `usage ~${e.five}% (5h) / ~${e.week}% (week)` : ''; });
     return { ok: true, list: out };
   }));
@@ -93,7 +111,7 @@ function register(getWin, getVault) {
     const costs = p ? read(path.join(p.dir, 'notes', 'History', 'Run Log.md')).split(/\r?\n/).map((ln) => M.parseCost(ln.split('|')[7])).filter((c) => c > 0).slice(-5) : [];
     const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
     const st = loadState(), pts = points(), l = latest(pts);
-    return { ok: true, text: M.preview(st.model || M.fit(pts), avg, l && { weekly: l.weekly }) };
+    return { ok: true, text: M.preview(scaledModel(pts, st), avg, l && { weekly: l.weekly }) };
   }));
 }
-module.exports = { register };
+module.exports = { register, scaledModel };

@@ -1,56 +1,43 @@
 'use strict';
 // V1.0.16: usage graph pop-over (plain SVG) and the "Log usage" form. Click the usage bar to open it.
 (function () {
-  const NS = 'http://www.w3.org/2000/svg';
-  const W = 440, H = 170, L = 30, R = 10, T = 10, B = 22;
-  let points = [];
+  let points = [], range = '24h';
+  const STALE_MS = 2 * 3600e3;
 
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const sv = (tag, attrs, txt) => { const e = document.createElementNS(NS, tag); for (const k in attrs || {}) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; };
-
-  function chart(series) {
-    const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, class: 'ucSvg', width: W, height: H });
-    const y = (v) => T + (H - T - B) * (1 - Math.max(0, Math.min(100, v)) / 100);
-    const span = Math.max(series.max - series.min, 3600e3);
-    const x = (t) => L + (W - L - R) * ((t - series.min) / span);
-    svg.append(sv('rect', { x: L, y: y(100), width: W - L - R, height: y(80) - y(100), fill: '#f08a24', opacity: '0.18' }));
-    for (const g of [0, 50, 100]) {
-      svg.append(sv('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: '#2C2F34', 'stroke-width': 1 }));
-      svg.append(sv('text', { x: L - 4, y: y(g) + 3, 'text-anchor': 'end', fill: '#9BA1AA', 'font-size': 9 }, g + '%'));
-    }
-    const line = (segs, color) => {
-      for (const s of segs) {
-        if (s.length === 1) { svg.append(sv('circle', { cx: x(s[0].t), cy: y(s[0].v), r: 2.5, fill: color })); continue; }
-        svg.append(sv('polyline', { points: s.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
-      }
-    };
-    line(series.weekly, '#6F9BD1');
-    line(series.five, '#f5c542');
-    for (const m of series.marks) {
-      const c = sv('circle', { cx: x(m.t), cy: y(m.fiveHour), r: 4, fill: '#18191C', stroke: '#fff', 'stroke-width': 1.5 });
-      c.append(sv('title', null, `${m.label}${m.cost != null ? ', about $' + m.cost.toFixed(2) + ' estimated' : ''} (5-hour ${m.fiveHour}%, weekly ${m.weekly}%)`));
-      svg.append(c);
-    }
-    const d0 = new Date(series.min), d1 = new Date(series.max);
-    const fmt = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
-    svg.append(sv('text', { x: L, y: H - 6, fill: '#9BA1AA', 'font-size': 9 }, fmt(d0)));
-    svg.append(sv('text', { x: W - R, y: H - 6, 'text-anchor': 'end', fill: '#9BA1AA', 'font-size': 9 }, fmt(d1)));
-    return svg;
+  // V1.2.26-3: "Last real reading: Xh ago" (amber when older than 2 hours).
+  function ageBadge(now) {
+    const M = window.UsageModel, real = M.lastReal(points);
+    const b = el('span', 'ugBadge' + (!real || now - real.t > STALE_MS ? ' stale' : ''), real ? `Last real reading: ${M.ageText(now - real.t)} ago` : 'No real reading yet');
+    if (real) b.title = `Real reading: 5-hour ${real.fiveHour}%, weekly ${real.weekly}% (${M.stampLine(new Date(real.t))}). Estimates after it are marked est.`;
+    return b;
   }
 
+  // V1.2.26-4: graph redesign (drawing in usagegraph.js).
   function render(panel) {
     panel.textContent = '';
+    const G = window.UsageGraph, M = window.UsageModel, now = Date.now();
     const series = window.UsageLog.buildSeries(points);
-    panel.append(el('div', 'ucHead', 'Usage over time'));
+    const top = el('div', 'ucTop');
+    top.append(el('div', 'ucHead', 'Usage over time'), ageBadge(now));
+    panel.append(top);
     if (series.empty) {
       panel.append(el('div', 'muted ucNone', 'No data yet. Log a reading below to start the graph.'));
     } else {
       const big = el('div', 'ucBig');
-      const l = series.latest;
+      const l = series.latest, est = !!l.est;
       big.append(el('span', 'ucPlan', series.plan || 'Plan: not reported'));
-      big.append(el('span', 'ucNum five', `5h ${l.fiveHour}%`), el('span', 'ucNum week', `Week ${l.weekly}%`));
-      panel.append(big, chart(series));
-      panel.append(el('div', 'muted ucKey', 'Gold: 5-hour. Purple: weekly. White dots: rounds (hover for cost). Orange band: above 80%.'));
+      for (const [cls, name, v] of [['five', '5h', l.fiveHour], ['week', 'Week', l.weekly]]) {
+        const n = el('span', 'ucNum ' + cls); n.append(el('span', 'ugSw ' + cls), document.createTextNode(` ${name} ${est ? '~' : ''}${v}%`));
+        big.append(n);
+      }
+      if (est) big.append(el('span', 'ucEst', 'estimate'));
+      const bar = el('div', 'ugBar');
+      bar.append(G.legend(), G.rangeSwitch(range, (k) => { range = k; render(panel); }));
+      const rs = (state && state.resets) || {};
+      const next = [M.resetsIn(rs.five, now) && '5-hour ' + M.resetsIn(rs.five, now).toLowerCase(), M.resetsIn(rs.week, now) && 'weekly ' + M.resetsIn(rs.week, now).toLowerCase()].filter(Boolean).join(' · ');
+      panel.append(big, bar, G.draw(points, { range, now, resets: rs }));
+      if (next) panel.append(el('div', 'ucNext', next));
     }
     const f = el('div', 'ucForm');
     const a = el('input'), b = el('input'), btn = el('button', null, 'Log usage'), msg = el('span', 'muted');
@@ -97,6 +84,14 @@
       $('usage5r').textContent = M.resetsIn(rs.five, now);
       $('usageWr').textContent = M.resetsIn(rs.week, now);
       if (l.est) $('usageMeter').title = 'Estimate: ' + (l.raw || '').replace(/^-\s*/, '') + '. A real reading replaces it.';
+    }
+    // V1.2.26-3: how old the last real reading is; "est." when the bars show an estimate.
+    const age = $('usageAge'), real = M.lastReal(lastPts);
+    if (age) {
+      age.hidden = !l;
+      age.textContent = (l && l.est ? 'est. · ' : '') + (real ? 'real ' + M.ageText(now - real.t) + ' ago' : 'no real reading');
+      age.classList.toggle('stale', !real || now - real.t > STALE_MS);
+      age.title = real ? `Last real reading ${M.stampLine(new Date(real.t))}: 5-hour ${real.fiveHour}%, weekly ${real.weekly}%.` + (l && l.est ? ' The bars show an estimate since then.' : '') : 'No real reading logged yet.';
     }
   }
   function decorate(pts) {
