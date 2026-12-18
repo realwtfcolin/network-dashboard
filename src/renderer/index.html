@@ -25,8 +25,8 @@
   <span class="tbSep"></span>
   <span id="updated"></span>
 </header>
-<aside id="left"><h2>Tasks</h2>
-  <div id="gateLine" class="gateLine" hidden></div><div id="projects"></div></aside>
+<aside id="left" data-ltab="tasks"><div id="ltabs" class="ltabs"><button id="ltTasks" class="tab on" data-t="tasks">Tasks</button><button id="ltProjects" class="tab" data-t="projects">Projects</button><button id="ltAgents" class="tab" data-t="agents" title="Roles, what each is doing, and Deploy">Subagents</button></div>
+  <div id="gateLine" class="gateLine" hidden></div><div id="projects"></div><div id="paneAgents" hidden></div></aside>
 <main id="center">
   <svg id="graph" tabindex="0"></svg>
   <div id="tip" hidden></div>
@@ -34,11 +34,10 @@
 </main>
 <div id="rightCol">
 <aside id="right">
-  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="tabHistory" class="tab">History</button><button id="tabAgents" class="tab" title="Roles, what each is doing, and Deploy">Subagents</button><button id="settingsBtn" title="Settings" aria-label="Settings"></button></div>
+  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="tabHistory" class="tab">History</button><button id="settingsBtn" title="Settings" aria-label="Settings"></button></div>
   <div id="paneMain"><div id="needBanner" hidden></div><div id="overview"></div></div>
   <div id="paneReports" hidden></div>
   <div id="paneHistory" hidden><div id="histBox"></div></div>
-  <div id="paneAgents" hidden></div>
   </section>
   <section id="colSt"><div id="autoAllNow" hidden></div><div id="now"></div></section>
 </aside>
@@ -116,6 +115,7 @@
 <script src="setupui.js"></script>
 <script src="handoffsui.js"></script>
 <script src="agentsui.js"></script>
+<script src="lefttabs.js"></script>
 <script src="reportsui.js"></script>
 <script src="alert.js"></script>
 <script src="../core/splitdrag.js"></script>

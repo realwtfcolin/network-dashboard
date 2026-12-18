@@ -10,13 +10,9 @@ const HandoffsUI = (() => {
   };
 
   function showTab(name) {
-    const rep = name === 'reports', his = name === 'history', ag = name === 'agents', main = !rep && !his && !ag;
+    const rep = name === 'reports', his = name === 'history', main = !rep && !his;
     $('paneMain').hidden = !main; $('paneReports').hidden = !rep; $('paneHistory').hidden = !his;
     $('tabMain').classList.toggle('on', main); $('tabReports').classList.toggle('on', rep); $('tabHistory').classList.toggle('on', his);
-    // Subagents tab (agentsui.js). Guarded so the other tabs keep working if that pane is ever missing.
-    if ($('paneAgents')) $('paneAgents').hidden = !ag;
-    if ($('tabAgents')) $('tabAgents').classList.toggle('on', ag);
-    if (window.AgentsUI) AgentsUI.shown(ag);
   }
   if (window.KindIcons) { const g = $('settingsBtn'); g.innerHTML = KindIcons.svg('gear', 18); }
 
@@ -46,7 +42,6 @@ const HandoffsUI = (() => {
   $('tabMain').addEventListener('click', () => showTab('main'));
   $('tabReports').addEventListener('click', () => ReportsUI.show());
   $('tabHistory').addEventListener('click', () => showTab('history'));
-  if ($('tabAgents')) $('tabAgents').addEventListener('click', () => showTab('agents'));
   $('needChip').addEventListener('click', () => { showTab('main'); FixUI.open(); });
   return { render, initSettings, showTab };
 })();

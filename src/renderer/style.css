@@ -719,9 +719,12 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 
 /* ---- Subagents tab (agentsui.js, 2026-12-18): roles, what each is doing, Deploy onto a task ---- */
 #tabs { flex-wrap: wrap; }
-#colOv > #paneAgents { flex: 1 1 0; min-height: 60px; overflow-y: auto; overflow-x: hidden; }
-#colOv > #paneAgents[hidden] { display: none; }
-@media (max-width: 1099px) { #colOv > #paneAgents { overflow: visible; flex: none; } }
+/* V1.2.53: left sidebar tabs (lefttabs.js): Tasks / Projects / Subagents */
+.ltabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ltabs .tab.on { background: var(--sel); border-color: var(--purple); }
+#paneAgents[hidden] { display: none; }
+#left[data-ltab="tasks"] #projects > .projWrap, #left[data-ltab="agents"] #projects, #left[data-ltab="agents"] #gateLine { display: none; }
+#left[data-ltab="projects"] #projects > .card.general, #left[data-ltab="projects"] #projects > .nightly, #left[data-ltab="projects"] #projects > .schedBox { display: none; }
 .agHead { display: flex; align-items: center; gap: 8px; }
 .agHead h2 { flex: 1 1 auto; margin: 0; }
 .agProv { font-size: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }

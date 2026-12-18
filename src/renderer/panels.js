@@ -63,17 +63,9 @@ const Panels = (() => {
       if (p.general && window.GtAdd) { const gb = GtAdd.build(data, () => { if (api.refresh) api.refresh(); }), rw = card.querySelector(':scope > .row'); if (rw) card.insertBefore(gb, rw); else card.append(gb); }
       if (p.general && window.NightlyUI) box.append(NightlyUI.build());
       if (p.general && data.projects.some((q) => !q.general)) {
-        let folded = false;
-        try { folded = localStorage.getItem('projFolded') === '1'; } catch (e) { /* ignore */ }
-        const head3 = h('h3', 'projHead foldHead', (folded ? '▸ ' : '▾ ') + 'Projects');
-        projWrap = h('div', 'projWrap'); projWrap.hidden = folded;
-        const w = projWrap;
-        head3.addEventListener('click', () => {
-          w.hidden = !w.hidden;
-          head3.textContent = (w.hidden ? '▸ ' : '▾ ') + 'Projects';
-          try { localStorage.setItem('projFolded', w.hidden ? '1' : '0'); } catch (e) { /* ignore */ }
-        });
-        box.append(h('hr', 'projDivider'), head3, projWrap);
+        // V1.2.53: the Tasks / Projects split is now the left tabs (lefttabs.js); the project cards sit in .projWrap.
+        projWrap = h('div', 'projWrap');
+        box.append(projWrap);
       }
     }
   }
