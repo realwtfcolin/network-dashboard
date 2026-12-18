@@ -19,7 +19,7 @@
   const effortLevel = (e) => EFFORTS[String(e || '').trim().toLowerCase()] || 0;
 
   function modelIcon(model, color) {
-    const kind = modelKind(model), sh = SHAPES[kind], col = color || '#7DF9C8';
+    const kind = modelKind(model), sh = SHAPES[kind], col = color || '#6F9BD1';
     const s = svg('svg', { viewBox: '0 0 16 16', width: 16, height: 16, class: 'mIcon', 'aria-hidden': 'true' });
     const p = svg('path', { d: sh.d }, s);
     if (sh.line) { p.setAttribute('fill', 'none'); p.setAttribute('stroke', col); p.setAttribute('stroke-width', '1.4'); p.setAttribute('stroke-linejoin', 'round'); }
@@ -27,9 +27,9 @@
     return s;
   }
   function effortIcon(effort, color) {
-    const n = effortLevel(effort), col = color || '#7DF9C8';
+    const n = effortLevel(effort), col = color || '#6F9BD1';
     const s = svg('svg', { viewBox: '0 0 16 16', width: 16, height: 16, class: 'eIcon', 'aria-hidden': 'true' });
-    for (let i = 0; i < 3; i++) svg('circle', { cx: 3 + i * 5, cy: 8, r: 2, fill: i < n ? col : 'none', stroke: i < n ? col : '#4a4468', 'stroke-width': '1.2' }, s);
+    for (let i = 0; i < 3; i++) svg('circle', { cx: 3 + i * 5, cy: 8, r: 2, fill: i < n ? col : 'none', stroke: i < n ? col : '#3A3D42', 'stroke-width': '1.2' }, s);
     return s;
   }
   function selfTest() {

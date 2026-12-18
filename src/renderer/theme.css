@@ -1,16 +1,17 @@
-/* R6a: theme tokens from notes/Art Brief.md (sleek dark control room, purple and gold).
-   Not loaded by the app yet; R6b wires it into index.html and style.css. */
+/* V1.2.21: theme tokens from notes/Art Brief.md (professional dark mode: neutral layered
+   surfaces, one steel-blue accent). --purple / --purple-bright are legacy names. */
 
 :root {
   color-scheme: dark;
   /* Surfaces */
-  --bg: #0B0A14;
-  --panel: #14112A;
-  --raised: #1B1633;
-  --border: #3A3166;
-  /* Purple (agents, lines) */
-  --purple: #9C8AC8;
-  --purple-bright: #8B5CF6;
+  --bg: #121315;
+  --panel: #18191C;
+  --raised: #1F2125;
+  --border: #2C2F34;
+  /* Accent (one) and neutral tone (legacy names kept) */
+  --ui-accent: #6F9BD1;
+  --purple: #8C929B;
+  --purple-bright: var(--ui-accent);
   --lesson: #B388FF;
   /* Gold (hub, highlights, current step) */
   --gold: #F5C542;
@@ -25,13 +26,13 @@
   --proj-clip-n-farm: #4CAF50;
   --proj-network-dashboard: #FF6FA8;
   /* Text (contrast at least 4.5:1 on --bg and --panel) */
-  --text: #EDE9FE;
-  --muted: #A59DC8;
+  --text: #E4E6E9;
+  --muted: #9BA1AA;
   --text-on-gold: #1A1400;
 
   /* Shape */
-  --radius: 10px;
-  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-sm: 5px;
   --radius-pill: 999px;
   --border-w: 1px;
   --line-w: 1.5px;
@@ -51,36 +52,37 @@
   --text-min: 13px;
   --text-base: 14px;
   --text-heading: 12px;
-  --heading-spacing: 0.12em;
+  --heading-spacing: 0.06em;
 
-  /* Shadows and glow (glow only on active and selected items) */
-  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 0 24px rgba(0, 0, 0, 0.35);
-  --shadow-raised: 0 4px 14px rgba(0, 0, 0, 0.45);
-  --shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.6);
-  --glow-gold: 0 0 10px rgba(245, 197, 66, 0.55);
-  --glow-purple: 0 0 10px rgba(139, 92, 246, 0.55);
-  --glow-drop-gold: drop-shadow(0 0 6px rgba(245, 197, 66, 0.6));
-  --glow-drop-purple: drop-shadow(0 0 6px rgba(139, 92, 246, 0.6));
+  /* Shadows and glow (glow only on live and focused items) */
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-raised: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 2px rgba(111, 155, 209, 0.55);
+  --glow-gold: 0 0 8px rgba(245, 197, 66, 0.45);
+  --glow-purple: 0 0 8px rgba(111, 155, 209, 0.45);
+  --glow-drop-gold: drop-shadow(0 0 5px rgba(245, 197, 66, 0.5));
+  --glow-drop-purple: drop-shadow(0 0 5px rgba(111, 155, 209, 0.5));
 
   /* Lines (graph) */
-  --line: rgba(156, 138, 200, 0.55);
-  --line-end: rgba(139, 92, 246, 0.85);
-  --line-live: #B9A6FF;
+  --line: rgba(140, 146, 155, 0.45);
+  --line-end: rgba(111, 155, 209, 0.8);
+  --line-live: #9DBEE8;
 
-  /* Background grid (CSS only, very low contrast) */
-  --grid-color: rgba(156, 138, 200, 0.06);
+  /* Background grid (CSS only, barely visible) */
+  --grid-color: rgba(255, 255, 255, 0.025);
   --grid-size: 32px;
   --bg-grid:
     linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
-    radial-gradient(ellipse at 50% 40%, #16122B 0%, var(--bg) 70%);
+    var(--bg);
 
   /* Scrollbars */
   --sb-size: 10px;
   --sb-track: var(--panel);
-  --sb-thumb: #3A3166;
-  --sb-thumb-hover: #8B5CF6;
-  --sb-thumb-active: #F5C542;
+  --sb-thumb: #33363B;
+  --sb-thumb-hover: #4A4F57;
+  --sb-thumb-active: var(--ui-accent);
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -91,63 +93,65 @@
 /* Light theme: chosen explicitly, or by the system when no theme is set. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #F6F4FB;
+  --bg: #F4F5F7;
   --panel: #FFFFFF;
-  --raised: #F0ECFA;
-  --border: #D4CCEB;
-  --purple: #6E5AA8;
-  --purple-bright: #6D28D9;
+  --raised: #EEF0F2;
+  --border: #D5D9DE;
+  --purple: #5F6670;
+  --ui-accent: #3F72B0;
+    --purple-bright: var(--ui-accent);
   --lesson: #7C4DDB;
   --gold: #C99A1E;
   --gold-light: #F5C542;
-  --text: #1E1838;
-  --muted: #5B5280;
-  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(58, 49, 102, 0.06);
-  --shadow-raised: 0 4px 14px rgba(58, 49, 102, 0.15);
-  --shadow-modal: 0 16px 48px rgba(58, 49, 102, 0.25);
-  --line: rgba(110, 90, 168, 0.5);
-  --line-end: rgba(109, 40, 217, 0.8);
-  --line-live: #6D28D9;
-  --grid-color: rgba(110, 90, 168, 0.08);
+  --text: #1B1D21;
+  --muted: #555B64;
+  --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(30, 34, 40, 0.06);
+  --shadow-raised: 0 4px 14px rgba(30, 34, 40, 0.15);
+  --shadow-modal: 0 16px 48px rgba(30, 34, 40, 0.25);
+  --line: rgba(95, 102, 112, 0.45);
+  --line-end: rgba(63, 114, 176, 0.8);
+  --line-live: #3F72B0;
+  --grid-color: rgba(30, 34, 40, 0.05);
   --bg-grid:
     linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
     linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
     var(--bg);
-  --sb-track: #EEEAF8;
-  --sb-thumb: #B9AEE0;
-  --sb-thumb-hover: #8B5CF6;
-  --sb-thumb-active: #C99A1E;
+  --sb-track: #EEF0F2;
+  --sb-thumb: #C3C8CF;
+  --sb-thumb-hover: #9AA1AB;
+  --sb-thumb-active: var(--ui-accent);
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
-    --bg: #F6F4FB;
+    --bg: #F4F5F7;
     --panel: #FFFFFF;
-    --raised: #F0ECFA;
-    --border: #D4CCEB;
-    --purple: #6E5AA8;
-    --purple-bright: #6D28D9;
+    --raised: #EEF0F2;
+    --border: #D5D9DE;
+    --purple: #5F6670;
+    --ui-accent: #3F72B0;
+    --purple-bright: var(--ui-accent);
     --lesson: #7C4DDB;
     --gold: #C99A1E;
     --gold-light: #F5C542;
-    --text: #1E1838;
-    --muted: #5B5280;
-    --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(58, 49, 102, 0.06);
-    --shadow-raised: 0 4px 14px rgba(58, 49, 102, 0.15);
-    --shadow-modal: 0 16px 48px rgba(58, 49, 102, 0.25);
-    --line: rgba(110, 90, 168, 0.5);
-    --line-end: rgba(109, 40, 217, 0.8);
-    --line-live: #6D28D9;
-    --grid-color: rgba(110, 90, 168, 0.08);
+    --text: #1B1D21;
+    --muted: #555B64;
+    --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 16px rgba(30, 34, 40, 0.06);
+    --shadow-raised: 0 4px 14px rgba(30, 34, 40, 0.15);
+    --shadow-modal: 0 16px 48px rgba(30, 34, 40, 0.25);
+    --line: rgba(95, 102, 112, 0.45);
+    --line-end: rgba(63, 114, 176, 0.8);
+    --line-live: #3F72B0;
+    --grid-color: rgba(30, 34, 40, 0.05);
     --bg-grid:
       linear-gradient(var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
       linear-gradient(90deg, var(--grid-color) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
       var(--bg);
-    --sb-track: #EEEAF8;
-    --sb-thumb: #B9AEE0;
-    --sb-thumb-hover: #8B5CF6;
-    --sb-thumb-active: #C99A1E;
+    --sb-track: #EEF0F2;
+    --sb-thumb: #C3C8CF;
+    --sb-thumb-hover: #9AA1AB;
+    --sb-thumb-active: var(--ui-accent);
   }
 }
 

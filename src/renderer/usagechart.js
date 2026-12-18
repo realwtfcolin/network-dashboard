@@ -15,8 +15,8 @@
     const x = (t) => L + (W - L - R) * ((t - series.min) / span);
     svg.append(sv('rect', { x: L, y: y(100), width: W - L - R, height: y(80) - y(100), fill: '#f08a24', opacity: '0.18' }));
     for (const g of [0, 50, 100]) {
-      svg.append(sv('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: '#3a3556', 'stroke-width': 1 }));
-      svg.append(sv('text', { x: L - 4, y: y(g) + 3, 'text-anchor': 'end', fill: '#9a96b3', 'font-size': 9 }, g + '%'));
+      svg.append(sv('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: '#2C2F34', 'stroke-width': 1 }));
+      svg.append(sv('text', { x: L - 4, y: y(g) + 3, 'text-anchor': 'end', fill: '#9BA1AA', 'font-size': 9 }, g + '%'));
     }
     const line = (segs, color) => {
       for (const s of segs) {
@@ -24,17 +24,17 @@
         svg.append(sv('polyline', { points: s.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
       }
     };
-    line(series.weekly, '#b78cf2');
+    line(series.weekly, '#6F9BD1');
     line(series.five, '#f5c542');
     for (const m of series.marks) {
-      const c = sv('circle', { cx: x(m.t), cy: y(m.fiveHour), r: 4, fill: '#1b1830', stroke: '#fff', 'stroke-width': 1.5 });
+      const c = sv('circle', { cx: x(m.t), cy: y(m.fiveHour), r: 4, fill: '#18191C', stroke: '#fff', 'stroke-width': 1.5 });
       c.append(sv('title', null, `${m.label}${m.cost != null ? ', about $' + m.cost.toFixed(2) + ' estimated' : ''} (5-hour ${m.fiveHour}%, weekly ${m.weekly}%)`));
       svg.append(c);
     }
     const d0 = new Date(series.min), d1 = new Date(series.max);
     const fmt = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
-    svg.append(sv('text', { x: L, y: H - 6, fill: '#9a96b3', 'font-size': 9 }, fmt(d0)));
-    svg.append(sv('text', { x: W - R, y: H - 6, 'text-anchor': 'end', fill: '#9a96b3', 'font-size': 9 }, fmt(d1)));
+    svg.append(sv('text', { x: L, y: H - 6, fill: '#9BA1AA', 'font-size': 9 }, fmt(d0)));
+    svg.append(sv('text', { x: W - R, y: H - 6, 'text-anchor': 'end', fill: '#9BA1AA', 'font-size': 9 }, fmt(d1)));
     return svg;
   }
 

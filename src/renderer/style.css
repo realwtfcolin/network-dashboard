@@ -23,15 +23,15 @@ body {
 #status { color: var(--muted); font-size: 13px; }
 button { font: inherit; font-size: 13px; color: var(--text); background: var(--btn); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 12px; cursor: pointer; transition: background var(--dur-fast), border-color var(--dur-fast); }
 button:hover:not(:disabled) { background: var(--btn-hover); border-color: var(--purple); }
-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 button:disabled { opacity: .45; cursor: default; }
 /* R5z20 button colors: disabled keeps the same color, dimmed by the rule above */
 .ibtn.runGo { background: #1f6b3a; border-color: #2f9a55; color: #fff; }
 .ibtn.runGo:hover:not(:disabled) { background: #26834a; }
 .ibtn.testGo { background: #8a6a12; border-color: #c9a227; color: #fff; }
 .ibtn.testGo:hover:not(:disabled) { background: #a47e16; }
-.ibtn.grayBtn { background: #3a3a46; border-color: #55556a; color: #e6e6ee; }
-.ibtn.grayBtn:hover:not(:disabled) { background: #4a4a5a; }
+.ibtn.grayBtn { background: #2A2D32; border-color: #3E4248; color: var(--text); }
+.ibtn.grayBtn:hover:not(:disabled) { background: #34383E; }
 .ibtn.danger { background: #7a1f2b; border-color: #a8323f; color: #fff; }
 aside { overflow-y: auto; padding: 12px; background: var(--panel); box-shadow: var(--shadow-panel); }
 #left { border-right: 1px solid var(--border); }
@@ -232,7 +232,7 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .tbSep { width: 1px; align-self: stretch; margin: 10px 0; background: var(--border); flex: none; }
 #usageMeter .umPlan.plan-free { color: var(--muted); border: 1px solid var(--muted); background: transparent; }
 #usageMeter .umPlan.plan-pro { color: #fff; background: #2f6fe0; border: 1px solid #2f6fe0; }
-#usageMeter .umPlan.plan-max { color: #fff; background: #7b3fc4; border: 1px solid var(--gold); }
+#usageMeter .umPlan.plan-max { color: #fff; background: #3F6496; border: 1px solid var(--gold); }
 #usageMeter .umPlan[class*="plan-"] { padding: 1px 8px; border-radius: 10px; font-weight: bold; }
 .setupRow { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 14px; }
 .setupRow .yes { color: #8ff0bd; }
@@ -340,10 +340,10 @@ button.nowmore { background: transparent; border: 1px solid var(--border); color
 .ckhead .nowsub { margin: 0; }
 .ckdot { width: 10px; height: 10px; border-radius: 50%; background: var(--purple); flex: none; }
 .ckrows { margin-top: 6px; }
-.ckrow { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 22px; padding: 1px 4px; border-radius: 5px; transition: background .25s, color .25s; }
+.ckrow { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 22px; padding: 1px 4px; border-radius: var(--radius-sm); transition: background .25s, color .25s; }
 .ckrow.item { margin-left: 22px; }
 .ckrow.pending { color: var(--muted); }
-.ckrow.active { color: var(--text); background: rgba(156, 138, 200, .16); }
+.ckrow.active { color: var(--text); background: color-mix(in srgb, var(--ui-accent) 16%, transparent); }
 .ckrow.done, .ckrow.est { color: var(--muted); text-decoration: line-through; }
 .ckrow.more { color: var(--purple); text-decoration: none; cursor: pointer; }
 .ckrow.fresh { animation: ckfade .25s ease-out; }
@@ -500,7 +500,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .chipLine .who { display: inline-flex; align-items: center; gap: 4px; }
 .card .row.minor { margin-top: 4px; }
 /* waiting bubble above a role's dot: neutral accent, purple when only lessons wait */
-.waitBubble .waitBody { fill: #7FA7E6; stroke: rgba(17,15,25,.7); stroke-width: 1.5; }
+.waitBubble .waitBody { fill: #7FA7E6; stroke: rgba(14,15,17,.7); stroke-width: 1.5; }
 .waitBubble.lesson .waitBody { fill: var(--lesson); }
 .waitBubble .waitIcon { fill: var(--bg); opacity: .75; }
 .node .waitBubble text.waitTxt { font-size: 13px; font-weight: 700; fill: var(--bg); text-anchor: middle; stroke: none; paint-order: normal; pointer-events: none; }
@@ -525,7 +525,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .tbtn .unlit { fill: var(--sel); }
 .prio { margin-top: 6px; }
 .pbtn.suggested { border: 2px solid var(--tasks); box-shadow: 0 0 8px 2px rgba(41,182,246,.55); }
-.agentChip { border: 1px solid rgba(220,215,240,.35); padding: 2px 8px; }
+.agentChip { border: 1px solid rgba(220,224,230,.28); padding: 2px 8px; }
 .agentChip.active { border-color: var(--accent, var(--gold)); }
 .chipLine { gap: 6px 8px; overflow: hidden; }
 /* R5z2: gentle nudge on Run round when pending changes wait */
@@ -563,11 +563,11 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 #usageMeter { display: inline-flex; align-items: center; gap: 10px; margin-left: 12px; font-size: 13px; color: var(--text); }
 #usageMeter.old { opacity: .55; }
 #usageMeter .umPlan { color: var(--muted, #9a96b0); font-size: 13px; }
-.ucPanel { position: fixed; z-index: 60; width: 470px; padding: 12px 14px; background: #1b1830; border: 1px solid var(--gold); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.5); color: var(--text); }
+.ucPanel { position: fixed; z-index: 60; width: 470px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-modal); color: var(--text); }
 .ucPanel[hidden] { display: none; }
 .ucHead { font-weight: bold; color: var(--gold); margin-bottom: 6px; }
 .ucBig { display: flex; align-items: baseline; gap: 14px; margin-bottom: 4px; }
-.ucNum { font-size: 24px; font-weight: bold; } .ucNum.five { color: #f5c542; } .ucNum.week { color: #b78cf2; }
+.ucNum { font-size: 24px; font-weight: bold; } .ucNum.five { color: #f5c542; } .ucNum.week { color: #6F9BD1; }
 .ucPlan { font-size: 12px; color: var(--muted); margin-right: auto; }
 .ucKey { font-size: 11px; margin-top: 2px; } .ucNone { padding: 14px 0; }
 .ucForm { display: flex; gap: 6px; align-items: center; margin-top: 10px; } .ucForm input { width: 82px; }
@@ -580,5 +580,6 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ucModel { margin-top: 8px; font-size: 11px; } .ucRow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; flex-wrap: wrap; } .ucRow input { width: 160px; }
 #updated { color: var(--muted); font-size: 13px; margin-left: 8px; }
 /* V1.2.16: Auto run button (orange infinity) */
-.ibtn.autoRun { color: #FF9F1C; border-color: #FF9F1C; }
+.ibtn.autoRun { color: #FF9F1C; border-color: #FF9F1C; background: color-mix(in srgb, #FF9F1C 8%, var(--raised)); }
+.ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, #FF9F1C 16%, var(--raised)); border-color: #FFB54D; }
 .ibtn.autoRun:disabled { opacity: .5; }

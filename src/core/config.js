@@ -13,11 +13,11 @@ const CONFIG = {
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
   COLORS: {
     active: '#7DF9C8',
-    agent: '#A855F7',
+    agent: '#8C929B',
     colin: '#F5C542',
     projectByName: { 'Network Dashboard': '#FF6FA8', 'Clip N Farm': '#4CAF50' },
     projectCycle: ['#FF6FA8', '#A3E635', '#FF7F6B', '#6366F1'],
-    edge: { handoff: '#9C8AC8', message: '#F59E0B', inbox: '#F5C542', plan: '#7DB3FF', build: '#5EEAD4' },
+    edge: { handoff: '#8C929B', message: '#F59E0B', inbox: '#F5C542', plan: '#7DB3FF', build: '#5EEAD4' },
     // Handoff tag badges: color, text symbol, label and the one-letter marker on the graph.
     tag: {
       lesson: { color: '#4ADE80', icon: '✦', label: 'LESSON', letter: 'L' },

@@ -5,8 +5,8 @@
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const C = {
-    disc: '#14112A', discLight: '#1B1633', line: '#EDE9FE', gold: '#F5C542', goldLight: '#FFE08A',
-    teal: '#29B6F6', green: '#4CAF50', pink: '#FF6FA8', neutral: '#A59DC8',
+    disc: '#18191C', discLight: '#1F2125', line: '#E4E6E9', gold: '#F5C542', goldLight: '#FFE08A',
+    teal: '#29B6F6', green: '#4CAF50', pink: '#FF6FA8', neutral: '#9BA1AA',
   };
   const S = (w) => ({ fill: 'none', stroke: C.line, 'stroke-width': w || 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
   const F = (fill, stroke) => ({ fill, stroke: stroke || C.line, 'stroke-width': 2, 'stroke-linejoin': 'round' });
