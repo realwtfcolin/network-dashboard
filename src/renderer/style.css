@@ -315,7 +315,8 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .fxpath { fill: none; stroke: var(--line-live); stroke-width: 3; stroke-dasharray: 6 6; opacity: .95; pointer-events: none; filter: url(#softGlow); }
 .fxpath.fxqueued { filter: none; }
 .fx { pointer-events: none; }
-.node text.nowTxt { text-anchor: start; font-size: 13px; fill: var(--muted, #9a94b8); }
+.node text.nowTxt { text-anchor: middle; font-size: 11px; fill: var(--muted, #9a94b8); pointer-events: none; }
+.node .stackBg { fill: #14121f; fill-opacity: .82; stroke: #2e2a45; stroke-width: 1; pointer-events: none; }   /* V1.2.39: dark rounded block behind the label stack */
 .node text.nowTxt.on { fill: var(--gold-light); }
 .trailPath { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 8 7; opacity: .85; pointer-events: none; animation: trailMove 1.2s linear infinite; }
 @keyframes trailMove { to { stroke-dashoffset: -30; } }
@@ -324,17 +325,19 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 @keyframes pulse { 50% { stroke: var(--gold-light); stroke-width: 6px; } }
 @media (prefers-reduced-motion: reduce) { .node.pulse .shape, .node.lessonpulse .shape { animation: none; } }
 /* V1.2.15: Run until done look (cyan ring + "Auto" tag) and waiting-for-you state (orange). Reduced motion: static. */
-.node.autoRun .shape { stroke: #38BDF8; stroke-width: 3; stroke-dasharray: 6 4; filter: drop-shadow(0 0 6px #38BDF8); animation: autoSpin 6s linear infinite; }
+.node.autoRun .shape, .node.autoAll .shape { stroke: var(--auto-orange); stroke-width: 3; stroke-dasharray: 6 4; filter: drop-shadow(0 0 6px var(--auto-orange)); animation: autoSpin 6s linear infinite; }   /* V1.2.39: one orange dashed Auto ring */
 .node.autoWait .shape { stroke: #FF9800; stroke-width: 3; filter: drop-shadow(0 0 8px #FF9800); }
 /* V1.2.19: the Assistant glows while anything runs; a mode glows softly while it works. Restrained, static under reduced motion. */
 .node.hubGlow .shape { filter: drop-shadow(0 0 7px var(--gold)); animation: hubBreath 2.4s ease-in-out infinite; }
 .node.modeWork .shape { filter: drop-shadow(0 0 5px var(--gold-light)); transition: filter .6s ease; }
 @keyframes hubBreath { 50% { filter: drop-shadow(0 0 12px var(--gold)); } }
 @media (prefers-reduced-motion: reduce) { .node.hubGlow .shape { animation: none; } }
-.autoTag { fill: #38BDF8; font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.node.hubGlow.autoRun .shape, .node.hubGlow.autoAll .shape { filter: drop-shadow(0 0 7px var(--auto-orange)); animation: autoSpin 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .node.hubGlow.autoRun .shape, .node.hubGlow.autoAll .shape { animation: none; } }
+.autoTag { fill: var(--auto-orange); font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
 .autoTag.wait { fill: #FF9800; }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
-@media (prefers-reduced-motion: reduce) { .node.autoRun .shape { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .node.autoRun .shape, .node.autoAll .shape { animation: none; } }
 :root { --auto-orange: #FF9F1C; }   /* V1.2.27: shared by the Auto run button and the Right now box */
 .autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; }
 .autoBox.wait { border-color: #FF9800; }
@@ -684,6 +687,5 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ibtn.autoRun:disabled { opacity: .5; }
 /* V1.2.35: top-bar Auto run (same .ibtn.autoRun look as the per-project button), running state, Assistant glow, end line */
 #autoAllBtn.going { box-shadow: 0 0 8px var(--auto-orange); opacity: 1; }
-.node.autoAll .shape { stroke: var(--auto-orange); stroke-width: 3; filter: drop-shadow(0 0 8px var(--auto-orange)); }
 #autoAllNow .muted { font-size: 11px; }
 .console-needs { color: var(--auto-orange); font-weight: 700; }

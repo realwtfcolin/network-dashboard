@@ -46,8 +46,68 @@ const Graph = (() => {
     if (!el || !el.nowEl) return;
     const act = [...new Set((S.steps || []).filter((x) => !x.queued).map((x) => (x.from === 'Assistant' ? x.to : x.from)).filter((id) => S.nodeById.has(id) && S.nodeById.get(id).type === 'agent'))];
     const modes = act.filter((id) => S.nodeById.get(id).mode);
-    el.nowEl.textContent = modes.length ? `Right now: working as ${modes.join(' and ')}` : act.length ? `Right now: calling ${act.join(' and ')}` : 'Right now: idle';
+    el.nowEl.textContent = modes.length ? `Working as ${modes.join(' and ')}` : act.length ? `Calling ${act.join(' and ')}` : '';
     el.nowEl.classList.toggle('on', act.length > 0);
+    placeLabels();
+  }
+
+  // V1.2.39: one label stack per node (name, then status pills) and the edge tags, placed greedily so nothing overlaps.
+  function placeLabels() {
+    if (!S.data || !S.nodeEls.size || !window.LabelPlace) return;
+    const ys = S.data.nodes.map((m) => pos(m.id).y), cy = ys.reduce((a, b) => a + b, 0) / (ys.length || 1);
+    const obstacles = [], items = [], info = new Map();
+    const ordered = S.data.nodes.slice().sort((a, b) => (a.type === 'assistant' ? 0 : 1) - (b.type === 'assistant' ? 0 : 1));
+    for (const n of ordered) {
+      const el = S.nodeEls.get(n.id);
+      if (!el || !el.labelEl) continue;
+      const p = pos(n.id), r = radius(n), bub = el.bubble && el.bubble.style.display !== 'none' ? 32 : 0;
+      obstacles.push({ x: p.x - r - 3, y: p.y - r - 3, w: 2 * r + 6, h: 2 * r + 6 });
+      if (bub) obstacles.push({ x: p.x - 23, y: p.y - r - bub, w: 46, h: bub });
+      const nameL = { t: el.labelEl, w: String(n.label).length * 7.4, h: 16 };
+      const full = [nameL];
+      for (const t of [el.autoTag, el.nowEl]) if (t && t.textContent) full.push({ t, w: t.textContent.length * 6.2 + 10, h: 15, pill: true });
+      const mkv = (lines) => {
+        const W = Math.max(...lines.map((l) => l.w)) + 12, H = lines.reduce((s, l) => s + l.h, 0) + 3 * (lines.length - 1) + 6;
+        const side = [{ x: p.x + r + 5, y: p.y - H / 2 }, { x: p.x - r - 5 - W, y: p.y - H / 2 }];
+        const below = { x: p.x - W / 2, y: p.y + r + 5 }, above = { x: p.x - W / 2, y: p.y - r - 5 - bub - H };
+        return { w: W, h: H, lines, cands: p.y < cy ? [...side, below, above] : [below, ...side, above] };
+      };
+      const variants = [mkv(full)];
+      if (full.length > 1) variants.push(mkv([nameL]));
+      items.push({ id: n.id, keep: true, variants });
+      info.set(n.id, el);
+    }
+    const steps = S.steps || [], edgeInfo = new Map();
+    for (const e of S.data.edges) {
+      const el = S.edgeEls.get(e.id);
+      if (!el || !el.badge || !el.geo) continue;
+      const hov = S.hoverEdge === e.id;
+      const live = steps.some((x) => (x.from === e.from && x.to === e.to) || (x.from === e.to && x.to === e.from) || (S.sel && (e.from === S.sel || e.to === S.sel)));
+      if (!(hov || (live && S.zoom >= 0.5))) { el.badge.style.display = 'none'; continue; }
+      const g = el.geo, dx = g.t.x - g.s.x, dy = g.t.y - g.s.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, off = S.cfg.GRAPH.badgeOff || 20;
+      const cs = [g.badge, ...[1, -1, 1.8, -1.8, 2.6, -2.6].map((k) => ({ x: g.mid.x + nx * off * k, y: g.mid.y + ny * off * k }))];
+      items.push({ id: 'e:' + e.id, keep: hov, variants: [{ w: 34, h: 22, cands: cs.map((c) => ({ x: c.x - 17, y: c.y - 11 })) }] });
+      edgeInfo.set('e:' + e.id, el);
+    }
+    const res = LabelPlace.place(items, obstacles);
+    for (const [id, el] of info) {
+      const p = pos(id), r = res.get(id), n = S.nodeById.get(id);
+      const v = items.find((i) => i.id === id).variants[r.variant];
+      el.stackBg.setAttribute('x', r.x - p.x); el.stackBg.setAttribute('y', r.y - p.y);
+      el.stackBg.setAttribute('width', v.w); el.stackBg.setAttribute('height', v.h);
+      let top = r.y - p.y + 3;
+      for (const l of [el.labelEl, el.autoTag, el.nowEl]) if (l && !v.lines.some((x) => x.t === l)) l.style.display = 'none';
+      for (const l of v.lines) {
+        l.t.style.display = ''; l.t.setAttribute('x', r.x - p.x + v.w / 2); l.t.setAttribute('y', top + l.h - 4);
+        top += l.h + 3;
+      }
+      void n;
+    }
+    for (const [id, el] of edgeInfo) {
+      const r = res.get(id);
+      if (r.hidden) { el.badge.style.display = 'none'; continue; }
+      el.badge.style.display = ''; el.badge.setAttribute('transform', `translate(${r.x + 17} ${r.y + 11})`);
+    }
   }
 
   function layout() {
@@ -105,10 +165,10 @@ const Graph = (() => {
 
   function updateEdge(e) {
     const el = S.edgeEls.get(e.id), g = geom(e);
+    el.geo = g;
     if (el.lessonLbl_lesson || el.lessonLbl_change) updateLessonLabel();
     el.line.setAttribute('d', g.d); el.hit.setAttribute('d', g.d);
     if (el.grad) NodeArt.placeGradient(el.grad, g.s, g.t);
-    if (el.badge) el.badge.setAttribute('transform', `translate(${g.badge.x} ${g.badge.y})`);
   }
   // Name label sits on the side of the node facing away from the graph centre.
   function updateNode(n, cyIn) {
@@ -118,7 +178,7 @@ const Graph = (() => {
     const r = radius(n);
     el.setAttribute('transform', `translate(${p.x} ${p.y})`);
     const labelAbove = p.y < cy;
-    el.labelEl.setAttribute('y', labelAbove ? -r - 10 : r + 18);
+    // V1.2.39: the name label and status pills are placed together by placeLabels() (no overlaps).
     // The waiting bubble sits just above the dot, stacked above the name label when that is above too.
     if (el.bubble) el.bubble.setAttribute('transform', `translate(0 ${labelAbove ? -r - 32 : -r - 6})`);
   }
@@ -144,8 +204,9 @@ const Graph = (() => {
       el.bubble.setAttribute('aria-label', w.tip);
     }
     for (const n of S.data.nodes) if (S.nodeEls.get(n.id)) updateNode(n);
+    placeLabels();
   }
-  function applyView() { S.root.setAttribute('transform', `translate(${S.px} ${S.py}) scale(${S.zoom})`); }
+  function applyView() { S.root.setAttribute('transform', `translate(${S.px} ${S.py}) scale(${S.zoom})`); if (S.hoverEdge || S.sel || (S.steps && S.steps.length)) placeLabels(); }
 
   function nodeTip(n) {
     const d = n.data;
@@ -195,6 +256,7 @@ const Graph = (() => {
       cl.toggle('glow', idle && e.kind === 'message');
       cl.toggle('soft', idle && e.kind !== 'message');
     }
+    placeLabels();
   }
 
   const LESSON = { to: 'Vault Librarian', back: 'Project Manager', color: '#B388FF' };
@@ -296,6 +358,7 @@ const Graph = (() => {
     const cy = ps.reduce((s, q) => s + q.y, 0) / (ps.length || 1);
     for (const n of S.data.nodes) updateNode(n, cy);
     for (const e of S.data.edges) updateEdge(e);
+    placeLabels();
     paintTrail();
     for (const x of S.fxPaths) { x.path.setAttribute('d', geom(x.e).d); if (x.lbl) { const m = x.path.getPointAtLength(x.path.getTotalLength() / 2); x.lbl.setAttribute('x', m.x); x.lbl.setAttribute('y', m.y - 10); } if (x.it) { const L = x.path.getTotalLength(); for (const t of x.all || [x.it]) t.len = L; } }
   }
@@ -542,8 +605,8 @@ const Graph = (() => {
         mk('rect', { x: -17, y: -11, width: 34, height: 22, rx: 11, fill: color }, badge);
         badgeTxt = mk('text', { y: 5 }, badge); badgeTxt.textContent = `${td ? td.letter : ''}${e.count}`;
       }
-      hit.addEventListener('mousemove', (ev) => { const cur = S.edgeById.get(e.id); showTip(ev, cur ? cur.label : e.label); });
-      hit.addEventListener('mouseleave', hideTip);
+      hit.addEventListener('mousemove', (ev) => { const cur = S.edgeById.get(e.id); showTip(ev, cur ? cur.label : e.label); if (S.hoverEdge !== e.id) { S.hoverEdge = e.id; placeLabels(); } });
+      hit.addEventListener('mouseleave', () => { hideTip(); S.hoverEdge = null; placeLabels(); });
       S.edgeEls.set(e.id, { g, line, hit, badge, badgeTxt, grad });
     }
     for (const n of data.nodes) {
@@ -552,8 +615,9 @@ const Graph = (() => {
       if (n.type === 'project') mk('rect', { class: 'shape', x: -r, y: -r, width: r * 2, height: r * 2, rx: 8, fill: n.color }, g);
       else mk('circle', { class: 'shape', r, fill: n.color }, g);
       if (window.NodeArt) NodeArt.badge(g, n, r); // R6b: role badge inside the ring (same radius)
+      g.stackBg = mk('rect', { class: 'stackBg', rx: 8 }, g); // V1.2.39: dark rounded block behind the label stack
       g.labelEl = mk('text', { y: r + 18 }, g); g.labelEl.textContent = n.label;
-      if (n.type === 'assistant') g.nowEl = mk('text', { class: 'nowTxt', x: r + 14, y: 5 }, g);
+      if (n.type === 'assistant') g.nowEl = mk('text', { class: 'nowTxt' }, g);
       g.addEventListener('mousemove', (ev) => { if (!S.drag) showTip(ev, nodeTip(S.nodeById.get(n.id) || n)); });
       g.addEventListener('mouseleave', hideTip);
       S.nodeEls.set(n.id, g);
