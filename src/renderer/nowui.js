@@ -111,7 +111,7 @@ const NowUI = (() => {
     if (l.version) {
       const vs = document.createElement('span'); vs.className = 'nowsub nowver' + (l.dirty ? ' dirty' : '');
       vs.textContent = l.version + (l.dirty ? ' *' : ''); vs.title = l.dirty ? 'Uncommitted changes since ' + l.version : 'Version from the latest git tag';
-      meta.append(vs);
+      top.append(vs);
     }
     if (l.round) {
       const full = (l.roundNum || 'Round: N/A') + (l.roundTitle ? ': ' + l.roundTitle : '');
@@ -119,7 +119,7 @@ const NowUI = (() => {
       rt.textContent = full.length > 50 ? full.slice(0, 49).trimEnd() + '…' : full; rt.title = full;
       meta.append(rt);
     }
-    meta.prepend(sub);
+    meta.append(sub);
     head.append(modelEl);
     if (l.nodes && l.nodes.length) { head.style.cursor = 'pointer'; head.addEventListener('click', () => onPick(l.nodes[0], l.nodes[1])); }
     const rowsEl = document.createElement('div'); rowsEl.className = 'ckrows';
@@ -139,7 +139,9 @@ const NowUI = (() => {
     e.asig = sig;
     if (!look) { e.autoEl.replaceChildren(); e.autoEl.className = ''; return; }
     e.autoEl.className = 'autoBox' + (look === 'wait' ? ' wait' : '');
-    const head = document.createElement('div'); head.className = 'autoHead'; head.textContent = look === 'wait' ? 'Waiting for you' : 'Running on its own until done';
+    const head = document.createElement('div'); head.className = 'autoHead';
+    const icon = document.createElement('span'); icon.className = 'autoIcon'; icon.textContent = '∞'; icon.setAttribute('aria-hidden', 'true');
+    head.append(icon, look === 'wait' ? 'Waiting for you' : 'Running on its own until done');
     const prog = document.createElement('div'); prog.textContent = AL.progress(p, mode);
     const ul = document.createElement('ul');
     for (const s of AL.STOPS) { const li = document.createElement('li'); li.textContent = s; ul.append(li); }

@@ -84,24 +84,33 @@ const SetupUI = (() => {
     box.append(h('h3', null, 'Setup'), h('div', 'setupStatus ' + top[0], h('span', 'setupDot'), h('b', null, top[1])), h('div', 'setupProg muted', busy ? 'Checking...' : pr.text));
     const tree = h('div', 'setupTree');
     box.append(tree);
-    for (const p of SetupView.buildTree(all)) {
-      const ps = busy ? 'wait' : p.state, shut = folded.has(p.name);
-      const kids = h('div', 'setupKids');
-      kids.hidden = shut;
-      const arrow = h('button', 'treeArrow' + (shut ? ' shut' : ''), '▾');
-      arrow.setAttribute('aria-label', 'Fold or unfold ' + p.name); arrow.setAttribute('aria-expanded', String(!shut));
-      arrow.addEventListener('click', () => { const s = !folded.has(p.name); if (s) folded.add(p.name); else folded.delete(p.name); kids.hidden = s; arrow.classList.toggle('shut', s); arrow.setAttribute('aria-expanded', String(!s)); });
-      tree.append(h('div', 'setupParent', arrow, h('span', 'setupBox big ' + ps + (pop && !busy ? ' pop' : ''), MARK[ps]), h('b', null, p.name), h('span', 'muted', busy ? '' : `${p.children.filter((c) => SetupView.rowState(c) === 'ok').length}/${p.children.length}`)), kids);
-      for (const r of p.children) {
-        const st = stateOf(r, busy);
-        const row = h('div', 'setupRow',
-          h('span', 'setupBox ' + st + (pop && !busy ? ' pop' : ''), MARK[st]),
-          h('div', 'setupTxt', h('b', null, r.label), h('span', 'muted', r.detail)));
-        if (!busy && r.fix === 'npm-install') row.append(iconBtn('Fix', ICON.wrench, () => fix(r)));
-        if (!busy && r.dir) row.append(iconBtn('Open folder', ICON.folder, () => window.api.openFolder(r.dir)));
-        if (!busy && r.id === 'obsidian' && window.ObsUI) { const ob = btn(ObsUI.actionLabel(), () => ObsUI.connect()); ob.disabled = ObsUI.isBusy(); row.append(ob); }
-        if (!busy && st !== 'ok' && st !== 'wait') { const hb = btn('How to fix', () => showHelp(r)); hb.className = 'fixHelpBtn'; row.append(hb); }
-        kids.append(row);
+    const rowEl = (r) => {
+      const st = stateOf(r, busy);
+      const row = h('div', 'setupRow',
+        h('span', 'setupBox ' + st + (pop && !busy ? ' pop' : ''), MARK[st]),
+        h('div', 'setupTxt', h('b', null, r.label), h('span', 'muted', r.detail)));
+      if (!busy && r.fix === 'npm-install') row.append(iconBtn('Fix', ICON.wrench, () => fix(r)));
+      if (!busy && r.dir) row.append(iconBtn('Open folder', ICON.folder, () => window.api.openFolder(r.dir)));
+      if (!busy && r.id === 'obsidian' && window.ObsUI) { const ob = btn(ObsUI.actionLabel(), () => ObsUI.connect()); ob.disabled = ObsUI.isBusy(); row.append(ob); }
+      if (!busy && st !== 'ok' && st !== 'wait') { const hb = btn('How to fix', () => showHelp(r)); hb.className = 'fixHelpBtn'; row.append(hb); }
+      return row;
+    };
+    const count = (p) => (busy ? '' : `${p.children.filter((c) => SetupView.rowState(c) === 'ok').length}/${p.children.length}`);
+    const head = (p, arrow) => { const ps = busy ? 'wait' : p.state; return h('div', 'setupParent', ...(arrow ? [arrow] : []), h('span', 'setupBox big ' + ps + (pop && !busy ? ' pop' : ''), MARK[ps]), h('b', null, p.name), h('span', 'muted', count(p))); };
+    for (const s of SetupView.buildTree(all)) {
+      tree.append(head(s));
+      if (s.kind === 'flat') { const flat = h('div', 'setupFlat'); for (const r of s.children) flat.append(rowEl(r)); tree.append(flat); continue; }
+      const list = h('div', 'setupProjects');
+      tree.append(list);
+      for (const p of s.projects) {
+        const shut = folded.has(p.name);
+        const kids = h('div', 'setupKids');
+        kids.hidden = shut;
+        const arrow = h('button', 'treeArrow' + (shut ? ' shut' : ''), '▾');
+        arrow.setAttribute('aria-label', 'Fold or unfold ' + p.name); arrow.setAttribute('aria-expanded', String(!shut));
+        arrow.addEventListener('click', () => { const sh = !folded.has(p.name); if (sh) folded.add(p.name); else folded.delete(p.name); kids.hidden = sh; arrow.classList.toggle('shut', sh); arrow.setAttribute('aria-expanded', String(!sh)); });
+        list.append(head(p, arrow), kids);
+        for (const r of p.children) kids.append(rowEl(r));
       }
     }
     const bar = h('div', 'setupBar');

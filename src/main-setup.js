@@ -87,7 +87,9 @@ function register(getWin, getVault) {
     if (!d || rel.startsWith('..') || path.isAbsolute(rel) || d.includes('"') || !fs.existsSync(d)) throw new Error('Project folder is not inside the vault.');
     const file = path.join('notes', 'Claude Code Prompt.md');
     if (!fs.existsSync(path.join(d, file))) throw new Error('No notes/Claude Code Prompt.md in this project yet. Ask the Project Manager to save one.');
-    const cmd = `claude (Get-Content -Raw -LiteralPath '${file}')`;
+    // V1.2.28-1: status line = usage-capture.mjs (real usage readings); relative path avoids the apostrophe in the vault name.
+    let st = ''; try { st = path.relative(d, require('./core/statusline').ensure(getVault())); } catch {}
+    const cmd = `claude ${st && !st.includes("'") ? `--settings '${st}' ` : ''}(Get-Content -Raw -LiteralPath '${file}')`;
     const child = spawn('cmd.exe', ['/c', 'start', 'Claude Code', '/D', d, 'powershell', '-NoExit', '-Command', cmd], { shell: false, detached: true, stdio: 'ignore', windowsHide: false }); // visible-window: opens Claude Code on purpose
     child.on('error', () => {});
     child.unref();

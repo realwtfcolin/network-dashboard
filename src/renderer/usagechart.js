@@ -22,7 +22,7 @@
     top.append(el('div', 'ucHead', 'Usage over time'), ageBadge(now));
     panel.append(top);
     if (series.empty) {
-      panel.append(el('div', 'muted ucNone', 'No data yet. Log a reading below to start the graph.'));
+      panel.append(el('div', 'muted ucNone', 'No data yet. Real readings arrive after the next run, or log one below.'));
     } else {
       const big = el('div', 'ucBig');
       const l = series.latest, est = !!l.est;
@@ -50,7 +50,13 @@
     };
     for (const i of [a, b]) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     btn.addEventListener('click', save);
-    f.append(a, b, btn, msg);
+    // V1.2.28-4: real readings now arrive by themselves after each run (status line / run scripts) and plot as solid points;
+    // this box is only for a correction.
+    const hint = el('span', 'muted', 'Correction:');
+    hint.title = 'Real readings are logged automatically after each run and drawn as solid points. Type here only to correct one.';
+    btn.textContent = 'Log';
+    f.classList.add('ucFix');
+    f.append(hint, a, b, btn, msg);
     panel.append(f);
     modelSection(panel);
   }

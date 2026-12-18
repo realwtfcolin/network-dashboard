@@ -45,6 +45,11 @@ try {
   const pk = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'parking.mjs')).href);
   for (const msg of pk.selfTest()) failures.push(`selfTest parking: ${msg}`);
 } catch (e) { failures.push(`load: parking: ${e.message}`); }
+// V1.2.28: real usage readings (status-line JSON, stream events, usage-live.json age, Usage Log real line).
+try {
+  const ul = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'usage-live.mjs')).href);
+  for (const msg of ul.selfTest()) failures.push(`selfTest usage-live: ${msg}`);
+} catch (e) { failures.push(`load: usage-live: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

@@ -43,18 +43,25 @@
   }
   // File tree: one parent per project (rows ending in ":<Project>"), plus one parent per non-project group.
   function buildTree(rows) {
-    const parents = [], byProj = new Map();
+    // V1.2.30: three top-level sections. Tools and Vault are flat; Projects holds one foldable parent per project.
+    // Rows that match no group (Obsidian) are listed under Tools.
+    const tools = { name: 'Tools', kind: 'flat', children: [] }, vault = { name: 'Vault', kind: 'flat', children: [] };
+    const projs = { name: 'Projects', kind: 'tree', children: [], projects: [] }, byProj = new Map();
     for (const g of groupChecks(rows)) {
-      if (g.name !== 'Projects') { parents.push({ name: g.name, children: g.rows }); continue; }
+      if (g.name === 'Vault') { vault.children.push(...g.rows); continue; }
+      if (g.name !== 'Projects') { tools.children.push(...g.rows); continue; }
       for (const r of g.rows) {
         const m = /^[a-z]+:([^:]+)/.exec(String(r.id));
         const name = m ? m[1] : 'Projects';
-        if (!byProj.has(name)) { const p = { name, children: [] }; byProj.set(name, p); parents.push(p); }
+        if (!byProj.has(name)) { const p = { name, children: [] }; byProj.set(name, p); projs.projects.push(p); }
         byProj.get(name).children.push(r);
+        projs.children.push(r);
       }
     }
-    for (const p of parents) p.state = parentState(p.children);
-    return parents;
+    for (const p of projs.projects) p.state = parentState(p.children);
+    const out = [tools, vault, projs].filter((s) => s.children.length);
+    for (const s of out) s.state = parentState(s.children);
+    return out;
   }
 
   function progress(rows) {
@@ -86,7 +93,10 @@
     if (parentState([{ ok: true }, { level: 'warn' }]) !== 'warn') f.push('parent warn');
     if (parentState([{ level: 'warn' }, { id: 'err', ok: false }]) !== 'fail') f.push('parent fail');
     const t = buildTree([{ id: 'deps:A', ok: true }, { id: 'pgit:A', level: 'fail', ok: false }, { id: 'deps:B', ok: true }, { id: 'node', ok: true }]);
-    if (t.map((x) => x.name + x.children.length + x.state).join(',') !== 'Tools1ok,A2fail,B1ok') f.push('tree: ' + t.map((x) => x.name + x.children.length + x.state).join(','));
+    const ts = t.map((x) => x.name + x.children.length + x.state + (x.projects ? '[' + x.projects.map((p) => p.name + p.children.length + p.state).join(',') + ']' : '')).join(',');
+    if (ts !== 'Tools1ok,Projects3fail[A2fail,B1ok]') f.push('tree: ' + ts);
+    const t3 = buildTree([{ id: 'vault', ok: true }, { id: 'obsidian', ok: true }, { id: 'pgc:A', level: 'ok', ok: true, detail: 'has uncommitted changes (information only)' }]);
+    if (t3.map((x) => x.name + x.kind).join(',') !== 'Toolsflat,Vaultflat,Projectstree' || t3[2].state !== 'ok') f.push('flat/info tree: ' + t3.map((x) => x.name + x.kind + x.state).join(','));
     return f;
   }
 

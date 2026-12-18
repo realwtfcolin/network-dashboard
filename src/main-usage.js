@@ -90,6 +90,17 @@ function register(getWin, getVault) {
     if (!last || !cost || st.lastRun === name + '|' + cols[0]) return { ok: true, skipped: true };
     // V1.2.26-1: the estimate is the newest REAL reading plus all runs since it (never stacked on an earlier estimate).
     const pts = points(), real = M.lastReal(pts), model = scaledModel(pts, st);
+    // V1.2.28-3: the run script already logged a fresh REAL reading: recalibrate against it (from the reading before), no est. line.
+    // (A reading already calibrated, e.g. typed in before this run, takes the normal est. path below.)
+    if (real && Date.now() - real.t <= 10 * 60000 && !(st.since && st.since.at === real.t)) {
+      const prev = M.lastReal(pts.filter((x) => x.t < real.t));
+      if (prev && M.estimate(model, cost)) st.scale = M.recalibrate(st.scale, M.estimateNow(prev, model, sinceCost(st, prev) + cost, real.t, st.resets), real);
+      st.since = { at: real.t, cost: 0 };
+      st.lastRun = name + '|' + cols[0];
+      saveState(st);
+      changed();
+      return { ok: true, real: true };
+    }
     if (!M.estimate(model, cost) || !real) return { ok: true, skipped: true, why: 'no model yet' };
     const total = sinceCost(st, real) + cost;
     const n = M.estimateNow(real, model, total, Date.now(), st.resets);
@@ -98,7 +109,7 @@ function register(getWin, getVault) {
     st.lastRun = name + '|' + cols[0];
     saveState(st);
     changed();
-    return { ok: true, est: e };
+    return { ok: true, est: n };
   }));
   // V1.0.32-4: per-run estimate text for the History rows (one string per cost; '' when there is no model or no cost).
   ipcMain.handle('usage:estCosts', (_e, costs) => safe(() => {

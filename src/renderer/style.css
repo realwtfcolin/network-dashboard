@@ -264,6 +264,8 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .setupBox.big { width: 30px; height: 30px; font-size: 17px; }
 .treeArrow { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px; transition: transform .15s; }
 .treeArrow.shut { transform: rotate(-90deg); }
+.setupFlat { margin-left: 8px; }
+.setupProjects { margin-left: 14px; padding-left: 8px; border-left: 1px solid #3a3f52; }
 .setupKids { margin-left: 22px; padding-left: 16px; border-left: 1px solid #3a3f52; }
 .setupKids .setupRow { position: relative; }
 .setupKids .setupRow::before { content: ''; position: absolute; left: -16px; top: 50%; width: 14px; border-top: 1px solid #3a3f52; }
@@ -318,9 +320,14 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .autoTag.wait { fill: #FF9800; }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .node.autoRun .shape { animation: none; } }
-.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid #38BDF8; border-radius: 8px; font-size: 12px; }
+:root { --auto-orange: #FF9F1C; }   /* V1.2.27: shared by the Auto run button and the Right now box */
+.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; }
 .autoBox.wait { border-color: #FF9800; }
 .autoBox .autoHead { font-weight: 700; }
+.autoBox .autoIcon { color: var(--auto-orange); margin-right: 5px; font-weight: 700; }
+.autoBox .autoStop { background: #7a1f2b; border: 1px solid #a8323f; color: #fff; cursor: pointer; }
+.autoBox .autoStop:hover:not(:disabled) { background: #9a2a39; border-color: #c0404f; }
+.autoBox .autoStop:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .autoBox ul { margin: 4px 0 6px 16px; padding: 0; color: var(--muted, #9aa4b2); }
 .autoBox .autoStop { padding: 2px 10px; }
 /* right now */
@@ -357,7 +364,7 @@ button.nowmore { background: transparent; border: 1px solid var(--border); color
 /* R5z13: STATUS NOW checklist */
 .ckbox { padding: 8px 10px; border-radius: var(--radius); }
 .ckhead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; min-width: 0; }
-.ckname { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.ckname { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
 .ckmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .ckhead .nowsub { margin: 0; }
 .ckdot { width: 10px; height: 10px; border-radius: 50%; background: var(--purple); flex: none; }
@@ -604,6 +611,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ucPlan { font-size: 12px; color: var(--muted); margin-right: auto; }
 .ucKey { font-size: 11px; margin-top: 2px; } .ucNone { padding: 14px 0; }
 .ucForm { display: flex; gap: 6px; align-items: center; margin-top: 10px; } .ucForm input { width: 82px; }
+.ucForm.ucFix { font-size: 11px; } .ucForm.ucFix input { width: 64px; padding: 2px 4px; } .ucForm.ucFix button { padding: 2px 8px; }
 #usageMeter .um { display: inline-flex; align-items: center; gap: 5px; }
 #usageMeter .um[hidden], #usageMeter [hidden] { display: none; }
 .umBar { display: inline-block; width: 60px; height: 8px; border-radius: 4px; background: var(--btn); overflow: hidden; }
@@ -649,6 +657,6 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ucModel { margin-top: 8px; font-size: 11px; } .ucRow { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 11px; flex-wrap: wrap; } .ucRow input { width: 160px; }
 #updated { color: var(--muted); font-size: 13px; margin-left: 8px; }
 /* V1.2.16: Auto run button (orange infinity) */
-.ibtn.autoRun { color: #FF9F1C; border-color: #FF9F1C; background: color-mix(in srgb, #FF9F1C 8%, var(--raised)); }
-.ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, #FF9F1C 16%, var(--raised)); border-color: #FFB54D; }
+.ibtn.autoRun { color: var(--auto-orange); border-color: var(--auto-orange); background: color-mix(in srgb, var(--auto-orange) 8%, var(--raised)); }
+.ibtn.autoRun:hover:not(:disabled) { background: color-mix(in srgb, var(--auto-orange) 16%, var(--raised)); border-color: #FFB54D; }
 .ibtn.autoRun:disabled { opacity: .5; }
