@@ -50,6 +50,11 @@ try {
   const ul = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'usage-live.mjs')).href);
   for (const msg of ul.selfTest()) failures.push(`selfTest usage-live: ${msg}`);
 } catch (e) { failures.push(`load: usage-live: ${e.message}`); }
+// V1.2.31: the planning step's Inbox move keeps notes added mid-run.
+try {
+  const ib = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'inbox-move.mjs')).href);
+  for (const msg of ib.selfTest()) failures.push(`selfTest inbox-move: ${msg}`);
+} catch (e) { failures.push(`load: inbox-move: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');
