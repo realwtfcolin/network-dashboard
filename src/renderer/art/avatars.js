@@ -70,11 +70,8 @@
       ['circle', { cx: 32, cy: 26, r: 4.5, ...F(C.disc) }],
     ] },
     colin: { tint: C.gold, shapes: () => [
-      ['path', { d: 'M13 43l4-22 9 10 6-14 6 14 9-10 4 22z', ...F(C.gold, C.goldLight) }],
-      ['rect', { x: 13, y: 45, width: 38, height: 6, rx: 2, ...F(C.gold, C.goldLight) }],
-      ['circle', { cx: 32, cy: 36, r: 3, fill: C.pink }],
-      ['circle', { cx: 22, cy: 38, r: 2, fill: C.disc }],
-      ['circle', { cx: 42, cy: 38, r: 2, fill: C.disc }],
+      ['circle', { cx: 32, cy: 22, r: 9, ...F(C.gold, C.goldLight) }],
+      ['path', { d: 'M14 51c0-11 8-18 18-18s18 7 18 18z', ...F(C.gold, C.goldLight) }],
     ] },
     assistant: { tint: '#B388FF', shapes: (t) => [
       ['rect', { x: 15, y: 20, width: 34, height: 26, rx: 9, ...F(t) }],
