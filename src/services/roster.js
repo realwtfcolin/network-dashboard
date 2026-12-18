@@ -61,7 +61,7 @@ function buildRoster(data, runs, providers, now = Date.now(), tasks = null) {
   for (const t of tasks || (general && general.tasks) || []) waiting.set(t.role, (waiting.get(t.role) || 0) + 1);
   const liveRuns = (runs || []).map((r) => {
     const a = r.activity || {};
-    return { project: r.project, kind: r.kind, pid: r.pid || null, source: r.source || 'external', started: r.started || null, elapsedMs: r.started ? Math.max(0, now - r.started) : null,
+    return { lane: r.lane || 0, project: r.project, kind: r.kind, pid: r.pid || null, source: r.source || 'external', started: r.started || null, elapsedMs: r.started ? Math.max(0, now - r.started) : null,
       step: a.step || '', stepText: a.ended ? 'Finishing' : STEP_TEXT[a.step] || 'Starting', role: a.ended ? '' : a.role || '', model: a.model || '', effort: a.effort || '', round: a.round || '', task: a.task || '' };
   });
   const MODES = ['Project Manager', 'Builder', 'Vault Librarian'];
@@ -100,7 +100,18 @@ function collectRuns(data, ownPids = new Set()) {
       runs.push({ project: p.name, slug: p.slug, kind: deploy ? 'deploy' : 'run', pid: lock ? lock.pid : null, started: lock && lock.started ? lock.started.getTime() : null, source: lock && ownPids.has(lock.pid) ? 'dashboard' : 'external', activity });
     }
   }
-  return runs;
+  // V1.2.54: assistant lanes (Subagents tab Deploy): one lock and live log per lane, so every lane shows up here.
+  try {
+    for (const f of fs.readdirSync(A)) {
+      const m = /^\.lock-General_tasks_lane([1-9])$/.exec(f);
+      if (!m) continue;
+      const n = Number(m[1]);
+      let lock = null;
+      try { lock = readLock(fs.readFileSync(path.join(A, f), 'utf8')); } catch { continue; }
+      runs.push({ project: 'General tasks', slug: `General_tasks_lane${n}`, kind: 'run', lane: n, pid: lock ? lock.pid : null, started: lock && lock.started ? lock.started.getTime() : null, source: lock && ownPids.has(lock.pid) ? 'dashboard' : 'external', activity: lastActivity(tailText(path.join(A, `live-General_tasks_lane${n}.log`))) });
+    }
+  } catch { /* no Automation folder */ }
+  return runs.sort((a, b) => (a.lane || 0) - (b.lane || 0));
 }
 
 function selfTest() {

@@ -754,6 +754,11 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .agDoing { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; font-size: 13px; background: color-mix(in srgb, var(--running) 10%, var(--raised)); border-left: 3px solid var(--running); border-radius: 4px; }
 .agDoingText { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .agDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--running); animation: agPulse 1.6s ease-in-out infinite; }
+.agLane { margin-top: 2px; }
+.agStop { flex: none; min-height: 28px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+.agLog { margin: 2px 0 0 12px; font-size: 12px; }
+.agLog summary { cursor: pointer; color: var(--muted); }
+.agLog pre { margin: 4px 0 0; max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 11px; }
 .agTime { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
 @keyframes agPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .agDot { animation: none; } }

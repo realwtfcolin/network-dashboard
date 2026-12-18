@@ -9,11 +9,14 @@ const bus = require('./services/bus');
 const runner = require('./core/runner');
 const priority = require('./core/priority');
 const { parseLine } = require('./core/logparse');
+const Lanes = require('./core/lanes');
+const { CONFIG } = require('./core/config');
 
 function register(getWin, getVault) {
   const send = (ch, msg) => { bus.emit(ch, msg); const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
   const projects = () => loadVault(getVault()).projects;
   const names = () => projects().map((p) => p.name);
+  const stopNames = () => names().concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(Lanes.laneKey));   // Stop also accepts an assistant lane key
   const A = () => paths(getVault()).AUTOMATION;
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
 
@@ -31,11 +34,18 @@ function register(getWin, getVault) {
       if (!hit) throw new Error('Unknown role.');
       taskRole = hit.title;
     }
+    // V1.2.54: an assistant lane (Subagents tab Deploy): lane 1 to 9, always with a role, at most AGENT_LANES_MAX at once.
+    let lane;
+    if (isTask && raw.lane != null && raw.lane !== '') {
+      if (!/^[1-9]$/.test(String(raw.lane)) || !taskRole) throw new Error('Bad lane.');
+      if (runner.laneCount() >= Lanes.cap(CONFIG.AGENT_LANES_MAX)) throw new Error(`${Lanes.cap(CONFIG.AGENT_LANES_MAX)} assistants are already running (the most at once).`);
+      lane = Number(raw.lane);
+    }
     const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
-      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
-    const project = opts.project;
+      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
+    const project = lane ? Lanes.laneKey(lane) : opts.project;   // events of a lane carry its own key, so lanes never mix with the General tasks card
     const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project, dryRun: !!opts.dryRun }));
     return { ok: true, pid };
   }));
@@ -79,8 +89,8 @@ function register(getWin, getVault) {
   const toConsole =(line, project) => send('run:line', { line, project: project || null, event: null });
   // V1.2.36: the first Stop asks the run to stop at its next safe point (graceful); force (Stop now, or ~60 s) kills it as before.
   ipcMain.handle('run:stop', (_e, project, force) => safe(() => {
-    if (typeof project !== 'string' || !names().includes(project)) throw new Error('Unknown project.');
-    if (!force && runner.requestStop(project, names(), A())) return { ok: true, graceful: true };
+    if (typeof project !== 'string' || !stopNames().includes(project)) throw new Error('Unknown project.');
+    if (!force && runner.requestStop(project, stopNames(), A())) return { ok: true, graceful: true };
     return { ok: runner.stopRun(project, (l) => toConsole(l, project), () => send('vault:changed')) };
   }));
   // Run started outside the dashboard: pid from the lock file, only node.exe is stopped.

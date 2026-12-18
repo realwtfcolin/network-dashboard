@@ -12,7 +12,7 @@ const AgentsUI = (() => {
   };
   const LEVELS = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
   const POLL_MS = 5000;
-  let roster = null, level = 'medium', busy = false, loading = false, built = false, err = '';
+  let roster = null, level = 'medium', busy = false, loading = false, built = false, err = '', lastData = null;
   const picked = new Set();
   let els = null;   // persistent parts of the pane (so typing in the task box is never interrupted by a refresh)
 
@@ -61,10 +61,10 @@ const AgentsUI = (() => {
     els.go.textContent = busy ? 'Deploying...' : roles.length > 1 ? `Deploy ${roles.length} roles` : 'Deploy';
     const r0 = roster && roster.roles.find((r) => r.title === roles[0]);
     const lv = r0 && r0.levels && r0.levels[level];
-    let note = 'Each picked role gets this task as a General task. They run one after another at the chosen level.';
+    let note = 'Each picked role starts as its own assistant at the chosen level, and they run at the same time.';
     if (roles.length === 1 && lv) note = `${roles[0]} will run on ${setting(lv.model, lv.effort)}.`;
-    if (lane && lane.paused) note = 'The General tasks lane is paused: the task will wait in the queue until you click Resume.';
-    else if (lane && lane.busy) note = 'A General task is running now: the new task will wait in the queue behind it.';
+    if (lane && lane.paused) note = 'The General tasks lane is paused: no assistant starts until you click Resume.';
+    else if (lane && lane.busy) note = 'A General task is running now: the next Deploy starts another assistant beside it.';
     els.note.textContent = note;
   }
   const pickedRoles = () => (roster ? roster.roles.filter((r) => picked.has(r.title) && r.deployable).map((r) => r.title) : []);
@@ -79,6 +79,34 @@ const AgentsUI = (() => {
     return line;
   }
 
+  // V1.2.54: one running assistant lane: its own name, elapsed timer, Stop button and a small log (opens on click).
+  const stopping = new Set();
+  function laneBlock(r) {
+    const name = Lanes.laneName(r.lane);
+    const box = h('div', 'agLane');
+    const line = runLine({ ...r, project: name }, true);
+    const stop = h('button', 'agStop', stopping.has(r.lane) ? 'Stop now' : 'Stop');
+    stop.title = stopping.has(r.lane) ? 'End this assistant right away' : 'Stop this assistant after its current task step';
+    stop.addEventListener('click', async () => {
+      const force = stopping.has(r.lane);
+      stopping.add(r.lane);
+      const res = await LanesUI.stop(r.lane, force);
+      if (els) els.msg.textContent = res && res.ok ? (res.graceful ? `${name} will stop after its current step. Click Stop now to end it right away.` : `${name} stopped.`) : `${name}: could not stop (it may have just finished).`;
+      refresh();
+    });
+    line.append(stop);
+    box.append(line);
+    const log = LanesUI.logOf(r.lane);
+    if (log.length) {
+      const d = h('details', 'agLog', h('summary', null, 'Log'), h('pre', null, log.join('\n')));
+      if (openLogs.has(r.lane)) d.open = true;
+      d.addEventListener('toggle', () => { if (d.open) openLogs.add(r.lane); else openLogs.delete(r.lane); });
+      box.append(d);
+    }
+    return box;
+  }
+  const openLogs = new Set();
+
   function render() {
     build();
     if (!els) return;
@@ -88,8 +116,12 @@ const AgentsUI = (() => {
     (roster.providers || []).forEach((p, i) => { const s = h('span', 'agProvItem', p.text); if (p.detail) s.title = p.detail; if (i) els.prov.append(' · '); els.prov.append(s); });
     // Running now: every live run, also ones no role note matches (a run that is still starting, or an outside run).
     els.runs.replaceChildren();
+    for (const n of Array.from(stopping)) if (!roster.runs.some((x) => x.lane === n)) stopping.delete(n);
     if (!roster.runs.length) els.runs.append(h('div', 'muted', 'Nothing is running.'));
-    for (const r of roster.runs) { const l = runLine(r, true); l.title = (r.task ? r.task + '\n' : '') + (r.source === 'dashboard' ? 'Started from this dashboard' : 'Started outside this window (or before it opened)'); els.runs.append(l); }
+    for (const r of roster.runs) {
+      if (r.lane) { els.runs.append(laneBlock(r)); continue; }
+      const l = runLine(r, true); l.title = (r.task ? r.task + '\n' : '') + (r.source === 'dashboard' ? 'Started from this dashboard' : 'Started outside this window (or before it opened)'); els.runs.append(l);
+    }
     // Roles.
     els.list.replaceChildren();
     for (const name of Array.from(picked)) if (!roster.roles.some((r) => r.title === name && r.deployable)) picked.delete(name);
@@ -141,32 +173,32 @@ const AgentsUI = (() => {
     const ok = await RunUI.confirmModal(roles.length > 1 ? `Deploy ${roles.length} roles?` : `Deploy ${roles[0]}?`, [
       h('div', null, 'Task: ' + (text.length > 200 ? text.slice(0, 199) + '…' : text)),
       h('div', null, `Roles: ${roles.join(', ')}. Level: ${lvLabel}.`),
-      h('div', 'muted', roles.length > 1 ? 'One General task is added per role. They run one after another; if one fails, the rest stay in the queue.' : 'Adds one General task for this role and runs it in Claude Code.'),
+      h('div', 'muted', 'Each role starts as its own assistant (Assistant 1, 2, 3, ...) and they run at the same time. You can press Deploy again while they work, up to the limit of assistants at once. Each one has its own Stop button.'),
       level === 'high' ? h('div', 'warnText', 'High uses the stronger model and more of your usage.') : null], 'Deploy');
     if (!ok) return;
     busy = true; els.msg.textContent = ''; render();
     const out = [];
-    let chain = true;
+    const gt = roster && roster.lane;
+    const blocked = gt && gt.paused ? 'The General tasks lane is paused: click Resume on its card first.' : window.GtAutoUI && GtAutoUI.active() ? 'Auto run is working through the General tasks queue: wait for it, or stop it first.' : '';
     for (const role of roles) {
       let r;
-      try {
-        if (chain) r = await RunUI.deployRole(text, role, level);
-        else { const a = await window.api.taskAdd(text, role); r = a && a.ok ? { ok: true, queued: true } : { ok: false, error: (a && a.error) || 'Could not add the task.' }; }
-      } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
-      if (!r.ok) { out.push(`${role}: not added (${r.error})`); chain = false; continue; }
-      if (r.started) { const fine = r.code === 0; out.push(`${role}: ${fine ? 'finished OK' : r.code === 4 ? 'stopped by you' : 'did not finish (see the console)'}`); if (!fine) chain = false; }
-      else { out.push(`${role}: waiting in the queue${r.why ? ' (' + r.why + ')' : ''}`); chain = false; }
+      try { r = await LanesUI.start({ text, role, level, data: lastData, rosterRuns: roster ? roster.runs : [], blocked }); }
+      catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+      if (r.ok) out.push(Lanes.startedLine(r.lane, role, r.running, r.capValue));
+      else { out.push(`${role}: not started (${r.error})`); if (r.full || blocked) break; }
     }
     busy = false;
     els.msg.textContent = out.join(' · ');
-    if (out.every((x) => /finished OK$/.test(x))) { els.task.value = ''; picked.clear(); }
+    if (out.length && out.every((x) => !/not started/.test(x))) { els.task.value = ''; picked.clear(); }
     refresh(); render();
   }
+  // A lane ended (called from runui.js): say so under the Deploy box and re-read the running list.
+  function laneEnded(text) { if (els) els.msg.textContent = text; refresh(); }
 
   // Called by HandoffsUI.showTab.
   function shown(on) { if (on) { render(); refresh(); } }
   // New vault data arrived (app.js load): the roster may have changed.
-  function setData() { if (visible()) refresh(); }
+  function setData(d) { if (d) lastData = d; if (visible()) refresh(); }
 
   setInterval(() => { if (visible() && !document.hidden) refresh(); }, POLL_MS);
   setInterval(() => {
@@ -188,6 +220,8 @@ const AgentsUI = (() => {
   const sb = $('settingsBtn');
   if (sb) sb.addEventListener('click', paintSettings);
 
-  return { shown, setData, refresh, render };
+  let laneTimer = null;   // log lines arrive often: repaint at most twice a second
+  if (window.LanesUI) LanesUI.onChange(() => { if (laneTimer) return; laneTimer = setTimeout(() => { laneTimer = null; if (visible()) render(); }, 500); });
+  return { shown, setData, refresh, render, laneEnded };
 })();
 window.AgentsUI = AgentsUI;

@@ -31,6 +31,12 @@ function buildRunArgs(opts, projects) {
       if (typeof opts.role !== 'string' || !/^[A-Za-z][A-Za-z ]{0,39}$/.test(opts.role)) throw new Error('Bad role name.');
       t.push('--role', opts.role);
     }
+    // V1.2.54: assistant lane 1 to 9 (own lock, Stop file and live log); a lane always names one role.
+    if (opts.lane != null && opts.lane !== '') {
+      if (!/^[1-9]$/.test(String(opts.lane))) throw new Error('Bad lane number.');
+      if (!opts.role) throw new Error('A lane needs a role.');
+      t.push('--lane', String(opts.lane));
+    }
     return t;
   }
   const args = ['run-round.mjs', '--project', opts.project];
@@ -67,6 +73,7 @@ function buildRunArgs(opts, projects) {
 const jobs = new Map(); // key (project name, or 'install:<project>') -> { child, kind, project, stopped }
 // pids of the jobs this dashboard started (the Subagents tab uses it to tell its own runs from outside ones).
 const jobPids = () => Array.from(jobs.values()).map((j) => j.child && j.child.pid).filter((n) => Number.isInteger(n));
+const laneCount = () => Array.from(jobs.keys()).filter((k) => /^General tasks lane[1-9]$/.test(k)).length;
 const busy = (project) => (project == null ? jobs.size > 0 : jobs.has(project) || jobs.has('install:' + project) || jobs.has('deploy:' + project) || jobs.has('publish:' + project));
 
 let lastJob = null; // the job spawnJob just created (read right after the call)
@@ -111,18 +118,21 @@ function spawnJob(kind, cmd, args, cwd, onLine, onExit, project) {
   return child.pid;
 }
 
+// V1.2.54: a lane's job key is "General tasks lane<N>" (jobs map, lock, Stop file and live log all use its slug).
+const jobKey = (opts) => (opts.project === 'General tasks' && opts.lane != null && opts.lane !== '' ? `General tasks lane${opts.lane}` : opts.project);
 function startRun(opts, projects, automationDir, onLine, onExit) {
   const args = buildRunArgs(opts, projects);
+  const key = jobKey(opts);
   let ref = null;
   const wrapped = (r) => {
     const stopped = !!(ref && ref.stopped);
-    try { fs.unlinkSync(path.join(automationDir, `STOP-${slugOf(opts.project)}.txt`)); } catch {}
-    if (stopped || r.code === -1) { try { cleanupStopped(automationDir, slugOf(opts.project)); } catch {} }
+    try { fs.unlinkSync(path.join(automationDir, `STOP-${slugOf(key)}.txt`)); } catch {}
+    if (stopped || r.code === -1) { try { cleanupStopped(automationDir, slugOf(key)); } catch {} }
     // V1.2.36: a forced stop writes its stop note from what is known before the exit is reported.
     if (stopped) forcedNote(automationDir, opts.project, onLine, () => onExit({ ...r, stopped }));
     else onExit({ ...r, stopped });
   };
-  const pid = spawnJob('run', 'node', args, automationDir, onLine, wrapped, opts.project);
+  const pid = spawnJob('run', 'node', args, automationDir, onLine, wrapped, key);
   ref = lastJob;
   return pid;
 }
@@ -371,4 +381,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { jobPids, buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };
+module.exports = { jobPids, buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, laneCount, slugOf, descendantsOf, parseProcList, selfTest };

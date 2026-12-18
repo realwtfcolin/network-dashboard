@@ -527,6 +527,7 @@ const RunUI = (() => {
     $('consoleClear').addEventListener('click', clearConsole);
     $('consoleFilter').addEventListener('change', (e) => { filter = e.target.value; renderConsole(); });
     window.api.onRunLine(({ line, event, project }) => {
+      if (window.LanesUI && LanesUI.handles(project)) { LanesUI.line(project, line); applyEvent(event, project); return; }   // V1.2.54: an assistant lane keeps its own log (Subagents tab)
       addLine(line, project); applyEvent(event, project);
       if (project && window.AutoLook) { // V1.2.15: auto / waiting look while Run until done is active
         const ch = AutoLook.noteLine(project, line) | (event && event.type === 'step' && AutoLook.stepStarted(project));
@@ -552,6 +553,7 @@ const RunUI = (() => {
     });
     setTimeout(() => { try { window.api.runReattach(); } catch {} }, 800); // pick up runs that kept going while the dashboard was closed
     window.api.onRunExit((r) => {
+      if (window.LanesUI && LanesUI.handles(r.project)) { const t = LanesUI.exit(r); if (window.AgentsUI) AgentsUI.laneEnded(t); if (ctx.runEnded) ctx.runEnded(r.project); ctx.reload(); return; }
       const nothing = nothingRuns.delete(r.project) && !r.error && r.code === 0 && !r.stopped;
       if (nothing) addLine('○ Oops, nothing to do: no round pending and no pending changes.', r.project, 'console-nothing');
       else addLine(r.error ? `Failed to run: ${r.error}` : ExitWord.exitLine(r.code), r.project);

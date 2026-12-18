@@ -44,20 +44,22 @@
     else if (data) NowUI.render(liveArr(), (a, b) => Graph.select(a, b));
   });
 
-  function applyEvent(ev, proj) {
+  // key: V1.2.54 an assistant lane ("General tasks lane2") shows on the graph as its own step beside the other lanes.
+  function applyEvent(ev, proj, key) {
     if (!proj) return;
+    const k = key || proj.name;
     if (ev.type === 'step' && ev.edge) {
-      const r = (n) => (n === '{project}' ? proj.id : n), old = liveBy.get(proj.name);
-      liveBy.set(proj.name, { project: proj.name, step: ev.step, round: ev.round || (old && old.round) || proj.currentRound || '', since: Date.now(), from: r(ev.edge.from), to: r(ev.edge.to), color: ev.step === 'deploy' ? '#FF9800' : proj.color });
-    } else if (ev.type === 'round' && liveBy.has(proj.name)) liveBy.get(proj.name).round = ev.round;
-    else if (ev.type === 'end') liveBy.delete(proj.name);
+      const r = (n) => (n === '{project}' ? proj.id : n), old = liveBy.get(k);
+      liveBy.set(k, { project: k, step: ev.step, round: ev.round || (old && old.round) || proj.currentRound || '', since: Date.now(), from: r(ev.edge.from), to: r(ev.edge.to), color: ev.step === 'deploy' ? '#FF9800' : proj.color });
+    } else if (ev.type === 'round' && liveBy.has(k)) liveBy.get(k).round = ev.round;
+    else if (ev.type === 'end') liveBy.delete(k);
     else return;
     pushSteps();
   }
   RunUI.init({
     refresh: () => data && refreshPanels(),
     reload: () => load(),
-    applyEvent: (ev, name) => data && applyEvent(ev, data.projects.find((p) => p.name === name)),
+    applyEvent: (ev, name) => { if (!data) return; const lane = window.Lanes && Lanes.isLaneKey(name); applyEvent(ev, data.projects.find((p) => p.name === (lane ? 'General tasks' : name)), lane ? name : undefined); },
     autoChanged: () => pushSteps(),
     runEnded: (name) => { if (liveBy.delete(name)) pushSteps(); },
   });
