@@ -53,6 +53,12 @@ const ReportsUI = (() => {
         send.addEventListener('click', () => RunUI.sendReport(name, x.file));
         top.append(send);
       }
+      if (x.debug && window.RunUI && RunUI.fixWithDebugger) {
+        const dbg = h('button', 'repOpen', 'Fix with Debugger');
+        dbg.title = 'Queue a General task for the Debugger to fix this report (costs usage)';
+        dbg.addEventListener('click', () => RunUI.fixWithDebugger(name, x.file));
+        top.append(dbg);
+      }
       row.title = x.summary || '(no result line)'; // one line per report; the full result sentence is the tooltip
       row.append(top);
       box.append(row);

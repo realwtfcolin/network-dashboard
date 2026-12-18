@@ -23,7 +23,7 @@ function buildRunArgs(opts, projects) {
     }
     // V1.2.34-2: kind toggles (fixed words only) pick the first waiting task of those kinds.
     const kinds = Array.isArray(opts.kinds) ? opts.kinds : [];
-    if (kinds.some((k) => !['lesson', 'change', 'finding'].includes(k))) throw new Error('Bad task kind.');
+    if (kinds.some((k) => !['lesson', 'change', 'finding', 'note'].includes(k))) throw new Error('Bad task kind.');
     if (kinds.length) t.push('--kinds', [...new Set(kinds)].join(','));
     // Subagents tab: run the first waiting task of ONE role. Only a plain role name (letters and spaces) may pass;
     // the caller (main-run.js) also checks it against the role notes in Claude/Agents.

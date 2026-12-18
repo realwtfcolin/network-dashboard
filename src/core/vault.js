@@ -58,7 +58,7 @@ function loadAgents(dir) {
   return agents.sort((a, b) => a.title.localeCompare(b.title));
 }
 
-const tagOf = (type) => { const t = String(type).toLowerCase(); return t.includes('lesson') ? 'lesson' : t.includes('change') ? 'change' : t.includes('finding') ? 'finding' : 'other'; };
+const tagOf = (type) => { const t = String(type).toLowerCase(); return t.includes('lesson') ? 'lesson' : t.includes('change') ? 'change' : t.includes('finding') ? 'finding' : t.includes('note') ? 'note' : 'other'; };
 
 // Plain summary first: "In short: ... Details: ..." or else the first sentence.
 function splitSummary(text) {
@@ -198,7 +198,7 @@ function loadVault(vaultPath) {
   }
   const msg = new Map();
   for (const h of handoffs) {
-    if (h.status !== 'open' || !ids.has(h.from) || !ids.has(h.to)) continue;
+    if (!require('./hqueue').open(h) || !ids.has(h.from) || !ids.has(h.to)) continue;   // V1.2.56-6: graph badges use the same `open` rule as the Overview
     // V1.2.19: every handoff flows through the Assistant (sender to Assistant to receiver).
     const legs = [[h.from, 'Assistant'], ['Assistant', h.to]].filter(([a, b]) => a !== b);
     for (const [f, t] of legs) {

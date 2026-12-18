@@ -73,11 +73,13 @@
     if (first && d.panels && d.panels.consoleCollapsed === false) $('console').classList.remove('collapsed');
     RunUI.setData(d);
     if (window.NightlyUI) NightlyUI.setData(d);
+    if (window.SlotsUI) SlotsUI.setData(d);
     NowUI.setHandoffs(d.handoffs);
     FixUI.setData(d, () => load());
     ReportsUI.setData(d);
     RecentUI.setData(d);
     if (window.HistRuns) HistRuns.setData(d);
+    if (window.HistHandoffs) HistHandoffs.setData(d);
     if (window.AgentsUI) AgentsUI.setData(d);
     Popover.setData(d, (a, b) => Graph.select(a, b));
     $('vaultPath').textContent = d.vaultPath;

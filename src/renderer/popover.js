@@ -33,7 +33,7 @@ const Popover = (() => {
 
   function body(n) {
     const d = n.data || {}, frag = [];
-    const open = data.handoffs.filter((x) => x.status === 'open');
+    const open = data.handoffs.filter((x) => x.status === 'open' && !(window.HQueue && HQueue.closedText(x)));
     if (n.type === 'agent') {
       const m = (d.model || '').toLowerCase(), e = (d.effort || '').toLowerCase();
       frag.push(kv('Purpose', d.purpose));

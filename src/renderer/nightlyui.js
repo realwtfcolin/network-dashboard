@@ -97,7 +97,7 @@ const NightlyUI = (() => {
   function build() {
     wrap = el('div', 'card general nightly schedBox');
     fill();
-    const box = el('div');
+    const box = el('div', 'schedWrap');   // V1.2.60-1: the wrapper (heading + card) is hidden in the Projects tab
     box.append(el('h3', 'schedHead', 'Scheduled tasks'), wrap);
     return box;
   }

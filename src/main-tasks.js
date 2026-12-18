@@ -11,7 +11,11 @@ const { addTask, syncQueue } = require('./core/tasknote');
 function syncHandoffs(vault, data) {
   const gt = (data.projects || []).find((p) => p.general);
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
-  return syncQueue(path.join(paths(vault).BRAIN, 'notes', 'Tasks.md'), data.handoffs || [], { dropStale: !(gt && gt.running), date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` });
+  const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, tasksFile = path.join(paths(vault).BRAIN, 'notes', 'Tasks.md');
+  // V1.2.56-2: handled handoffs (DONE / APPROVED text, or their General task finished OK) move from Open to Done first.
+  const closed = require('./core/handoffclose').closeHandledFile(path.join(paths(vault).AGENTS, 'Handoffs.md'), tasksFile, date);
+  const q = syncQueue(tasksFile, data.handoffs || [], { dropStale: !(gt && gt.running), date });
+  return closed.ok && closed.moved ? { ...q, ok: true, changed: true } : q;
 }
 
 function register(getWin, getVault) {

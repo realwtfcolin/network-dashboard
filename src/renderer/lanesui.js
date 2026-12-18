@@ -51,8 +51,10 @@ const LanesUI = (() => {
     const lane = { n, role: o.role, text: o.text, level: o.level, log: [], started: Date.now() };
     lanes.set(n, lane);   // claim the number before any await, so a quick second click gets the next one
     try {
-      const a = await window.api.taskAdd(o.text, o.role);
-      if (!a || !a.ok) throw new Error((a && a.error) || 'Could not add the task.');
+      if (!o.existing) {   // V1.2.60: a Subagent slot runs a task that is already waiting, so nothing is added
+        const a = await window.api.taskAdd(o.text, o.role);
+        if (!a || !a.ok) throw new Error((a && a.error) || 'Could not add the task.');
+      }
       const r = await window.api.runStart({ project: 'General tasks', dryRun: false, level: ['low', 'medium', 'high'].includes(o.level) ? o.level : 'medium', kinds: [], role: o.role, lane: n });
       if (!r || !r.ok) throw new Error(((r && r.error) || 'Could not start.') + ' The task stays in the queue.');
     } catch (e) { lanes.delete(n); return { ok: false, error: String((e && e.message) || e) }; }

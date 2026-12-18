@@ -245,6 +245,7 @@ const NowUI = (() => {
       hbox.append(more);
     }
     if (window.HistRuns) HistRuns.build(hbox);
+    if (window.HistHandoffs) HistHandoffs.build(hbox);   // V1.2.56-3
     const note = document.createElement('div'); note.className = 'nowhint';
     note.textContent = 'The full list of finished runs is in the Reports tab.';
     hbox.append(note);

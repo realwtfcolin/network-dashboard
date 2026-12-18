@@ -3,14 +3,17 @@
 // Each queued line carries a marker "[hq <kind> <key>]" so it is never added twice and its kind is known.
 // Works in Node (sync of Tasks.md text) and in the renderer (counts, kind toggles, Run next task state).
 (function (root) {
-  const KINDS = ['lesson', 'change', 'finding'];
-  const LABEL = { lesson: 'Lessons', change: 'Changes', finding: 'Findings' };
-  const MARK = /\[hq (lesson|change|finding) ([a-z0-9]+)\]/;
+  const KINDS = ['lesson', 'change', 'finding', 'note'];   // V1.2.56-5: note = information only
+  const LABEL = { lesson: 'Lessons', change: 'Changes', finding: 'Findings', note: 'Notes' };
+  const MARK = /\[hq (lesson|change|finding|note) ([a-z0-9]+)\]/;
   const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
   const keyOf = (h) => { let x = 5381; const s = one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
   const kindOf = (h) => (KINDS.includes(h && h.tag) ? h.tag : 'finding');
   const kindOfTask = (text) => { const m = String(text || '').match(MARK); return m ? m[1] : 'other'; };
-  const queueable = (h) => !!(h && h.status === 'open' && !h.needsColin && one(h.to) && !/^colin$/i.test(one(h.to)) && one(h.summary || h.text));
+  // V1.2.56-1: THE one rule for "open": under ## Open, text not starting DONE/APPROVED, addressed to a role (not Colin: that is the Owner Inbox).
+  const closedText = (h) => /^\s*(DONE|APPROVED)\b/.test(String((h && h.text) || ''));
+  const open = (h) => !!(h && h.status === 'open' && !closedText(h) && !h.needsColin && one(h.to) && !/^colin$/i.test(one(h.to)) && one(h.summary || h.text));
+  const queueable = open;
 
   // Lessons go to the Vault Librarian, changes to the Project Manager, findings to their role (research -> Researcher).
   function roleFor(h) {
@@ -55,7 +58,7 @@
     }
     return out;
   }
-  const countKinds = (tasks) => { const c = { lesson: 0, change: 0, finding: 0 }; for (const t of tasks || []) { const k = kindOfTask(t.text); if (c[k] != null) c[k]++; } return c; };
+  const countKinds = (tasks) => { const c = { lesson: 0, change: 0, finding: 0, note: 0 }; for (const t of tasks || []) { const k = kindOfTask(t.text); if (c[k] != null) c[k]++; } return c; };
   // Toggled kinds that still have waiting tasks; empty means "oldest task of any kind".
   const activeKinds = (on, counts) => KINDS.filter((k) => (on || []).includes(k) && (counts || {})[k] > 0);
   // Index of the task Run next task takes (tasks oldest first), or -1.
@@ -64,6 +67,10 @@
     if (!ks.length) return list.length ? 0 : -1;
     return list.findIndex((t) => ks.includes(kindOfTask(t.text)));
   }
+  // V1.2.56-1/6: counts from the one `open` rule (Overview chips, graph badge, Tasks waiting). Zero hides the badge.
+  const openList = (hs) => (Array.isArray(hs) ? hs : []).filter(open);
+  const countOpen = (hs) => { const c = { all: 0, lesson: 0, change: 0, finding: 0, note: 0 }; for (const g of groupDupes(openList(hs))) { c.all++; c[kindOf(g.first)]++; } return c; };
+  const badgeFor = (n) => (n > 0 ? badgeText(n) : '');
   const chipView = (k, counts, on) => { const n = (counts || {})[k] || 0; return { label: `${LABEL[k]} ${n}`, disabled: n === 0, on: n > 0 && (on || []).includes(k) }; };
   const runView = (waiting, on, counts) => {
     if (!waiting) return { disabled: true, tip: 'No tasks are waiting' };
@@ -106,9 +113,19 @@
     if (!z.disabled || z.on || z.label !== 'Lessons 0') f.push('zero chip not disabled');
     if (chipView('change', c, ['change']).disabled || !chipView('change', c, ['change']).on) f.push('chip on');
     if (!runView(0, [], c).disabled || runView(2, [], c).disabled) f.push('run disabled state');
+    // V1.2.56: the one `open` rule, the note kind and the badge
+    const D = (o) => H({ status: 'open', ...o });
+    if (open(D({ text: 'DONE 2026-12-18 (x)' })) || open(D({ text: 'APPROVED by Colin 2026-12-18. more' }))) f.push('DONE/APPROVED text is open');
+    if (open(D({ to: 'Colin' })) || open(D({ needsColin: true }))) f.push('to Colin is open');
+    if (!open(D({ text: 'Fix it. APPROVED by Colin' })) ) f.push('APPROVED later in text must stay open');
+    if (countOpen([]).all !== 0 || badgeFor(0) !== '' || badgeFor(150) !== '99+' || badgeFor(3) !== '3') f.push('empty state or badge');
+    const nt = countOpen([D({ tag: 'note', text: 'FYI one' }), D({ tag: 'bogus', text: 'odd' }), D({ tag: 'finding', text: 'DONE x' })]);
+    if (nt.note !== 1 || nt.finding !== 1 || nt.all !== 2) f.push('note counted / unknown falls back to finding');
+    if (countOpen(hs).all !== 4 || countOpen(hs).all !== groupDupes(hs.filter(open)).length) f.push('badge differs from Overview count');
+    if (countKinds([{ text: 'x [hq note abc]' }]).note !== 1 || kindOfTask('x [hq note abc]') !== 'note') f.push('note marker');
     return f;
   }
 
-  const api = { KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
+  const api = { open, closedText, keyOf, openList, countOpen, badgeFor, KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HQueue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

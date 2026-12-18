@@ -48,7 +48,13 @@
   };
   // Tools for the General task runner: only the Vault Librarian gets the narrow shell.
   // V1.2.47: the Project Manager gets the same narrow shell (mirrors run-task.mjs toolsFor()).
-  const toolsFor = (role) => (['vault librarian', 'project manager'].includes(String(role || '').toLowerCase()) ? BASE_TOOLS + ',' + NARROW_SHELL : BASE_TOOLS);
+  // V1.2.59: the Debugger gets the Project Manager's narrow shell plus `npm run build` in the project folder; nothing wider.
+  const DEBUG_SHELL = 'Bash(npm run build)';
+  const toolsFor = (role) => {
+    const r = String(role || '').toLowerCase();
+    if (r === 'debugger') return BASE_TOOLS + ',' + NARROW_SHELL + ',' + DEBUG_SHELL;
+    return ['vault librarian', 'project manager'].includes(r) ? BASE_TOOLS + ',' + NARROW_SHELL : BASE_TOOLS;
+  };
 
   // V1.2.23: pure state of the Run now button from the project list.
   const runNowView = (projects) => {
@@ -81,7 +87,10 @@
     if (dueNow({ now: new Date(2026, 11, 17, 2, 20).getTime(), settings: { startMin: 150 }, lastRun: null, running: false, fiveHour: 10 }).run) f.push('ran before start minute');
     if (toolsFor('Vault Librarian') !== BASE_TOOLS + ',' + NARROW_SHELL) f.push('librarian tools');
     if (toolsFor('Project Manager') !== BASE_TOOLS + ',' + NARROW_SHELL) f.push('project manager tools');
-    for (const r of ['Builder', 'QA Reviewer', '', null, 'Vault Librarian2']) if (toolsFor(r) !== BASE_TOOLS) f.push('shell leaked to ' + r);
+    for (const r of ['Builder', 'QA Reviewer', '', null, 'Vault Librarian2', 'Debugger2']) if (toolsFor(r) !== BASE_TOOLS) f.push('shell leaked to ' + r);
+    const dt = toolsFor('Debugger');
+    if (dt !== BASE_TOOLS + ',' + NARROW_SHELL + ',Bash(npm run build)') f.push('debugger tools');
+    if (/git|push|deploy|rm |del |Bash\(\*\)|Bash\(node \*\)/i.test(dt)) f.push('debugger shell too wide');
     return f;
   }
 

@@ -437,6 +437,8 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .kindBtn.k-lesson.on { color: var(--lesson, #8ff0bd); border-color: var(--lesson, #8ff0bd); }
 .kindBtn.k-change.on { color: #ffb74d; border-color: #ffb74d; }
 .kindBtn.k-finding.on { color: var(--tasks); border-color: var(--tasks); }
+.kindBtn.k-note.on { color: #C084FC; border-color: #C084FC; }
+.hFilters button { padding: 2px 6px; }
 .briefText { cursor: pointer; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .tagTitle { font-size: 13px; font-weight: 600; align-self: center; min-width: 0; flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tagRow { flex-wrap: nowrap !important; align-items: center; }
@@ -724,7 +726,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .ltabs .tab.on { background: var(--sel); border-color: var(--purple); }
 #paneAgents[hidden] { display: none; }
 #left[data-ltab="tasks"] #projects > .projWrap, #left[data-ltab="agents"] #projects, #left[data-ltab="agents"] #gateLine { display: none; }
-#left[data-ltab="projects"] #projects > .card.general, #left[data-ltab="projects"] #projects > .nightly, #left[data-ltab="projects"] #projects > .schedBox { display: none; }
+#left[data-ltab="projects"] #projects > .card.general, #left[data-ltab="projects"] #projects > .schedWrap, #left[data-ltab="projects"] #projects > .nightly,#left[data-ltab="projects"] #projects > .schedBox { display: none; }
 .agHead { display: flex; align-items: center; gap: 8px; }
 .agHead h2 { flex: 1 1 auto; margin: 0; }
 .agProv { font-size: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
@@ -765,3 +767,13 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .agPurpose { font-size: 12px; margin-top: 6px; }
 .agPick { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; cursor: pointer; }
 .agOff .agPick { cursor: default; }
+/* V1.2.60: count badges on the sidebar tabs and the Subagent slots */
+.ltabs .tab { position: relative; }
+.tabBadge { display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--purple-bright, #AB47BC); color: var(--bg, #111); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; vertical-align: middle; }
+.tabBadge[hidden] { display: none; }
+.slotList { display: flex; flex-direction: column; gap: 6px; }
+.slotCard { cursor: default; }
+.slotCard.slotOff { opacity: .55; filter: grayscale(.6); }
+.slotCard .cardRow1 { justify-content: space-between; }
+.slotSwitch { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.slotNote { font-size: 12px; margin-top: 2px; }

@@ -27,7 +27,7 @@ function listReports(projectDir, limit = 50) {
     rows.push({
       file, stamp: `${m[1]} ${m[2]}:${m[3]}`, sortKey: `${m[1]} ${m[2]}${m[3]}`,
       round: (t.match(/^###\s+[^:\n]*:\s*Builder (\S+)/m) || [, ''])[1],
-      result, ok: /^OK/i.test(result), problem: require('./failreport').isRealProblem(t),
+      result, ok: /^OK/i.test(result), problem: require('./failreport').isRealProblem(t), debug: require('./debugfix').wantsDebug(t),
       cost: (t.match(/\*\*Estimated cost:\*\*\s*(\$[\d.,]+)/) || [, ''])[1],
       summary: firstSentence(result, 140),
       changes: require('./recentchanges').extractChanges(t),

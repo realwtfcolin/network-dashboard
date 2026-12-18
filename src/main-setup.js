@@ -180,6 +180,15 @@ function register(getWin, getVault) {
     return r;
   }));
 
+  // V1.2.59-3: Fix with Debugger: queue one General task for the Debugger with the report path (Tasks.md, guarded rewrite).
+  ipcMain.handle('report:debug', (_e, name, file) => safe(() => {
+    const p = projects().find((x) => x.name === name && !x.general);
+    if (!p) throw new Error('Unknown project.');
+    const r = require('./core/debugfix').queueDebug(path.join(require('./core/vault').paths(getVault()).BRAIN, 'notes', 'Tasks.md'), p.dir, p.name, file);
+    if (r.ok) { try { require('./services/vaultstore').invalidate(); } catch {} setTimeout(() => { try { const w = getWin(); if (w) w.webContents.send('vault:changed'); } catch {} }, 200); }
+    return r;
+  }));
+
   // Only new file-open path: a .md file that exists in a discovered project's notes/Reports.
   ipcMain.handle('report:open', async (_e, name, file) => {
     try {

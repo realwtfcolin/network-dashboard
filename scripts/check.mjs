@@ -62,6 +62,11 @@ try {
   const sr = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'stopreq.mjs')).href);
   for (const msg of sr.selfTest()) failures.push(`selfTest stopreq: ${msg}`);
 } catch (e) { failures.push(`load: stopreq: ${e.message}`); }
+// V1.2.59: an absolute-path vault script denial reads `use the relative form` in the step's WARN text.
+try {
+  const dn = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'denials.mjs')).href);
+  for (const msg of dn.selfTest()) failures.push(`selfTest denials: ${msg}`);
+} catch (e) { failures.push(`load: denials: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

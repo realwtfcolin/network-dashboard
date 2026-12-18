@@ -14,6 +14,7 @@ const CONFIG = {
   GIT_LIMITS: { aheadRed: 5, changedRed: 15 }, // V1.2.24: git tags turn red at or above these counts
   STOP_WAIT_MS: 60000, // V1.2.36: a graceful Stop that has not ended by then becomes a forced stop
   AGENT_LANES_MAX: 3, // V1.2.54: most assistant lanes (Subagents tab Deploy) running at once; same as Fan Out
+  SUBAGENT_SLOTS: 4, // V1.2.60: Subagent slots shown in the Subagents tab (3 to 5)
   GT_AUTO_MAX_TASKS: 25, // V1.2.44: General tasks Auto run does at most this many tasks per run
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
   COLORS: {
@@ -28,6 +29,7 @@ const CONFIG = {
       lesson: { color: '#4ADE80', icon: '✦', label: 'LESSON', letter: 'L' },
       change: { color: '#FB923C', icon: '⚒', label: 'CHANGE', letter: 'C' },
       finding: { color: '#60A5FA', icon: '⌕', label: 'FINDING', letter: 'F' },
+      note: { color: '#C084FC', icon: '✎', label: 'NOTE', letter: 'N' },   // V1.2.56-5: purple, distinct from lesson green, change orange, finding blue
       other: { color: '#F59E0B', icon: '•', label: 'NOTE', letter: 'N' },
     },
     needs: { color: '#FF5A36', icon: '⚠', label: 'NEEDS YOUR OK' },

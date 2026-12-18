@@ -40,22 +40,26 @@ const AgentsUI = (() => {
     sel.setAttribute('aria-label', 'Level');
     for (const [v, label] of LEVELS) { const o = h('option', null, label); o.value = v; if (v === level) o.selected = true; sel.append(o); }
     sel.addEventListener('change', () => { level = sel.value; paintDeploy(); });
+    // V1.2.60: the Roles cards are gone (Subagents slots replace them), so the role for a Deploy is picked here.
+    const roleSel = h('select', 'agLevel agRole');
+    roleSel.setAttribute('aria-label', 'Role');
+    roleSel.addEventListener('change', () => { picked.clear(); if (roleSel.value) picked.add(roleSel.value); paintDeploy(); });
     const who = h('span', 'agWho muted');
     const go = h('button', 'agGo', 'Deploy');
     go.addEventListener('click', deploy);
     const note = h('div', 'agNote muted');
     const msg = h('div', 'agMsg');
-    const box = h('div', 'agDeploy', h('h2', null, 'Deploy onto a task'), task, h('div', 'agRow', h('label', 'agLevelLab', 'Level ', sel), who, go), note, msg);
+    const box = h('div', 'agDeploy', h('h2', null, 'Deploy onto a task'), task, h('div', 'agRow', h('label', 'agLevelLab', 'Role ', roleSel), h('label', 'agLevelLab', 'Level ', sel), who, go), note, msg);
     const runs = h('div', 'agRuns'), list = h('div', 'agList');
-    pane.replaceChildren(h('div', 'agHead', h('h2', null, 'Subagents'), refreshBtn), prov, box, h('h2', null, 'Running now'), runs, h('h2', null, 'Roles'), list);
-    els = { prov, task, sel, who, go, note, msg, runs, list };
+    pane.replaceChildren(h('div', 'agHead', h('h2', null, 'Subagents'), refreshBtn), prov, box, h('h2', null, 'Running now'), runs, h('h2', null, 'Subagents'), list);
+    els = { prov, task, sel, roleSel, who, go, note, msg, runs, list };
     built = true;
   }
 
   function paintDeploy() {
     if (!els) return;
     const roles = pickedRoles();
-    els.who.textContent = roles.length ? roles.join(', ') : 'Pick one or more roles below';
+    els.who.textContent = roles.length ? '' : 'Pick a role';
     const lane = roster && roster.lane;
     els.go.disabled = busy || !roles.length || !els.task.value.trim() || !(lane && lane.exists);
     els.go.textContent = busy ? 'Deploying...' : roles.length > 1 ? `Deploy ${roles.length} roles` : 'Deploy';
@@ -72,6 +76,7 @@ const AgentsUI = (() => {
   function runLine(r, withRole) {
     const bits = [r.stepText + (r.round ? ' ' + r.round : ''), r.project];
     if (withRole && r.role) bits.push(r.role);
+    if (r.lane && r.task) bits.push(r.task.length > 60 ? r.task.slice(0, 59).trimEnd() + '…' : r.task);   // V1.2.60: which assistant does what
     if (r.model || r.effort) bits.push(setting(r.model, r.effort));
     const line = h('div', 'agDoing', h('span', 'agDot'), h('span', 'agDoingText', bits.filter(Boolean).join(' · ')));
     if (r.task) line.title = r.task;
@@ -123,35 +128,14 @@ const AgentsUI = (() => {
       const l = runLine(r, true); l.title = (r.task ? r.task + '\n' : '') + (r.source === 'dashboard' ? 'Started from this dashboard' : 'Started outside this window (or before it opened)'); els.runs.append(l);
     }
     // Roles.
-    els.list.replaceChildren();
+    // V1.2.60: the 8 role cards are replaced by the Subagent slots (slotsui.js); the Deploy box picks its role from a list.
     for (const name of Array.from(picked)) if (!roster.roles.some((r) => r.title === name && r.deployable)) picked.delete(name);
-    if (!roster.roles.length) els.list.append(h('div', 'muted', 'No role notes found in Claude/Agents.'));
-    for (const r of roster.roles) {
-      const on = picked.has(r.title);
-      const state = h('span', 'chip agState ' + r.state, r.state === 'running' ? 'Running' : r.state === 'queued' ? `${r.waiting} waiting` : 'Idle');
-      const row1 = h('div', 'cardRow1');
-      if (window.Avatars) { try { const a = Avatars.get(r.title, 22, r.state === 'running' ? { running: true } : null); a.classList.add('agAvatar'); row1.append(a); } catch { /* no avatar: name only */ } }
-      row1.append(h('span', 'name', r.title), state);
-      const row2 = h('div', 'cardRow2');
-      if (window.Chips) row2.append(Chips.chip(r.title, r.model, r.effort, null, false, r.state === 'running'));
-      row2.append(h('span', 'chip', r.kind === 'mode' ? 'Mode' : 'Specialist'));
-      const pv = (roster.providers || []).find((p) => p.id === r.provider);
-      row2.append(h('span', 'chip', pv ? pv.label : 'Claude Code'));
-      if (r.state === 'running' && r.waiting) row2.append(h('span', 'chip', `${r.waiting} waiting`));
-      const card = h('div', 'card agCard' + (on ? ' sel' : '') + (r.state === 'running' ? ' agRunning' : '') + (r.deployable ? '' : ' agOff'), row1, row2);
-      for (const run of r.running) card.append(runLine(run, false));
-      if (r.purpose) card.append(h('div', 'agPurpose muted', r.purpose));
-      const cb = h('input'); cb.type = 'checkbox'; cb.checked = on; cb.disabled = !r.deployable || busy;
-      const lab = h('label', 'agPick', cb, r.deployable ? ' Deploy this role' : ' Not deployed from here');
-      if (!r.deployable) lab.title = r.whyNot;
-      const toggle = () => { if (!r.deployable || busy) return; if (picked.has(r.title)) picked.delete(r.title); else picked.add(r.title); render(); };
-      cb.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-      lab.addEventListener('click', (e) => e.stopPropagation());
-      card.addEventListener('click', toggle);
-      card.title = r.deployable ? `Low: ${setting(r.levels.low.model, r.levels.low.effort)}\nMedium: ${setting(r.levels.medium.model, r.levels.medium.effort)}\nHigh: ${setting(r.levels.high.model, r.levels.high.effort)}` : r.whyNot;
-      card.append(lab);
-      els.list.append(card);
-    }
+    const rs = els.roleSel, cur = picked.size ? Array.from(picked)[0] : '';
+    rs.replaceChildren(h('option', null, 'Pick a role'));
+    rs.firstChild.value = '';
+    for (const r of roster.roles.filter((x) => x.deployable)) { const o = h('option', null, r.title); o.value = r.title; if (r.title === cur) o.selected = true; rs.append(o); }
+    rs.disabled = busy;
+    if (window.SlotsUI) els.list.replaceChildren(SlotsUI.section());
     paintDeploy();
   }
 

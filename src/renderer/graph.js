@@ -260,7 +260,7 @@ const Graph = (() => {
   }
 
   const LESSON = { to: 'Vault Librarian', back: 'Project Manager', color: '#B388FF' };
-  const openH = () => ((S.data && S.data.handoffs) || []).filter((h) => h.status === 'open');
+  const openH = () => ((S.data && S.data.handoffs) || []).filter((h) => (window.HQueue ? HQueue.open(h) : h.status === 'open'));   // V1.2.56-6: same rule as the Overview
   // Open lessons to the Vault Librarian from any role (only roles that exist as nodes).
   const lessonFroms = () => [...new Set(openH().filter((h) => h.tag === 'lesson' && h.to === LESSON.to && h.from !== LESSON.to).map((h) => h.from))].filter((f) => S.nodeById && S.nodeById.has(f));
   const lessonCount = () => openH().filter((h) => h.tag === 'lesson' && h.to === LESSON.to).length;
@@ -562,7 +562,9 @@ const Graph = (() => {
     S.edgeById = new Map(data.edges.map((e) => [e.id, e]));
     S.over = data.positions || S.over;
     if (S.sel && !S.nodeById.has(S.sel)) S.sel = null;
-    const badgeText = (e) => `${e.kind === 'message' ? (S.cfg.COLORS.tag[e.tag] || S.cfg.COLORS.tag.other).letter || '' : ''}${e.count}`;
+    // V1.2.56-6: same `99+` cap as the Overview rows.
+    const cnt99 = (n) => (window.HQueue ? HQueue.badgeText(n) : String(n));
+    const badgeText = (e) => `${e.kind === 'message' ? (S.cfg.COLORS.tag[e.tag] || S.cfg.COLORS.tag.other).letter || '' : ''}${cnt99(e.count)}`;
     const sig = JSON.stringify([data.nodes.map((n) => [n.id, n.type, n.label, n.color]), data.edges.map((e) => [e.id, e.from, e.to, e.kind, e.tag || '', e.count ? 1 : 0])]);
     if (S.root && sig === S.sig) { // same nodes and edges: update text, badges and bubbles in place, no SVG rebuild
       for (const e of data.edges) { const el = S.edgeEls.get(e.id); if (el && el.badgeTxt) el.badgeTxt.textContent = badgeText(e); }
@@ -603,7 +605,7 @@ const Graph = (() => {
       if (e.count) {
         badge = mk('g', { class: 'badge' }, g);
         mk('rect', { x: -17, y: -11, width: 34, height: 22, rx: 11, fill: color }, badge);
-        badgeTxt = mk('text', { y: 5 }, badge); badgeTxt.textContent = `${td ? td.letter : ''}${e.count}`;
+        badgeTxt = mk('text', { y: 5 }, badge); badgeTxt.textContent = `${td ? td.letter : ''}${cnt99(e.count)}`;
       }
       hit.addEventListener('mousemove', (ev) => { const cur = S.edgeById.get(e.id); showTip(ev, cur ? cur.label : e.label); if (S.hoverEdge !== e.id) { S.hoverEdge = e.id; placeLabels(); } });
       hit.addEventListener('mouseleave', () => { hideTip(); S.hoverEdge = null; placeLabels(); });

@@ -54,6 +54,7 @@ const CHANNELS = {
   'report:list': { kind: 'invoke', owner: 'src/main-setup.js', does: 'List a project\'s Round Reports.' },
   'report:send': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Add a failure report line to the Inbox.' },
   'report:open': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open one report.' },
+  'report:debug': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Queue a Fix a Report General task for the Debugger.' },
   // tasks, history, usage, handoffs
   'task:add': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue one General task for a role.' },
   'runlog:list': { kind: 'invoke', owner: 'src/main-runlog.js', does: 'Run history list.' },

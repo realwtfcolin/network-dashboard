@@ -76,7 +76,7 @@ function buildNow(data, liveIn, nowMs = Date.now()) {
     else out.push({ kind: 'paused', text: `${p.name} is paused: ${why}`, nodes: [p.id] });
   }
   // 4. Waiting on Colin.
-  const open = (data.handoffs || []).filter((x) => x.status === 'open');
+  const open = (data.handoffs || []).filter((x) => x.status === 'open' && !/^\s*(DONE|APPROVED)\b/.test(String(x.text || '')));   // V1.2.56-1: finished lines are not open
   const needs = open.filter((x) => x.needsColin).length;
   if (needs) out.push({ kind: 'wait', text: `${needs} ${needs === 1 ? 'handoff needs' : 'handoffs need'} your OK.`, nodes: ['Colin'] });
   // Things waiting for a role (approved changes, pending changes) are shown as bubbles on the graph (waiting.js), not as status lines.

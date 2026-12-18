@@ -56,6 +56,12 @@ const HistRuns = (() => {
       const a = h('button', 'nowmore', 'Open the Round Report');
       a.addEventListener('click', () => { if (window.ReportsUI) ReportsUI.show(e.project); window.api.openReport(e.project, e.file); });
       nodes.push(a);
+      if (window.DebugFix && DebugFix.wantsDebug(e.result) && window.RunUI && RunUI.fixWithDebugger) {
+        const dbg = h('button', 'nowmore', 'Fix with Debugger');
+        dbg.title = 'Queue a General task for the Debugger to fix this report (costs usage)';
+        dbg.addEventListener('click', () => RunUI.fixWithDebugger(e.project, e.file));
+        nodes.push(dbg);
+      }
     }
     CardModal.openContent(nodes, opener, false);
   }

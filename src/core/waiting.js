@@ -10,7 +10,8 @@
     const m = new Map();
     const get = (r) => { if (!m.has(r)) m.set(r, { count: 0, pending: 0, lessons: 0, handoffs: 0, items: [] }); return m.get(r); };
     for (const x of (data && data.handoffs) || []) {
-      if (x.status !== 'open' || !x.to || x.to === 'Colin') continue;
+      // V1.2.56-1: same rule as HQueue.open (also loaded in the renderer, so no require here)
+      if (x.status !== 'open' || !x.to || x.to === 'Colin' || /^\s*(DONE|APPROVED)\b/.test(String(x.text || ''))) continue;
       const e = get(x.to), isLesson = x.tag === 'lesson' || /lesson/i.test(String(x.type));
       if (isLesson) e.lessons++; else e.handoffs++;
       e.items.push(`${x.from}: ${short(x.summary || x.text || x.type, 70)}`);

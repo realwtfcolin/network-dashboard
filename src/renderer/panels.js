@@ -76,7 +76,8 @@ const Panels = (() => {
     box.replaceChildren();
     // V1.0.7: needs-Colin items live in the Owner Inbox (top bar); the Overview lists only the rest.
     // V1.2.49-2: identical handoffs show as one row with a count badge; the filter counts count each group once.
-    const groups = HQueue.groupDupes(data.handoffs.filter((x) => x.status === 'open' && !x.needsColin));
+    // V1.2.56-1: the one `open` rule (HQueue.open) feeds the list, the chips and the graph badge.
+    const groups = HQueue.groupDupes(HQueue.openList(data.handoffs));
     const open = groups.map((g) => g.first), countOf = new Map(groups.map((g) => [g.first, g.count]));
     const nb = document.getElementById('needBanner');
     nb.hidden = true; nb.replaceChildren();
@@ -85,7 +86,7 @@ const Panels = (() => {
     box.append(h('h3', null, 'Overview'), h('div', 'ovStats', stat(data.agents.length, 'roles'), stat(nProj, 'projects')), h('div', 'muted', 'click a dot for its info'));
     box.append(h('h2', null, 'Open handoffs'));
     // Filter buttons with counts; the choice lives until the dashboard closes.
-    const KINDS = [['all', 'All', 'handoffs'], ['lesson', 'Lessons', 'lessons'], ['change', 'Changes', 'changes'], ['finding', 'Findings', 'findings']];
+    const KINDS = [['all', 'All', 'handoffs'], ['lesson', 'Lessons', 'lessons'], ['change', 'Changes', 'changes'], ['finding', 'Findings', 'findings'], ['note', 'Notes', 'notes']];
     const bar = h('div', 'hFilters');
     for (const [k, label] of KINDS) {
       const cnt = k === 'all' ? open.length : open.filter((x) => x.tag === k).length;
@@ -98,7 +99,7 @@ const Panels = (() => {
     }
     box.append(bar);
     const shown = filter === 'all' ? open : open.filter((x) => x.tag === filter);
-    if (!shown.length) box.append(h('div', 'muted', filter === 'all' ? 'None.' : `No ${KINDS.find((k) => k[0] === filter)[2]} waiting.`));
+    if (!shown.length) box.append(h('div', 'muted', filter === 'all' ? 'Nothing open. Finished items are in History.' : `No ${KINDS.find((k) => k[0] === filter)[2]} waiting.`));
     for (const x of shown) {
       // V1.2.34-4: no per-handoff Run <Role> button; these lines queue as General tasks by themselves.
       box.append(Tags.addCount(Tags.card(x, data.config.COLORS, (a, b) => onPick(a, b)), countOf.get(x) || 1));

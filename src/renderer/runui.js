@@ -190,6 +190,17 @@ const RunUI = (() => {
     if (!r || !r.ok) addLine('Could not send report: ' + ((r && r.error) || 'unknown error'), name);
     else addLine(r.already ? 'Already sent' : 'Report sent', name);
   }
+  // V1.2.59-3: Fix with Debugger: one confirm card (it costs usage), then one General task for the Debugger. Never automatic.
+  async function fixWithDebugger(name, file) {
+    if (!file) return;
+    const ok = await confirmModal('Fix this report with the Debugger?', [h('div', null, `${name}: ${file.replace(/\.md$/, '')}`),
+      h('div', 'muted', 'Queues one General task for the Debugger (skill Fix a Report). It costs usage when it runs, and the usage rule applies: it does not start while the 5-hour usage is too high.')], 'Fix with Debugger');
+    if (!ok) return;
+    const r = await window.api.debugReport(name, file);
+    openConsole();
+    if (!r || !r.ok) addLine('Could not queue the Debugger: ' + ((r && r.error) || 'unknown error'), name);
+    else addLine(r.duplicate ? 'The Debugger task for this report is already waiting' : 'Queued for the Debugger (General tasks)', name);
+  }
   // Publish live (Netlify): confirm every time, then the fixed build + deploy job. Never automatic.
   const runInfo = new Map(); // project -> { round, models[] } gathered from step lines for the finish banner (R5z34)
   const nothingRuns = new Set(); // projects whose current run printed "Nothing to do" (cleared at exit)
@@ -604,6 +615,6 @@ const RunUI = (() => {
   };
   // V1.2.35: used by the top-bar Auto run (autoallui.js).
   const auto = { runOne, optsFor, levelOf, levelInfo, data: () => data, reload: () => (ctx ? ctx.reload() : null), refresh: () => ctx && ctx.refresh(), gateOpen, gateLine, busy: () => running.size > 0 || !!(data && data.projects.some((p) => p.running)) };
-  return { deployRole, auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), isStopping: (n) => stopping.has(n), activeFor: (n) => active.get(n) || null };
+  return { deployRole, auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, fixWithDebugger, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), isStopping: (n) => stopping.has(n), activeFor: (n) => active.get(n) || null };
 })();
 window.RunUI = RunUI;   // V1.2.14: ghrow.js reads window.RunUI (a top-level const is not a window property)

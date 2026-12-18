@@ -69,6 +69,14 @@
       ['path', { d: 'M32 9c7 6 10 14 10 24l-4 11H26l-4-11c0-10 3-18 10-24z', ...F(t) }],
       ['circle', { cx: 32, cy: 26, r: 4.5, ...F(C.disc) }],
     ] },
+    // V1.2.59: Debugger (Fix a Report): a beetle body with legs and a small gold check.
+    debugger: { tint: '#8E7CF0', shapes: (t) => [
+      ['path', { d: 'M20 28l-6-4M20 36h-7M21 44l-6 4M44 28l6-4M44 36h7M43 44l6 4M27 19l-3-5M37 19l3-5', ...S(2.5) }],
+      ['ellipse', { cx: 32, cy: 37, rx: 12, ry: 15, ...F(t) }],
+      ['circle', { cx: 32, cy: 21, r: 6, ...F(C.discLight) }],
+      ['path', { d: 'M32 24v27', ...S(2) }],
+      ['path', { d: 'M38 38l3 3 6-7', fill: 'none', stroke: C.gold, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+    ] },
     colin: { tint: C.gold, shapes: () => [
       ['circle', { cx: 32, cy: 22, r: 9, ...F(C.gold, C.goldLight) }],
       ['path', { d: 'M14 51c0-11 8-18 18-18s18 7 18 18z', ...F(C.gold, C.goldLight) }],

@@ -30,16 +30,26 @@ function approveLine(fileText, line, dateStr, note) {
   const rows = split(fileText), hits = find(rows, line, 'Open');
   if (!hits.every((i) => /needs Colin/i.test(rows[i].text))) throw new Error('That line is not waiting for Colin: it has no "needs Colin" marker, so there is nothing to approve.');
   const n = cleanNote(note);
-  for (const i of hits) rows[i].text = rows[i].text.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |').replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
+  const mark = (t) => t.replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
+  // V1.2.58-2: a `to Colin` finding or note (parked items, run summaries) is information for Colin: Approve keeps it
+  // `to Colin` and moves it to Done, so it is never re-addressed and never queued as a Project Manager task.
+  if (hits.every((i) => colinInfo(rows[i].text))) return moveToDone(rows, hits, hits.map((i) => mark(rows[i].text.replace(/\s+$/, ''))), fileText);
+  for (const i of hits) rows[i].text = mark(rows[i].text.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |'));
   return join(rows);
 }
+const colinInfo = (t) => /\|\s*to\s+Colin\s*\|\s*(finding|note)\s*\|/i.test(String(t));
 
 function declineLine(fileText, line, dateStr, note) {
   const rows = split(fileText), hits = find(rows, line, 'Open');
   if (!hits.every((i) => /needs Colin/i.test(rows[i].text))) throw new Error('That line is not waiting for Colin.');
   const n = cleanNote(note);
-  const eol = rows[hits[0]].eol || (/\r\n/.test(fileText) ? '\r\n' : '\n');
   const newTexts = hits.map((i) => rows[i].text.replace(/\s*needs Colin\.?/i, '').replace(/\s+$/, '') + ` Declined by Colin ${dateStr}.` + (n ? ` Colin says: ${n}` : ''));
+  return moveToDone(rows, hits, newTexts, fileText);
+}
+
+// Removes the rows at `hits` (under Open) and appends `newTexts` after the last non-blank line of Done.
+function moveToDone(rows, hits, newTexts, fileText) {
+  const eol = rows[hits[0]].eol || (/\r\n/.test(fileText) ? '\r\n' : '\n');
   for (const i of [...hits].reverse()) rows.splice(i, 1);
   let doneAt = -1;
   rows.forEach((r, k) => { if (headingOf(r.text) === 'Done') doneAt = k; });
@@ -54,6 +64,23 @@ function declineLine(fileText, line, dateStr, note) {
   rows.splice(at, 0, ...newTexts.map((t) => ({ text: t, eol })));
   if (atEnd) rows[rows.length - 1].eol = '';
   return join(rows);
+}
+
+// V1.2.56-2: a handled handoff moves from ## Open to ## Done, its text word for word.
+// `pick(text)` says which Open lines are handled; `what` (optional) is added at the end with the date.
+const closedStart = (t) => /^-\s*\d{4}-\d{2}-\d{2}\s*\|[^|]*\|[^|]*\|[^|]*\|\s*(DONE|APPROVED)\b/.test(String(t).trim());
+function closeLines(fileText, pick, dateStr, what) {
+  const rows = split(fileText);
+  let inSec = false; const hits = [];
+  rows.forEach((r, i) => {
+    const hd = headingOf(r.text);
+    if (hd !== null) inSec = hd === 'Open';
+    else if (inSec && /^\s*-\s*\d{4}-/.test(r.text) && pick(r.text)) hits.push(i);
+  });
+  if (!hits.length) return { text: fileText, moved: 0 };
+  const n = cleanNote(what);
+  const newTexts = hits.map((i) => rows[i].text.replace(/\s+$/, '') + (n ? ` Closed ${dateStr}: ${n}` : ''));
+  return { text: moveToDone(rows, hits, newTexts, fileText), moved: hits.length };
 }
 
 function selfTest() {
@@ -90,6 +117,22 @@ function check() {
   const ap = approveLine(['## Open', LP, '', '## Done', ''].join('\n'), LP, '2026-12-17');
   if (!ap.includes('| to Project Manager |') || !ap.includes('APPROVED by Colin 2026-12-17.') || /needs Colin/.test(ap)) throw new Error('PM needs-Colin line not approved');
   if (cleanNote('a|b\nc'.padEnd(300, 'x')).length > 200) throw new Error('note not limited');
+  // V1.2.58-4: approving a parked line keeps it `to Colin` (never re-addressed) and moves it to Done.
+  const PK = '- 2026-12-18 | from Builder | to Colin | finding | In short: V9-1 is parked; the queue moved on to none. Details: x needs Colin';
+  const pk = approveLine(['## Open', PK, '', '## Done', ''].join('\n'), PK, '2026-12-18');
+  const [pkOpen, pkDone] = pk.split('## Done');
+  if (pkOpen.includes('is parked') || !pkDone.includes('| to Colin | finding |') || pk.includes('to Project Manager') || !pkDone.includes('APPROVED by Colin 2026-12-18.')) throw new Error('parked line re-addressed or not moved on approve');
+  // V1.2.56-2/4: finished lines move to Done with their text unchanged; open lines stay.
+  const FD = '- 2026-12-18 | from Builder | to Project Manager | note | DONE 2026-12-18 (x). Kept word for word | with a pipe.', FO = '- 2026-12-18 | from Builder | to Project Manager | finding | Still open';
+  for (const eol of ['\n', '\r\n']) {
+    const t0 = ['## Open', FD, FO, '', '## Done', '- old', ''].join(eol);
+    const c = closeLines(t0, closedStart, '2026-12-18', '');
+    if (c.moved !== 1 || c.text.split('## Done')[0].includes('DONE 2026-12-18') || !c.text.split('## Done')[1].includes(FD) || !c.text.split('## Open')[1].includes(FO)) throw new Error('closeLines moved wrong');
+    if (c.text.split(eol).length !== t0.split(eol).length || (eol === '\r\n' && /[^\r]\n/.test(c.text))) throw new Error('closeLines changed lines');
+    const w = closeLines(t0, (l) => l.includes('Still open'), '2026-12-18', 'task done');
+    if (!w.text.split('## Done')[1].includes(FO + ' Closed 2026-12-18: task done')) throw new Error('closeLines text not kept');
+    if (closeLines(t0, () => false, 'd', '').moved !== 0) throw new Error('closeLines moved nothing wrongly');
+  }
   // A Project Manager to Vault Librarian lesson: type and to are read from the line, Open and Done are told apart.
   const LL = '- 2026-12-16 | from Project Manager | to Vault Librarian | lesson | File this.';
   const m = LL.match(/^-\s*(\S+)\s*\|\s*from\s+(.+?)\s*\|\s*to\s+(.+?)\s*\|\s*([^|]+?)\s*\|/);
@@ -99,4 +142,4 @@ function check() {
   if (!lt.replace(LL + '\n', '').split('## Done')[0].includes('## Open') || lt.replace(LL + '\n', '').split('## Done')[0].includes(LL)) throw new Error('lesson leaves Open');
 }
 
-module.exports = { approveLine, declineLine, cleanNote, selfTest };
+module.exports = { approveLine, declineLine, closeLines, closedStart, cleanNote, selfTest };

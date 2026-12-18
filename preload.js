@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('api', {
   runLogList: (name) => ipcRenderer.invoke('runlog:list', name),
   runLogDetail: (name, file) => ipcRenderer.invoke('runlog:detail', name, file),
   sendReport: (name, file) => ipcRenderer.invoke('report:send', name, file),
+  debugReport: (name, file) => ipcRenderer.invoke('report:debug', name, file),
   taskAdd: (text, role) => ipcRenderer.invoke('task:add', text, role),
   usageLog: (five, weekly) => ipcRenderer.invoke('usage:log', five, weekly),
   usageModel: () => ipcRenderer.invoke('usage:model'),

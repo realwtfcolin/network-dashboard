@@ -105,10 +105,25 @@ const FixUI = (() => {
       if (onDone) onDone();
       setTimeout(() => { if (back) { picked = null; mailbox(); } }, 1200);
     };
-    approve.addEventListener('click', () => act(window.api.approveHandoff, 'Approved. The Project Manager will apply it at the start of its next run.'));
+    approve.addEventListener('click', () => act(window.api.approveHandoff, approvedMsg(x)));
     decline.addEventListener('click', () => act(window.api.declineHandoff, 'Declined. It was moved to Done.'));
-    host.append(h('h3', null, p.title), h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag')), p.typeRow, h('div', 'fixSummary', p.short), p.panel, note, msg, h('div', 'modalBtns', decline, approve));
+    host.append(h('h3', null, p.title), h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag')), p.typeRow, h('div', 'fixSummary', p.short), p.panel, note, msg, h('div', 'modalBtns', debugBtn(x), decline, approve));
   }
+
+  // V1.2.59-3: when the item points at a Round Report, a `Fix with Debugger` button queues the Debugger (confirm first).
+  function debugBtn(x) {
+    if (!window.DebugFix || !window.RunUI || !RunUI.fixWithDebugger) return null;
+    const ref = DebugFix.reportRef(`${x.text || ''} ${x.summary || ''}`, (data.projects || []).filter((p) => !p.general).map((p) => p.name));
+    if (!ref) return null;
+    const b = h('button', null, 'Fix with Debugger');
+    b.title = 'Queue a General task for the Debugger to fix ' + ref.file.replace(/\.md$/, '') + ' (costs usage)';
+    b.addEventListener('click', () => RunUI.fixWithDebugger(ref.project, ref.file));
+    return b;
+  }
+
+  // V1.2.58-2: a `to Colin` finding or note stays with Colin (moved to Done); a change goes to the Project Manager.
+  const approvedMsg = (x) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
+    ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
 
   // Shared content for one needs-your-OK item.
   function parts(x, colors) {
@@ -160,7 +175,7 @@ const FixUI = (() => {
       const rest = list.filter((_, k) => k !== i);
       setTimeout(() => { if (!back) return; if (rest.length) draw(rest, Math.min(i, rest.length - 1)); else if (viaBox) mailbox(); else close(); }, 1200);
     };
-    approve.addEventListener('click', () => act(window.api.approveHandoff, 'Approved. The Project Manager will apply it at the start of its next run.'));
+    approve.addEventListener('click', () => act(window.api.approveHandoff, approvedMsg(x)));
     decline.addEventListener('click', () => act(window.api.declineHandoff, 'Declined. It was moved to Done.'));
     cancel.textContent = viaBox ? 'Back' : 'Cancel';
     cancel.addEventListener('click', () => { if (viaBox) mailbox(); else close(); });
@@ -170,7 +185,7 @@ const FixUI = (() => {
     const panel = h('div', 'decPanel ' + ((x.ask && x.ask.decision) === 'Approve' ? 'dp-approve' : 'dp-decline'), Tags.decisionBlock(x.ask));
     const needsChip = h('div', 'tagRow', Tags.badge(colors.needs, 'needsTag'));
     const box = h('div', 'modal fixModal', h('h3', null, title), needsChip, typeRow, h('div', 'fixSummary', short), panel,
-      note, msg, ...(nav ? [nav] : []), h('div', 'modalBtns', cancel, decline, approve));
+      note, msg, ...(nav ? [nav] : []), h('div', 'modalBtns', cancel, debugBtn(x), decline, approve));
     back.replaceChildren(box);
     cancel.focus();
   }

@@ -84,6 +84,10 @@
     const r = ownerItems(hs);
     if (r.count !== 1 || r.items[0].ask !== 'a' || r.items[0].decision !== 'Approve') f.push('ownerItems');
     if (ownerItems(null).count !== 0) f.push('ownerItems null');
+    // V1.2.58-4: the restored parked V1.2.57 line (to Colin, needs Colin, no APPROVED) is waiting in the Owner Inbox.
+    const pk = { date: '2026-12-18', status: 'open', needsColin: true, from: 'Builder', to: 'Colin', type: 'finding', text: 'In short: V1.2.57-1 is parked. Title: Parked item needs you (V1.2.57) Details: x needs Colin', ask: { title: 'Parked item needs you (V1.2.57)' } };
+    const pg = groupInbox([pk], null);
+    if (ownerItems([pk]).count !== 1 || pg.waiting.length !== 1 || pg.waiting[0].title !== 'Parked item needs you (V1.2.57)' || pg.handled.length) f.push('restored parked line not in Owner Inbox');
     if (!forProject(hs, 'Network Dashboard') || forProject(hs, 'Other')) f.push('forProject');
     if (waitingFor(hs, 'Network Dashboard') !== 1 || waitingFor(hs, 'Other') !== 0) f.push('waitingFor');
     return f;

@@ -23,7 +23,7 @@
     return { disabled: false, running: false, tip: 'Do all waiting work on its own' };
   }
   // Kind order for queued tasks: lessons, then changes, then findings (oldest first inside a kind; [] = oldest of any kind).
-  const taskKinds = (counts) => { const k = ['lesson', 'change', 'finding'].find((x) => ((counts || {})[x] || 0) > 0); return k ? [k] : []; };
+  const taskKinds = (counts) => { const k = ['lesson', 'change', 'finding', 'note'].find((x) => ((counts || {})[x] || 0) > 0); return k ? [k] : []; };
   const orderText = (pl) => [pl.tasks ? `${pl.tasks} General task${pl.tasks === 1 ? '' : 's'} (lessons, changes, findings)` : '', ...pl.projects.map((n) => `${n} (Run until done)`)].filter(Boolean);
 
   // Run state: General tasks first (stop that phase when a task is stuck), then projects one at a time.
