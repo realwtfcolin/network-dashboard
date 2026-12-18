@@ -258,6 +258,27 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .setupBox.pop { animation: setupPop .25s ease-out; }
 @keyframes setupPop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .setupBox.pop { animation: none; } }
+/* V1.2.25: setup tree, top status, icon bar */
+.setupCard .setupTree { display: block; }
+.setupParent { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; font-size: 15px; }
+.setupBox.big { width: 30px; height: 30px; font-size: 17px; }
+.treeArrow { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px; transition: transform .15s; }
+.treeArrow.shut { transform: rotate(-90deg); }
+.setupKids { margin-left: 22px; padding-left: 16px; border-left: 1px solid #3a3f52; }
+.setupKids .setupRow { position: relative; }
+.setupKids .setupRow::before { content: ''; position: absolute; left: -16px; top: 50%; width: 14px; border-top: 1px solid #3a3f52; }
+.setupStatus { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -26px auto 8px; font-size: 15px; }
+.setupDot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.setupStatus.ok .setupDot { background: #8ff0bd; box-shadow: 0 0 6px #8ff0bd; }
+.setupStatus.warn .setupDot { background: var(--gold-light); }
+.setupStatus.wait .setupDot { background: var(--muted); animation: setupPop .8s ease-in-out infinite alternate; }
+.setupBar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #3a3f52; }
+.setupDivider { width: 1px; height: 22px; background: #3a3f52; margin: 0 4px; }
+.iconBtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; }
+.iconBtn:disabled { opacity: .4; cursor: default; }
+.iconBtn.spin svg { animation: iconSpin .8s linear infinite; }
+@keyframes iconSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .iconBtn.spin svg { animation: none; } }
 /* graph */
 .node { cursor: pointer; }
 .node text { font-size: 14px; fill: var(--text); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }

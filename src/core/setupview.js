@@ -35,6 +35,28 @@
     return [...out, other].filter((g) => g.rows.length);
   }
 
+  // V1.2.25: state of one row ('ok' | 'warn' | 'fail') and of a parent from its children (any fail > any warn > ok).
+  const rowState = (r) => (r.level ? r.level : r.id === 'err' ? 'fail' : r.ok ? 'ok' : 'warn');
+  function parentState(children) {
+    const s = (children || []).map(rowState);
+    return s.includes('fail') ? 'fail' : s.includes('warn') ? 'warn' : 'ok';
+  }
+  // File tree: one parent per project (rows ending in ":<Project>"), plus one parent per non-project group.
+  function buildTree(rows) {
+    const parents = [], byProj = new Map();
+    for (const g of groupChecks(rows)) {
+      if (g.name !== 'Projects') { parents.push({ name: g.name, children: g.rows }); continue; }
+      for (const r of g.rows) {
+        const m = /^[a-z]+:([^:]+)/.exec(String(r.id));
+        const name = m ? m[1] : 'Projects';
+        if (!byProj.has(name)) { const p = { name, children: [] }; byProj.set(name, p); parents.push(p); }
+        byProj.get(name).children.push(r);
+      }
+    }
+    for (const p of parents) p.state = parentState(p.children);
+    return parents;
+  }
+
   function progress(rows) {
     const list = rows || [];
     const ready = list.filter((r) => r.ok).length;
@@ -60,10 +82,15 @@
     if (groupChecks([]).length !== 0) f.push('empty input');
     const p = progress(rows);
     if (p.ready !== 3 || p.total !== 5 || p.text !== '3 of 5 ready') f.push('progress: ' + p.text);
+    if (parentState([{ ok: true }, { level: 'ok' }]) !== 'ok') f.push('parent all ok');
+    if (parentState([{ ok: true }, { level: 'warn' }]) !== 'warn') f.push('parent warn');
+    if (parentState([{ level: 'warn' }, { id: 'err', ok: false }]) !== 'fail') f.push('parent fail');
+    const t = buildTree([{ id: 'deps:A', ok: true }, { id: 'pgit:A', level: 'fail', ok: false }, { id: 'deps:B', ok: true }, { id: 'node', ok: true }]);
+    if (t.map((x) => x.name + x.children.length + x.state).join(',') !== 'Tools1ok,A2fail,B1ok') f.push('tree: ' + t.map((x) => x.name + x.children.length + x.state).join(','));
     return f;
   }
 
-  const api = { groupChecks, projectGitRows, progress, selfTest };
+  const api = { groupChecks, projectGitRows, progress, rowState, parentState, buildTree, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.SetupView = api;
 })();

@@ -78,32 +78,56 @@ const SetupUI = (() => {
     const all = rows.concat(gitRows, projRows);
     if (window.ObsUI) { const o = ObsUI.info(); all.push({ id: 'obsidian', label: 'Obsidian', ok: o.cls === 'connected', detail: o.text }); }
     const pr = SetupView.progress(all);
+    const ready = !busy && rows.length > 0 && rows.every((r) => r.ok) && gateState.unlocked;
+    const top = busy ? ['wait', 'Checking'] : ready ? ['ok', 'Ready'] : ['warn', 'Needs attention'];
     box.classList.add('setupCard');
-    box.append(h('h3', null, 'Setup'), h('div', 'setupProg muted', busy ? 'Checking...' : pr.text));
-    const cols = h('div', 'setupCols');
-    box.append(cols);
-    for (const g of SetupView.groupChecks(all)) {
-      const col = h('div', 'setupCol');
-      cols.append(col);
-      col.append(h('div', 'setupGroup', g.name));
-      for (const r of g.rows) {
+    box.append(h('h3', null, 'Setup'), h('div', 'setupStatus ' + top[0], h('span', 'setupDot'), h('b', null, top[1])), h('div', 'setupProg muted', busy ? 'Checking...' : pr.text));
+    const tree = h('div', 'setupTree');
+    box.append(tree);
+    for (const p of SetupView.buildTree(all)) {
+      const ps = busy ? 'wait' : p.state, shut = folded.has(p.name);
+      const kids = h('div', 'setupKids');
+      kids.hidden = shut;
+      const arrow = h('button', 'treeArrow' + (shut ? ' shut' : ''), '▾');
+      arrow.setAttribute('aria-label', 'Fold or unfold ' + p.name); arrow.setAttribute('aria-expanded', String(!shut));
+      arrow.addEventListener('click', () => { const s = !folded.has(p.name); if (s) folded.add(p.name); else folded.delete(p.name); kids.hidden = s; arrow.classList.toggle('shut', s); arrow.setAttribute('aria-expanded', String(!s)); });
+      tree.append(h('div', 'setupParent', arrow, h('span', 'setupBox big ' + ps + (pop && !busy ? ' pop' : ''), MARK[ps]), h('b', null, p.name), h('span', 'muted', busy ? '' : `${p.children.filter((c) => SetupView.rowState(c) === 'ok').length}/${p.children.length}`)), kids);
+      for (const r of p.children) {
         const st = stateOf(r, busy);
         const row = h('div', 'setupRow',
           h('span', 'setupBox ' + st + (pop && !busy ? ' pop' : ''), MARK[st]),
           h('div', 'setupTxt', h('b', null, r.label), h('span', 'muted', r.detail)));
-        if (!busy && r.fix === 'npm-install') row.append(btn('Fix', () => fix(r)));
+        if (!busy && r.fix === 'npm-install') row.append(iconBtn('Fix', ICON.wrench, () => fix(r)));
+        if (!busy && r.dir) row.append(iconBtn('Open folder', ICON.folder, () => window.api.openFolder(r.dir)));
         if (!busy && r.id === 'obsidian' && window.ObsUI) { const ob = btn(ObsUI.actionLabel(), () => ObsUI.connect()); ob.disabled = ObsUI.isBusy(); row.append(ob); }
         if (!busy && st !== 'ok' && st !== 'wait') { const hb = btn('How to fix', () => showHelp(r)); hb.className = 'fixHelpBtn'; row.append(hb); }
-        col.append(row);
+        kids.append(row);
       }
     }
-    if (!busy && rows.length && rows.every((r) => r.ok) && gateState.unlocked) {
-      box.append(h('div', null, h('b', null, 'Ready')));
-      box.append(h('div', 'modalBtns',
-        btn("Open Claude in Colin's Dome", () => window.api.openClaude()), btn('Copy startup prompt', () => window.api.copyPrompt()),
-        btn('Open vault folder', () => window.api.openVault()), btn('Open in Obsidian', () => window.api.openObsidian())));
-    }
-    box.append(h('div', 'modalBtns', btn('Re-check', async () => { draw(true); await check(); draw(false, true); }), btn('Close', close)));
+    const bar = h('div', 'setupBar');
+    const acts = [
+      ["Open Claude in Colin's Dome", ICON.claude, () => window.api.openClaude()], ['Copy startup prompt', ICON.copy, () => window.api.copyPrompt()],
+      ['Open vault folder', ICON.folder, () => window.api.openVault()], ['Open in Obsidian', ICON.book, () => window.api.openObsidian()],
+    ].map(([t, d, fn]) => { const b = iconBtn(t, d, fn); b.disabled = !ready; return b; });
+    const re = iconBtn('Re-check', ICON.redo, async () => { re.classList.add('spin'); draw(true); await check(); draw(false, true); });
+    if (busy) re.classList.add('spin');
+    bar.append(...acts, h('span', 'setupDivider'), re, iconBtn('Close', ICON.close, close));
+    box.append(bar);
+  }
+  const folded = new Set();
+  const ICON = {
+    wrench: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z',
+    folder: 'M3 6h6l2 2h10v11H3z', copy: 'M8 8h12v12H8zM4 4h12v2M4 4v12h2', book: 'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 20v-3',
+    claude: 'M4 5h16v11H9l-5 4z', redo: 'M20 5v5h-5M20 10a8 8 0 1 0 1 5', close: 'M6 6l12 12M18 6L6 18',
+  };
+  function iconBtn(tip, d, fn) {
+    const b = h('button', 'iconBtn');
+    const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18'); s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); b.append(s);
+    b.title = tip; b.setAttribute('aria-label', tip); b.addEventListener('click', fn);
+    return b;
   }
   async function open() {
     close();
