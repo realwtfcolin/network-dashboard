@@ -55,7 +55,8 @@ const FixUI = (() => {
     let rows = [], empty = 'Nothing here.';
     if (folder === 'waiting') {
       empty = 'Nothing is waiting on you.';
-      rows = g.waiting.map((w) => rowFor('', { lead: h('span', 'inDot' + (w.unread ? ' unread' : '')), unread: w.unread, title: w.title, preview: `${w.from}: ${preview(w.handoff.summary || w.handoff.text)}`, when: w.age }, () => markRead(w.handoff), OwnerInbox.keyOf(w.handoff)));
+      // V1.2.49-2: identical waiting items are one row with a count badge (newest first, so the first of a group is its newest).
+      rows = HQueue.groupDupes(g.waiting.map((w) => w.handoff)).map((gr) => ({ w: g.waiting.find((w) => w.handoff === gr.first), n: gr.count })).map(({ w, n }) => Tags.addCount(rowFor('', { lead: h('span', 'inDot' + (w.unread ? ' unread' : '')), unread: w.unread, title: w.title, preview: `${w.from}: ${preview(w.handoff.summary || w.handoff.text)}`, when: w.age }, () => markRead(w.handoff), OwnerInbox.keyOf(w.handoff)), n));
     } else if (folder === 'earlier') {
       empty = 'Nothing yet.';
       rows = g.handled.map((w) => rowFor('handled', { lead: h('span', 'inChip ' + w.status.toLowerCase(), w.status), title: w.title, preview: w.note ? `Your note: ${w.note}` : preview(w.handoff.summary || w.handoff.text), when: w.date }, () => {}, OwnerInbox.keyOf(w.handoff)));

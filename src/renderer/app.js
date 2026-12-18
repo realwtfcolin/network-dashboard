@@ -76,6 +76,7 @@
     ReportsUI.setData(d);
     RecentUI.setData(d);
     if (window.HistRuns) HistRuns.setData(d);
+    if (window.AgentsUI) AgentsUI.setData(d);
     Popover.setData(d, (a, b) => Graph.select(a, b));
     $('vaultPath').textContent = d.vaultPath;
     $('updated').textContent = 'updated ' + new Date().toLocaleTimeString('en-GB');

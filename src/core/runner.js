@@ -25,6 +25,12 @@ function buildRunArgs(opts, projects) {
     const kinds = Array.isArray(opts.kinds) ? opts.kinds : [];
     if (kinds.some((k) => !['lesson', 'change', 'finding'].includes(k))) throw new Error('Bad task kind.');
     if (kinds.length) t.push('--kinds', [...new Set(kinds)].join(','));
+    // Subagents tab: run the first waiting task of ONE role. Only a plain role name (letters and spaces) may pass;
+    // the caller (main-run.js) also checks it against the role notes in Claude/Agents.
+    if (opts.role != null && opts.role !== '') {
+      if (typeof opts.role !== 'string' || !/^[A-Za-z][A-Za-z ]{0,39}$/.test(opts.role)) throw new Error('Bad role name.');
+      t.push('--role', opts.role);
+    }
     return t;
   }
   const args = ['run-round.mjs', '--project', opts.project];
@@ -59,6 +65,8 @@ function buildRunArgs(opts, projects) {
 }
 
 const jobs = new Map(); // key (project name, or 'install:<project>') -> { child, kind, project, stopped }
+// pids of the jobs this dashboard started (the Subagents tab uses it to tell its own runs from outside ones).
+const jobPids = () => Array.from(jobs.values()).map((j) => j.child && j.child.pid).filter((n) => Number.isInteger(n));
 const busy = (project) => (project == null ? jobs.size > 0 : jobs.has(project) || jobs.has('install:' + project) || jobs.has('deploy:' + project) || jobs.has('publish:' + project));
 
 let lastJob = null; // the job spawnJob just created (read right after the call)
@@ -80,18 +88,20 @@ function spawnJob(kind, cmd, args, cwd, onLine, onExit, project) {
     logFile = path.join(cwd, `live-${slugOf(project)}${kind === 'deploy' ? '-deploy' : ''}.log`);
     try { fd = fs.openSync(logFile, 'w'); } catch { fd = null; }
   }
-  const child = fd != null
-    ? spawn(cmd, args, { shell: false, windowsHide: true, cwd, detached: true, stdio: ['ignore', fd, fd], env: { ...process.env, ND_LIVELOG_STDIO: '1' } })
-    : spawn(cmd, args, { shell: false, windowsHide: true, cwd });
-  if (fd != null) { try { fs.closeSync(fd); } catch {} }
+  let child;
+  try {
+    child = fd != null
+      ? spawn(cmd, args, { shell: false, windowsHide: true, cwd, detached: true, stdio: ['ignore', fd, fd], env: { ...process.env, ND_LIVELOG_STDIO: '1' } })
+      : spawn(cmd, args, { shell: false, windowsHide: true, cwd });
+  } finally { if (fd != null) { try { fs.closeSync(fd); } catch {} } }   // audit 2026-12-18: the log handle is closed even when spawn throws
   const job = { child, kind, project, stopped: false };
   jobs.set(key, job);
   lastJob = job;
   const out = lineSplit(onLine), err = lineSplit(onLine);
-  let timer = null, offset = 0;
-  const pump = () => {
-    try { const t = require('./reattach').tailLog(fs.readFileSync(logFile, 'utf8'), offset); offset = t.offset; t.lines.forEach((l) => onLine(l)); } catch {}
-  };
+  let timer = null;
+  // Audit 2026-12-18: only the new bytes are read each tick (was: the whole log file every 400 ms).
+  const nextLines = fd != null ? require('./reattach').fileTail(logFile) : null;
+  const pump = () => { try { nextLines().forEach((l) => onLine(l)); } catch {} };
   if (fd != null) { timer = setInterval(pump, 400); child.unref(); }
   else { child.stdout.on('data', (c) => out.push(c)); child.stderr.on('data', (c) => err.push(c)); }
   let done = false;
@@ -308,6 +318,8 @@ function selfTest() {
   try { buildRunArgs({ project: 'General tasks', priority: 'max' }, [...P, 'General tasks']); f.push('accepted bad task priority'); } catch {}
   if (buildRunArgs({ project: 'General tasks', kinds: ['lesson', 'finding'] }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--kinds|lesson,finding') f.push('task kinds args wrong');
   try { buildRunArgs({ project: 'General tasks', kinds: ['x & calc'] }, [...P, 'General tasks']); f.push('accepted bad task kind'); } catch {}
+  if (buildRunArgs({ project: 'General tasks', priority: 'low', role: 'Vault Librarian' }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--priority|low|--role|Vault Librarian') f.push('task role args wrong');
+  for (const r of ['Builder" & calc', 'x;y', '', 5, 'A'.repeat(60)]) { try { const a = buildRunArgs({ project: 'General tasks', role: r }, [...P, 'General tasks']); if (r !== '' && a.includes('--role')) f.push('accepted bad role ' + r); } catch {} }
   if (buildRunArgs({ project: P[0], priority: 'auto' }, P).join('|') !== `run-round.mjs|--project|${P[0]}|--priority|auto`) f.push('auto priority args wrong');
   try { buildRunArgs({ project: P[0], priority: 'max' }, P); f.push('accepted bad round priority'); } catch {}
   bad({ project: 'Nope' }, 'unknown project');
@@ -359,4 +371,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };
+module.exports = { jobPids, buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, slugOf, descendantsOf, parseProcList, selfTest };

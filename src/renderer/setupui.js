@@ -156,3 +156,4 @@ const SetupUI = (() => {
   Promise.resolve(check()).catch(() => {}).then(() => { if (!back) open(); });
   return { open, check, repaint, gate: () => gateState };
 })();
+window.SetupUI = SetupUI;   // audit 2026-12-18: obsui.js reads window.SetupUI to repaint the check icon (a top-level const is not a window property)

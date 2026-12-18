@@ -326,7 +326,7 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 @media (prefers-reduced-motion: reduce) { .node.pulse .shape, .node.lessonpulse .shape { animation: none; } }
 /* V1.2.15: Run until done look (cyan ring + "Auto" tag) and waiting-for-you state (orange). Reduced motion: static. */
 .node.autoRun .shape, .node.autoAll .shape { stroke: var(--auto-orange); stroke-width: 3; stroke-dasharray: 6 4; filter: drop-shadow(0 0 6px var(--auto-orange)); animation: autoSpin 6s linear infinite; }   /* V1.2.39: one orange dashed Auto ring */
-.node.autoWait .shape { stroke: #FF9800; stroke-width: 3; filter: drop-shadow(0 0 8px #FF9800); }
+.node.autoWait .shape { stroke: var(--warning); stroke-width: 3; filter: drop-shadow(0 0 8px var(--warning)); }
 /* V1.2.19: the Assistant glows while anything runs; a mode glows softly while it works. Restrained, static under reduced motion. */
 .node.hubGlow .shape { filter: drop-shadow(0 0 7px var(--gold)); animation: hubBreath 2.4s ease-in-out infinite; }
 .node.modeWork .shape { filter: drop-shadow(0 0 5px var(--gold-light)); transition: filter .6s ease; }
@@ -335,13 +335,13 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .node.hubGlow.autoRun .shape, .node.hubGlow.autoAll .shape { filter: drop-shadow(0 0 7px var(--auto-orange)); animation: autoSpin 6s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .node.hubGlow.autoRun .shape, .node.hubGlow.autoAll .shape { animation: none; } }
 .autoTag { fill: var(--auto-orange); font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
-.autoTag.wait { fill: #FF9800; }
+.autoTag.wait { fill: var(--warning); }
 @keyframes autoSpin { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .node.autoRun .shape, .node.autoAll .shape { animation: none; } }
-:root { --auto-orange: #FF9F1C; --auto-bg: color-mix(in srgb, var(--auto-orange) 20%, #1a0f06); }   /* V1.2.42: shared Auto run tint */
-.nowline.run:has(.autoBox) { background: var(--auto-bg); }   /* V1.2.27: shared by the Auto run button and the Right now box */
-.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; background: var(--auto-bg); }
-.autoBox.wait { border-color: #FF9800; }
+:root { --auto-orange: #FF9F1C; --auto-bg: #312B24; }   /* V1.2.47: exact shared Auto run colours (orange text/border/icon, dark brown panel) */
+/* V1.2.47: the outer Status now box keeps its normal yellowish .nowline.run tint; only the inner .autoBox gets --auto-bg */
+.autoBox { margin: 4px 0 6px; padding: 6px 8px; border: 1px solid var(--auto-orange); border-radius: 8px; font-size: 12px; background: var(--auto-bg); color: var(--auto-orange); }
+.autoBox.wait { border-color: var(--warning); }
 .autoBox .autoHead { font-weight: 700; }
 .autoBox .autoIcon { color: var(--auto-orange); margin-right: 5px; font-weight: 700; }
 .autoBox .autoTree { margin: 4px 0 6px 6px; border-left: 1px solid var(--border); }
@@ -392,7 +392,7 @@ button.nowmore { background: transparent; border: 1px solid var(--border); color
 .ckmeta .nowround { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 /* V1.2.43: timer in a fixed slot at the right end; yellow from 10 min, red from 30 min */
 .nowtimer { flex: 0 0 auto; margin-left: auto !important; padding: 1px 7px; border-radius: 6px; background: var(--raised); font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .6s, background-color .6s; }
-.nowtimer[data-lvl="1"] { color: #F5C542; background: color-mix(in srgb, #F5C542 14%, var(--raised)); }
+.nowtimer[data-lvl="1"] { color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, var(--raised)); }
 .nowtimer[data-lvl="2"] { color: #FF8A8A; background: color-mix(in srgb, #FF5A5A 18%, var(--raised)); }
 @media (prefers-reduced-motion: reduce) { .nowtimer { transition: none; } }
 .ckhead .nowsub { margin: 0; }
@@ -436,7 +436,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .kindBtn .kcnt { display: inline-block; min-width: 2.2ch; text-align: left; font-variant-numeric: tabular-nums; }
 .kindBtn.k-lesson.on { color: var(--lesson, #8ff0bd); border-color: var(--lesson, #8ff0bd); }
 .kindBtn.k-change.on { color: #ffb74d; border-color: #ffb74d; }
-.kindBtn.k-finding.on { color: #29B6F6; border-color: #29B6F6; }
+.kindBtn.k-finding.on { color: var(--tasks); border-color: var(--tasks); }
 .briefText { cursor: pointer; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .tagTitle { font-size: 13px; font-weight: 600; align-self: center; min-width: 0; flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tagRow { flex-wrap: nowrap !important; align-items: center; }
@@ -447,7 +447,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .gtAdd { margin-top: 6px; }
 .gtKinds { gap: 6px; margin-bottom: 4px; }
 .gtKind { cursor: pointer; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border, rgba(255,255,255,.18)); }
-.gtKind.on { background: rgba(41,182,246,.22); border-color: #29B6F6; }
+.gtKind.on { background: rgba(41,182,246,.22); border-color: var(--tasks); }
 .gtKind:disabled { opacity: .45; cursor: default; }
 .schedBox input[type=time] { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .schedBox label { display: inline-flex; gap: 6px; align-items: center; }
@@ -708,8 +708,52 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 /* V1.2.44: General tasks card while its Auto run loop is going */
 /* V1.2.46: General tasks card stays blue in Auto run (no orange border or brown background) */
 .card.gtAutoOn, .gtAutoOn { }
+/* V1.2.49: count badge for identical handoffs (same look as the graph waiting bubble) */
+.line.hasDup, .inRow2.hasDup { position: relative; }
+.dupBadge { position: absolute; top: 6px; right: 8px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #7FA7E6; color: var(--bg); font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; border: 1.5px solid rgba(14,15,17,.7); }
 .gtAutoProg { color: var(--auto-orange); font-weight: 700; }
 .gtAutoProg .autoIcon { margin-right: 5px; }
 #autoAllBtn.going { box-shadow: 0 0 8px var(--auto-orange); opacity: 1; }
 #autoAllNow .muted { font-size: 11px; }
 .console-needs { color: var(--auto-orange); font-weight: 700; }
+
+/* ---- Subagents tab (agentsui.js, 2026-12-18): roles, what each is doing, Deploy onto a task ---- */
+#tabs { flex-wrap: wrap; }
+#colOv > #paneAgents { flex: 1 1 0; min-height: 60px; overflow-y: auto; overflow-x: hidden; }
+#colOv > #paneAgents[hidden] { display: none; }
+@media (max-width: 1099px) { #colOv > #paneAgents { overflow: visible; flex: none; } }
+.agHead { display: flex; align-items: center; gap: 8px; }
+.agHead h2 { flex: 1 1 auto; margin: 0; }
+.agProv { font-size: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.agDeploy { padding: 8px 10px; margin-bottom: 12px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-panel); }
+.agDeploy h2 { margin-top: 0; }
+.agTask { display: block; width: 100%; box-sizing: border-box; min-height: 58px; resize: vertical; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; }
+.agTask:focus-visible, .agLevel:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.agRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.agLevelLab { font-size: 13px; }
+.agLevel { font: inherit; font-size: 13px; color: var(--text); background: var(--btn); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px 6px; }
+.agWho { flex: 1 1 120px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.agGo { font-weight: 700; }
+.agNote { font-size: 12px; margin-top: 6px; }
+.agMsg { font-size: 13px; margin-top: 6px; color: var(--gold-light); overflow-wrap: anywhere; }
+.agMsg:empty { display: none; }
+.agRuns { margin-bottom: 12px; }
+.agCard .cardRow1, .agCard .cardRow2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.agCard .cardRow2 { margin-top: 6px; }
+.agCard .cardRow2 .chip { margin: 0; }
+.agCard .name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.agAvatar { flex: none; width: 22px; height: 22px; }
+.agState { margin: 0; }
+.agState.running { background: #123d2a; color: #8ff0bd; border-color: #8ff0bd; }
+.agState.queued { background: #5a3d12; color: var(--gold-light); }
+.agCard.agRunning { border-color: var(--running); }
+.agCard.agOff { cursor: default; opacity: .75; }
+.agDoing { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 8px; font-size: 13px; background: color-mix(in srgb, var(--running) 10%, var(--raised)); border-left: 3px solid var(--running); border-radius: 4px; }
+.agDoingText { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.agDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--running); animation: agPulse 1.6s ease-in-out infinite; }
+.agTime { flex: none; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+@keyframes agPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .agDot { animation: none; } }
+.agPurpose { font-size: 12px; margin-top: 6px; }
+.agPick { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; cursor: pointer; }
+.agOff .agPick { cursor: default; }

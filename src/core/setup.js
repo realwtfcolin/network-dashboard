@@ -17,6 +17,18 @@ function tool(cmd, args) {
   return execFileSync(file, a, { stdio: 'pipe', timeout: 15000, windowsHide: true }).toString().trim().split(/\r?\n/)[0];
 }
 
+// V1.2.50: number of files waiting in the vault-root _to_delete/ (0 when missing or empty).
+function countToDelete(vault) {
+  let n = 0;
+  const walk = (d) => {
+    let list = [];
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) { if (e.isDirectory()) walk(path.join(d, e.name)); else n++; }
+  };
+  walk(path.join(vault, '_to_delete'));
+  return n;
+}
+
 function checkSetup(vault, run = tool) {
   const rows = [];
   const add = (id, label, ok, detail, fix) => rows.push({ id, label, ok: !!ok, detail: detail || '', fix: fix || null });
@@ -28,6 +40,8 @@ function checkSetup(vault, run = tool) {
   add('claudemd', 'Root CLAUDE.md', has(path.join(vault, 'CLAUDE.md')), 'CLAUDE.md');
   add('home', 'Claude Home note', has(path.join(P.BRAIN, 'Claude Home.md')), 'Claude/Claude Home.md');
   add('runround', 'Automation/run-round.mjs', has(path.join(P.AUTOMATION, 'run-round.mjs')), 'Automation/run-round.mjs');
+  const waiting = countToDelete(vault);
+  if (waiting > 0) rows.push({ id: 'todelete', label: `Waiting to delete: ${waiting} file${waiting === 1 ? '' : 's'}`, ok: true, level: 'ok', detail: '_to_delete/ (Colin empties it)', fix: null, dir: path.join(vault, '_to_delete') });
   for (const [id, label, cmd] of [['node', 'Node available', 'node'], ['claude', 'Claude Code available', 'claude']]) {
     try { add(id, label, true, run(cmd, ['--version'])); } catch (e) { add(id, label, false, `${cmd} --version failed`); }
   }
@@ -38,6 +52,22 @@ function checkSetup(vault, run = tool) {
     const ok = has(path.join(p.dir, 'node_modules'));
     add('deps:' + p.name, `${p.name}: node_modules`, ok, ok ? 'installed' : 'missing', ok ? null : 'npm-install');
   }
+  return rows;
+}
+
+// Audit 2026-12-18: same rows as checkSetup, but the two tool checks run without blocking (the old call froze the
+// window for up to 15 s per tool while `claude --version` answered).
+function toolAsync(cmd, args) {
+  const win = process.platform === 'win32';
+  return new Promise((resolve, reject) => {
+    require('child_process').execFile(win ? 'cmd.exe' : cmd, win ? ['/c', cmd, ...args] : args, { timeout: 15000, windowsHide: true }, (err, out) => (err ? reject(err) : resolve(String(out || '').trim().split(/\r?\n/)[0])));
+  });
+}
+async function checkSetupAsync(vault, runAsync = toolAsync) {
+  const rows = checkSetup(vault, () => '');
+  await Promise.all(rows.filter((r) => r.id === 'node' || r.id === 'claude').map(async (r) => {
+    try { r.detail = await runAsync(r.id, ['--version']); r.ok = true; } catch { r.ok = false; r.detail = `${r.id} --version failed`; }
+  }));
   return rows;
 }
 
@@ -66,6 +96,10 @@ function selfTest() {
     mk('Projects', 'Demo', 'node_modules');
     rows = checkSetup(tmp, ok);
     if (!row('deps:Demo') || !row('deps:Demo').ok) f.push('node_modules present not ok');
+    if (row('todelete') || countToDelete(tmp) !== 0) f.push('empty _to_delete must show nothing');
+    mk('_to_delete', 'Projects', 'X'); wr('_to_delete/a.md'); wr('_to_delete/Projects/X/b.md');
+    rows = checkSetup(tmp, ok);
+    if (countToDelete(tmp) !== 2 || !row('todelete') || row('todelete').label !== 'Waiting to delete: 2 files' || !row('todelete').dir) f.push('waiting-to-delete count');
     rows = checkSetup(tmp, () => { throw new Error('x'); });
     if (row('node').ok || row('claude').ok) f.push('failing tool reported ok');
     if (checkSetup(path.join(tmp, 'nope'), ok)[0].ok) f.push('missing vault reported ok');
@@ -78,4 +112,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { checkSetup, openClaudeArgs, selfTest };
+module.exports = { checkSetup, checkSetupAsync, openClaudeArgs, selfTest };

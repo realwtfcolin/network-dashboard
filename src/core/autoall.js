@@ -58,6 +58,12 @@
       `Suggested decision: ${nv ? 'Decline - Something was parked or stopped; check it first.' : 'Approve - Everything waiting was done.'} ` +
       `Details: Done: ${list(st.done)}. Parked: ${list(st.parked)}. Failed: ${list(st.failed)}.${st.halt ? ' Halted: ' + one(st.halt) + '.' : ''} Each project's own Run until done summary is in the Owner Inbox too. needs Colin`;
   }
+  // V1.2.49-4: true when an OPEN line with the same from, to, kind and text (date ignored) is already there.
+  const lineKey = (l) => String(l).trim().replace(/^-\s*[^|]*\|/, '').trim();
+  function hasOpen(text, line) {
+    const open = String(text).replace(/\r\n/g, '\n').split(/^## Done/m)[0] || '', k = lineKey(line);
+    return open.split('\n').some((l) => /^\s*-\s/.test(l) && lineKey(l) === k);
+  }
   // Insert a line at the end of the "## Open" section of Handoffs.md text (before the next "## " heading).
   function appendOpen(text, line) {
     const ls = String(text).split('\n'), i = ls.findIndex((l) => /^## Open\b/.test(l));
@@ -104,10 +110,11 @@
     const ap = appendOpen('# H\n\n## Open\n- a\n\n## Done\n- b', '- new');
     if (ap !== '# H\n\n## Open\n- a\n- new\n\n## Done\n- b') f.push('appendOpen ' + JSON.stringify(ap));
     if (appendOpen('no open', '- x') !== null) f.push('appendOpen without Open');
+    if (!hasOpen('## Open\n- 2026-12-17 | from A | to B | finding | T\n## Done\n', '- 2026-12-18 | from A | to B | finding | T') || hasOpen('## Open\n## Done\n- 2026-12-17 | from A | to B | finding | T\n', '- 2026-12-18 | from A | to B | finding | T') || hasOpen('## Open\n- 2026-12-17 | from A | to C | finding | T\n', '- 2026-12-18 | from A | to B | finding | T')) f.push('hasOpen');
     return f;
   }
 
-  const T = { STOPS, USAGE, plan, buttonView, taskKinds, orderText, start, next, after, needsYou, endLine, summaryLine, appendOpen, selfTest };
+  const T = { STOPS, USAGE, plan, buttonView, taskKinds, orderText, start, next, after, needsYou, endLine, summaryLine, appendOpen, hasOpen, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = T;
   else window.AutoAll = T;
 })();

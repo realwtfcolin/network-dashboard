@@ -23,7 +23,9 @@ for (const f of files) {
 }
 // Renderer art modules that also run in Node (R6a avatars).
 const artTests = [join(ROOT, 'src', 'renderer', 'art', 'avatars.js')].filter(existsSync);
-for (const f of [...walk(join(ROOT, 'src', 'core')), ...artTests]) {
+// 2026-12-18: src/services, src/providers and src/ipc are plain Node too (no Electron imports) and self-test the same way.
+const TEST_DIRS = ['core', 'services', 'providers', 'ipc'].flatMap((d) => walk(join(ROOT, 'src', d)));
+for (const f of [...TEST_DIRS, ...artTests]) {
   if (!f.endsWith('.js')) continue;
   try {
     const m = require(f);

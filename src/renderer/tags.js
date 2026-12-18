@@ -47,5 +47,13 @@ const Tags = (() => {
     return h('div', 'decBlock', h('div', 'decHead muted', 'Suggested decision'), chip, h('div', ask && ask.incomplete ? 'decReason muted' : 'decReason', reason), ...(ask && ask.incomplete ? [h('div', 'muted', 'Incomplete hand-off')] : []));
   }
 
-  return { badge, card, decisionBlock };
+  // V1.2.49-2: small round count badge for a group of identical handoffs (2 or more); `99+` above 99.
+  function countBadge(n) {
+    const b = h('span', 'dupBadge', n > 99 ? '99+' : String(n));
+    b.title = `${n} identical items`;
+    return b;
+  }
+  // Puts the badge at the right edge of a card or row (no badge for a single item).
+  function addCount(el, n) { if (n >= 2) { el.classList.add('hasDup'); el.append(countBadge(n)); } return el; }
+  return { badge, card, decisionBlock, countBadge, addCount };
 })();

@@ -4,7 +4,7 @@
 (() => {
   const GROUPS = [
     ['Tools', (id) => ['node', 'claude', 'git:git'].includes(id)],
-    ['Vault', (id) => ['vault', 'claudemd', 'home', 'runround'].includes(id)],
+    ['Vault', (id) => ['vault', 'claudemd', 'home', 'runround', 'todelete'].includes(id)],
     ['Projects', (id) => /^(deps|pgit|pgh|pgc):/.test(id)],
   ];
 

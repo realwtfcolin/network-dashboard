@@ -65,13 +65,12 @@ function sendReport(projectDir, reportFile, dateStr) {
     const rp = path.join(projectDir, 'notes', 'Reports', reportFile);
     if (!fs.existsSync(rp)) throw new Error('Report not found.');
     const ip = path.join(projectDir, 'notes', 'Inbox.md');
-    const inbox = fs.readFileSync(ip, 'utf8');
-    if (alreadySent(inbox, reportFile)) return { ok: true, already: true };
-    const next = addToNew(inbox, buildLine(dateStr, reportFile, fs.readFileSync(rp, 'utf8')));
-    const tmp = ip + '.tmp-' + process.pid;
-    fs.writeFileSync(tmp, next);
-    fs.renameSync(tmp, ip);
-    return { ok: true, already: false };
+    // Audit 2026-12-18: guarded rewrite, so a note added to the Inbox at the same moment is not lost.
+    const report = fs.readFileSync(rp, 'utf8');
+    let already = false;
+    const w = require('../services/safewrite').rewrite(ip, (inbox) => { already = alreadySent(inbox, reportFile); return already ? null : addToNew(inbox, buildLine(dateStr, reportFile, report)); });
+    if (!w.ok) throw new Error(w.error);
+    return { ok: true, already };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
 

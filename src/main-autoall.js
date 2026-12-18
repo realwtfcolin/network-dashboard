@@ -5,13 +5,15 @@ const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { paths } = require('./core/vault');
-const { appendOpen, summaryLine } = require('./core/autoall');
+const { appendOpen, hasOpen, summaryLine } = require('./core/autoall');
 
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
 function writeOnce(file, line) {
   const before = fs.statSync(file).mtimeMs;
-  const next = appendOpen(fs.readFileSync(file, 'utf8'), line);
+  const cur = fs.readFileSync(file, 'utf8');
+  if (hasOpen(cur, line)) return true;   // V1.2.49-4: an identical open line is already there
+  const next = appendOpen(cur, line);
   if (next == null) throw new Error('Handoffs.md has no "## Open" section.');
   if (fs.statSync(file).mtimeMs !== before) return false;
   const tmp = file + '.tmp-dashboard';

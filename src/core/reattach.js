@@ -25,6 +25,28 @@ function tailLog(text, offset) {
   return { lines, offset: end };
 }
 
+// Audit 2026-12-18: reads only the bytes added since the last call. The callers used to re-read the WHOLE live log
+// every 400-500 ms for as long as a run lasted (minutes of work on a long run-until-done log). Returns a function
+// that gives the new complete lines; a partial last line waits for its newline; a shrunk file restarts from 0.
+function fileTail(file) {
+  const fs = require('fs');
+  const dec = new (require('string_decoder').StringDecoder)('utf8');
+  let pos = 0, rest = '';
+  return () => {
+    let size;
+    try { size = fs.statSync(file).size; } catch { return []; }
+    if (size < pos) { pos = 0; rest = ''; }
+    if (size === pos) return [];
+    const len = Math.min(size - pos, 4 * 1024 * 1024), buf = Buffer.alloc(len);
+    let fd = null, n = 0;
+    try { fd = fs.openSync(file, 'r'); n = fs.readSync(fd, buf, 0, len, pos); } catch { return []; } finally { if (fd != null) { try { fs.closeSync(fd); } catch {} } }
+    pos += n;
+    const parts = (rest + dec.write(buf.subarray(0, n))).split(/\r?\n/);
+    rest = parts.pop();
+    return parts.length > MAX_LINES ? parts.slice(-MAX_LINES) : parts;
+  };
+}
+
 // 'running' (pid alive: replay and tail), 'finished' (dead pid and a report exists: show it), 'stale' (dead pid, nothing else), 'none'.
 function reattachState(lock, pidAlive, newestReport) {
   if (!lock) return { state: 'none' };
@@ -53,8 +75,22 @@ function selfTest() {
   if (reattachState(l, false, 'r.md').state !== 'finished') f.push('state dead+report');
   if (reattachState(l, false, null).state !== 'stale') f.push('state dead');
   if (reattachState(null, false, null).state !== 'none') f.push('state no lock');
+  try {
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nd-tail-')), file = path.join(dir, 'live.log');
+    const next = fileTail(file);
+    if (next().length) f.push('fileTail on a missing file');
+    fs.writeFileSync(file, 'a\r\nb\npar');
+    if (next().join() !== 'a,b') f.push('fileTail first lines');
+    if (next().length) f.push('fileTail repeated lines');
+    fs.appendFileSync(file, 't\nc\n');
+    if (next().join() !== 'part,c') f.push('fileTail partial line');
+    fs.writeFileSync(file, 'new\n');
+    if (next().join() !== 'new') f.push('fileTail after the file shrank');
+    fs.rmSync(dir, { recursive: true, force: true });
+  } catch (e) { f.push('fileTail threw ' + e.message); }
   if (!/^Reattached to the run in progress \(started \d\d:\d\d [AP]M\)$/.test(reattachedLine(l))) f.push('line text ' + reattachedLine(l));
   return f;
 }
 
-module.exports = { readLock, tailLog, reattachState, reattachedLine, selfTest };
+module.exports = { readLock, tailLog, fileTail, reattachState, reattachedLine, selfTest };

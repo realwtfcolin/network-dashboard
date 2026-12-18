@@ -30,7 +30,7 @@
     if (!ok && !x.error && x.code === 3) { st.halt = 'a task needs you'; st.parked.push('General tasks'); return st; }
     if (!ok) { st.fails++; if (st.fails >= MAX_FAILS) { st.halt = `${MAX_FAILS} tasks in a row failed`; st.failed.push('General tasks'); } return st; }
     st.fails = 0;
-    if (x.before != null && x.after != null && x.after >= x.before) { st.halt = 'a task did not finish'; if (!st.parked.includes('General tasks')) st.parked.push('General tasks'); return st; }
+    // The one-task run exits 0 only after it moved THAT task to Done, so the waiting count is no test: finished tasks and the Auto run summary post new handoff tasks into the queue, which kept the count level and falsely stopped every run.
     st.done++;
     return st;
   }
@@ -60,7 +60,7 @@
     after(st, { code: 0, before: 5, after: 4 }); after(st, { code: 1 }); if (!next(st, 4)) f.push('failure counter must reset');
     after(st, { code: 1 }); if (next(st, 4) || !/in a row/.test(st.halt) || endLine(st) !== 'Stopped: needs you') f.push('two failures stop');
     // Stuck task, needs-you exit, usage and Stop all end the loop and never read as OK.
-    st = start(2, 25); after(st, { code: 0, before: 2, after: 2 }); if (next(st, 2) || !st.parked.length || endLine(st) !== 'Stopped: needs you') f.push('stuck task parks');
+    st = start(2, 25); after(st, { code: 0, before: 2, after: 2 }); if (!next(st, 2) || st.done !== 1 || st.parked.length) f.push('new handoffs queued by a finished task must not halt');
     st = start(2, 25); after(st, { code: 3 }); if (next(st, 2) || !st.parked.length) f.push('needs-you exit parks');
     st = start(2, 25); after(st, { code: 3, usage: true, usageText: 'log a usage reading' }); if (next(st, 2) || !/^usage/.test(st.halt)) f.push('usage halts');
     st = start(2, 25); after(st, { stopped: true }); if (next(st, 2) || st.halt !== 'stopped by you') f.push('stop halts');

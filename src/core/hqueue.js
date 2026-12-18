@@ -42,6 +42,19 @@
     if (!m) return [];
     return m[1].split('\n').filter((l) => { const x = l.match(MARK); return /^\s*-\s+/.test(l) && x && !live.has(x[2]); });
   }
+  // V1.2.49-1: identical handoffs (same kind, from, to, text; marker and dates ignored) become one group.
+  const dupKey = (h) => kindOf(h) + '|' + one(h.from) + '|' + one(h.to) + '|' + one(h.text).replace(/\[hq [a-z]+ [a-z0-9]+\]/g, '').replace(/\b\d{4}-\d{2}-\d{2}\b/g, '').replace(/\s+/g, ' ').trim();
+  const badgeText = (n) => (n > 99 ? '99+' : String(n));
+  function groupDupes(handoffs) {
+    const map = new Map(), out = [];
+    for (const h of Array.isArray(handoffs) ? handoffs : []) {
+      const k = dupKey(h);
+      let g = map.get(k);
+      if (!g) { g = { first: h, count: 0, items: [] }; map.set(k, g); out.push(g); }
+      g.count++; g.items.push(h);
+    }
+    return out;
+  }
   const countKinds = (tasks) => { const c = { lesson: 0, change: 0, finding: 0 }; for (const t of tasks || []) { const k = kindOfTask(t.text); if (c[k] != null) c[k]++; } return c; };
   // Toggled kinds that still have waiting tasks; empty means "oldest task of any kind".
   const activeKinds = (on, counts) => KINDS.filter((k) => (on || []).includes(k) && (counts || {})[k] > 0);
@@ -76,6 +89,16 @@
     const tasks = [{ text: 'manual task' }, ...q.map((t) => ({ text: t.text }))];
     const c = countKinds(tasks);
     if (c.lesson !== 1 || c.change !== 1 || c.finding !== 2) f.push('counts');
+    if (hs.filter((h) => h.status === 'open').length !== 6) f.push('open handoff count');   // V1.2.48-4
+    if (countKinds([]).change !== 0) f.push('empty counts');
+    // V1.2.49-1: duplicate grouping and the capped badge
+    const rep = (n, o) => Array.from({ length: n }, (_, i) => H({ text: 'Same', ...o, date: '2026-12-' + String(10 + (i % 9)) }));
+    for (const [n, want] of [[1, '1'], [2, '2'], [99, '99'], [100, '99+']]) {
+      const g = groupDupes(rep(n));
+      if (g.length !== 1 || g[0].count !== n || badgeText(g[0].count) !== want || g[0].first !== g[0].items[0]) f.push('group of ' + n);
+    }
+    if (groupDupes([H({ tag: 'lesson' }), H({ tag: 'change' }), H({ tag: 'finding' })]).length !== 3) f.push('kinds merged');
+    if (groupDupes([H({ text: 'A [hq change abc]' }), H({ text: 'A' })]).length !== 1 || groupDupes([H({ to: 'X' }), H()]).length !== 2) f.push('group key');
     if (pickIndex(tasks, []) !== 0 || pickIndex([], []) !== -1) f.push('none toggled takes oldest');
     if (pickIndex(tasks, ['finding']) !== 3 || pickIndex(tasks, ['lesson', 'change']) !== 1) f.push('kind order');
     if (pickIndex(tasks, ['lesson'], { lesson: 0 }) !== 0) f.push('empty toggle falls back to oldest');
@@ -86,6 +109,6 @@
     return f;
   }
 
-  const api = { KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
+  const api = { KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HQueue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

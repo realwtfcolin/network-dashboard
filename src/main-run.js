@@ -3,13 +3,15 @@
 const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { loadVault, paths } = require('./core/vault');
+const { paths } = require('./core/vault');
+const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault (see services/vaultstore.js)
+const bus = require('./services/bus');
 const runner = require('./core/runner');
 const priority = require('./core/priority');
 const { parseLine } = require('./core/logparse');
 
 function register(getWin, getVault) {
-  const send = (ch, msg) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
+  const send = (ch, msg) => { bus.emit(ch, msg); const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
   const projects = () => loadVault(getVault()).projects;
   const names = () => projects().map((p) => p.name);
   const A = () => paths(getVault()).AUTOMATION;
@@ -22,19 +24,26 @@ function register(getWin, getVault) {
     const isTask = !!(raw && raw.project === 'General tasks');
     // V1.2.8 Run until done: pass the learned 5-hour points per dollar so the script can estimate usage between readings.
     const untilDone = !isTask && !!(raw && raw.untilDone);
+    // Subagents tab: a General tasks run may name ONE role; it must be a role note that exists right now.
+    let taskRole;
+    if (isTask && raw.role != null && raw.role !== '') {
+      const hit = v.agents.find((a) => a.title === raw.role);
+      if (!hit) throw new Error('Unknown role.');
+      taskRole = hit.title;
+    }
     const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
-      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [] } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
+      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
     const project = opts.project;
-    const pid = runner.startRun(opts, names(),A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project, dryRun: !!opts.dryRun }));
+    const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project, dryRun: !!opts.dryRun }));
     return { ok: true, pid };
   }));
   // Deploy: fixed script, only a discovered project name; the confirm happens in the renderer.
   ipcMain.handle('deploy:start', (_e, project) => safe(() => {
     const p = projects().find((x) => x.name === project);
     if (!p || !p.deploy) throw new Error('This project has no Deploy setting.');
-    if (p.running) throw new Error('A round is running for this project.');
+    if (p.running || runner.busy(project)) throw new Error('A round is running for this project.');   // busy(): also a run this dashboard started a moment ago
     const pid = runner.startDeploy(project, names(), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project }));
     return { ok: true, pid };
   }));
@@ -43,7 +52,7 @@ function register(getWin, getVault) {
     const all = projects(), p = all.find((x) => x.name === project);
     if (!p || !p.publish || !p.publish.can) throw new Error('This project has no Netlify setup.');
     if (p.deploy) throw new Error('This project uses the Deploy button.');
-    if (p.running || p.deploying) throw new Error('A round or deploy is running for this project.');
+    if (p.running || p.deploying || runner.busy(project)) throw new Error('A round or deploy is running for this project.');
     const pid = runner.startPublish(project, all.map((x) => ({ name: x.name, dir: x.dir })), (line) => send('run:line', { line, project, event: null }), (r) => send('run:exit', { ...r, project }));
     return { ok: true, pid };
   }));
@@ -52,7 +61,7 @@ function register(getWin, getVault) {
     const all = projects(), p = all.find((x) => x.name === project);
     if (!p || !p.publish || !p.publish.can) throw new Error('This project has no Netlify setup.');
     if (p.deploy) throw new Error('This project uses the Deploy button.');
-    if (p.running || p.deploying) throw new Error('A round or deploy is running for this project.');
+    if (p.running || p.deploying || runner.busy(project)) throw new Error('A round or deploy is running for this project.');
     const ss = require('./core/sitestate'), info = all.map((x) => ({ name: x.name, dir: x.dir }));
     const line = (l) => send('run:line', { line: l, project, event: null });
     const exit = (r) => {

@@ -159,4 +159,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { LEVELS, overridesFor, describe, isLevel, migrate, recommendedPriority, guessPriority, suggest, autoPlan, autoCaption, selfTest };
+module.exports = { LEVELS, effective, overridesFor, describe, isLevel, migrate, recommendedPriority, guessPriority, suggest, autoPlan, autoCaption, selfTest };

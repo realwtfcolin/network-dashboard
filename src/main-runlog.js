@@ -3,7 +3,7 @@
 const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { loadVault } = require('./core/vault');
+const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault
 const reports = require('./core/reports');
 const RunLog = require('./core/runlog');
 const RunSummary = require('./core/runsummary');

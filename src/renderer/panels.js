@@ -83,7 +83,9 @@ const Panels = (() => {
     const box = document.getElementById('overview');
     box.replaceChildren();
     // V1.0.7: needs-Colin items live in the Owner Inbox (top bar); the Overview lists only the rest.
-    const open = data.handoffs.filter((x) => x.status === 'open' && !x.needsColin);
+    // V1.2.49-2: identical handoffs show as one row with a count badge; the filter counts count each group once.
+    const groups = HQueue.groupDupes(data.handoffs.filter((x) => x.status === 'open' && !x.needsColin));
+    const open = groups.map((g) => g.first), countOf = new Map(groups.map((g) => [g.first, g.count]));
     const nb = document.getElementById('needBanner');
     nb.hidden = true; nb.replaceChildren();
     const nProj = data.projects.filter((p) => !p.general && p.name !== 'Central Information Network').length;
@@ -107,7 +109,7 @@ const Panels = (() => {
     if (!shown.length) box.append(h('div', 'muted', filter === 'all' ? 'None.' : `No ${KINDS.find((k) => k[0] === filter)[2]} waiting.`));
     for (const x of shown) {
       // V1.2.34-4: no per-handoff Run <Role> button; these lines queue as General tasks by themselves.
-      box.append(Tags.card(x, data.config.COLORS, (a, b) => onPick(a, b)));
+      box.append(Tags.addCount(Tags.card(x, data.config.COLORS, (a, b) => onPick(a, b)), countOf.get(x) || 1));
     }
   }
 

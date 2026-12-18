@@ -2,7 +2,9 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { findVault, loadVault, isVault, paths } = require('./src/core/vault');
+const { findVault, isVault, paths } = require('./src/core/vault');
+const store = require('./src/services/vaultstore');   // the one shared copy of the parsed vault
+const bus = require('./src/services/bus');             // main-process events (vault:changed, run:line, run:exit, providers:changed)
 const { CONFIG } = require('./src/core/config');
 const { buildNow, splitNow, lessonsOpen } = require('./src/core/now');
 const priority = require('./src/core/priority');
@@ -15,9 +17,16 @@ let watchers = [];
 let timer = null;
 let lastData = null;
 
+// Audit 2026-12-18: settings.json goes through services/jsonstore.js: written to a temp file then renamed, read once
+// per change, and a file that cannot be parsed is kept as a .corrupt copy instead of being replaced by {} (which
+// used to wipe the saved vault path, node positions and priorities on the next save).
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
-const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) || {}; } catch { return {}; } };
-const writeSettings = (s) => { try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); } catch {} };
+let settingsStore = null;
+const settings = () => settingsStore || (settingsStore = require('./src/services/jsonstore').createStore(settingsFile()));
+const readSettings = () => settings().read();
+const writeSettings = (s) => { settings().write(s); };
+// Every "the vault changed" signal passes here: drop the shared copy, tell the bus, tell the window.
+const notifyChanged = () => { store.invalidate(); bus.emit('vault:changed'); if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); };
 
 async function ensureVault() {
   const s = readSettings();
@@ -40,12 +49,12 @@ function closeWatchers() {
 function setupWatchers(data) {
   closeWatchers();
   const P = paths(data.vaultPath);
-  const dirs = [P.AGENTS, P.AUTOMATION];
+  const dirs = [P.AGENTS, P.AUTOMATION, path.join(P.BRAIN, 'notes')];   // V1.2.48-1: notes holds Tasks.md and Task Log.md
   for (const p of data.projects) dirs.push(p.dir, path.join(p.dir, 'notes'), path.join(p.dir, 'notes', 'Reports'));
   const fire = () => {
     clearTimeout(timer);
     // Saves can land late: wait for the debounce, then the renderer re-reads.
-    timer = setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); }, CONFIG.DEBOUNCE_MS);
+    timer = setTimeout(notifyChanged, CONFIG.DEBOUNCE_MS);
   };
   for (const d of dirs) {
     try { watchers.push(fs.watch(d, { persistent: false }, fire)); } catch {}
@@ -80,7 +89,7 @@ function startPoll() {
     let s; try { s = signature(vaultPath); } catch { return; }
     if (lastSig != null && s !== lastSig) {
       clearTimeout(timer);
-      timer = setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); }, CONFIG.DEBOUNCE_MS);
+      timer = setTimeout(notifyChanged, CONFIG.DEBOUNCE_MS);
     }
     lastSig = s;
   }, CONFIG.REFRESH_POLL_MS);
@@ -90,18 +99,20 @@ ipcMain.handle('vault:load', async () => {
   try {
     const v = await ensureVault();
     if (!v) return { error: 'No vault folder chosen.' };
-    let data = loadVault(v);
+    let data = store.fresh(v);   // a full load always re-reads the vault and becomes the shared copy
     // V1.2.34-1: open handoffs (not needing Colin) become waiting General tasks; reload when Tasks.md changed.
-    if (require('./src/main-tasks').syncHandoffs(v, data).changed) data = loadVault(v);
-    data.positions = readSettings().positions || {};
-    data.panels = readSettings().panels || {};
-    data.layout = require('./src/core/layout').cleanSaved(readSettings().layout);
-    data.alert = readSettings().alert || { sound: true, volume: 60 };
-    const pr = readSettings().priorities || {}, role = (t) => data.agents.find((a) => a.title === t);
+    if (require('./src/main-tasks').syncHandoffs(v, data).changed) data = store.fresh(v);
+    const saved = readSettings();
+    data.positions = saved.positions || {};
+    data.panels = saved.panels || {};
+    data.layout = require('./src/core/layout').cleanSaved(saved.layout);
+    data.alert = saved.alert || { sound: true, volume: 60 };
+    const pr = saved.priorities || {}, role = (t) => data.agents.find((a) => a.title === t);
     data.priorities = {};
     for (const p of data.projects) data.priorities[p.name] = priority.migrate(pr[p.name]);
     data.priorityLevels = Object.entries(priority.LEVELS).map(([id, l]) => ({ id, ...l, describe: priority.describe(id, data.priorityTable, role('Project Manager'), role('Builder')) }));
-    data.config = { COLORS: CONFIG.COLORS, GRAPH: CONFIG.GRAPH, DOT_MS: CONFIG.DOT_MS, CAPS: CONFIG.CAPS, CONSOLE_MAX_LINES: CONFIG.CONSOLE_MAX_LINES, NOW_REFRESH_MS: CONFIG.NOW_REFRESH_MS, STOP_WAIT_MS: CONFIG.STOP_WAIT_MS };
+    data.config = { COLORS: CONFIG.COLORS, GRAPH: CONFIG.GRAPH, DOT_MS: CONFIG.DOT_MS, CAPS: CONFIG.CAPS, CONSOLE_MAX_LINES: CONFIG.CONSOLE_MAX_LINES, NOW_REFRESH_MS: CONFIG.NOW_REFRESH_MS, STOP_WAIT_MS: CONFIG.STOP_WAIT_MS,
+      GIT_LIMITS: CONFIG.GIT_LIMITS, TIMER_LIMITS: CONFIG.TIMER_LIMITS };   // audit 2026-12-18: app.js reads both; they were never sent, so the tunable limits in config.js had no effect
     // A Project Manager to Vault Librarian lesson that left Open means the Librarian filed it: remember when (shown for 10 s).
     const prevLessons = lastData ? lessonsOpen(lastData.handoffs) : -1;
     data.lessonFiledAt = prevLessons > lessonsOpen(data.handoffs) ? Date.now() : (lastData && lastData.lessonFiledAt) || 0;
@@ -114,6 +125,18 @@ ipcMain.handle('vault:load', async () => {
   } catch (e) { return { error: String(e && e.message || e) }; }
 });
 
+// Audit 2026-12-18: TWEAKS.md (hundreds of KB) is re-read only when it changed, not on every "Right now" refresh.
+const tweaksCache = new Map();   // file -> { key, text }
+function tweaksText(file) {
+  try {
+    const s = fs.statSync(file), key = `${s.mtimeMs}:${s.size}`, c = tweaksCache.get(file);
+    if (c && c.key === key) return c.text;
+    const text = fs.readFileSync(file, 'utf8');
+    tweaksCache.set(file, { key, text });
+    return text;
+  } catch { tweaksCache.delete(file); return null; }
+}
+
 // "Right now" lines: built from the last loaded vault data and the live run state sent by the renderer.
 ipcMain.handle('now:build', (_e, live) => {
   try {
@@ -122,7 +145,7 @@ ipcMain.handle('now:build', (_e, live) => {
     for (const l of r.status) {
       if (l.kind !== 'run' || !l.project || !lastData) continue;
       const p = lastData.projects.find((x) => x.name === l.project);
-      if (p && p.dir) { try { l.tweaks = fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'); } catch {} }
+      if (p && p.dir) { const t = tweaksText(path.join(p.dir, 'TWEAKS.md')); if (t != null) l.tweaks = t; }
     }
     return r;
   } catch { return { status: [], history: [] }; }
@@ -131,7 +154,7 @@ ipcMain.handle('now:build', (_e, live) => {
 ipcMain.on('vault:savePositions', (_e, pos) => {
   if (!pos || typeof pos !== 'object') return;
   const clean = {};
-  for (const [k, v] of Object.entries(pos)) if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) clean[String(k)] = { x: v.x, y: v.y };
+  for (const [k, v] of Object.entries(pos).slice(0, 1000)) if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) clean[String(k).slice(0, 200)] = { x: v.x, y: v.y };
   writeSettings({ ...readSettings(), positions: clean });
 });
 
@@ -147,6 +170,7 @@ ipcMain.handle('vault:choose', async () => {
   if (r.canceled || !r.filePaths[0] || !isVault(r.filePaths[0])) return { ok: false };
   vaultPath = r.filePaths[0];
   writeSettings({ ...readSettings(), vault: vaultPath });
+  store.invalidate();
   return { ok: true };
 });
 
@@ -188,6 +212,17 @@ function createWindow() {
   win.on('focus', () => win.flashFrame(false));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // Audit 2026-12-18: if the window's page crashes, load it again (at most 3 times a minute) instead of leaving a blank window.
+  let crashes = [], closing = false;
+  win.on('close', () => { closing = true; });
+  win.webContents.on('render-process-gone', (_e, details) => {
+    if (closing || !win || win.isDestroyed() || (details && details.reason === 'clean-exit')) return;
+    const now = Date.now();
+    crashes = crashes.filter((t) => now - t < 60000);
+    if (crashes.length >= 3) return;
+    crashes.push(now);
+    try { win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html')); } catch {}
+  });
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
   if (sw.maximized) win.maximize();
   let bt = null;
@@ -196,15 +231,33 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-require('./src/main-run').register(() => win, () => vaultPath);
-require('./src/main-reattach').register(() => win, () => vaultPath);
-require('./src/main-setup').register(() => win, () => vaultPath);
-require('./src/main-tasks').register(() => win, () => vaultPath);
-require('./src/main-runlog').register(() => win, () => vaultPath);
-require('./src/main-usage').register(() => win, () => vaultPath);
-require('./src/main-handoff').register(() => vaultPath, () => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); });
-require('./src/main-autoall').register(() => vaultPath, () => { if (win && !win.isDestroyed()) win.webContents.send('vault:changed'); });   // V1.2.35
-app.whenReady().then(createWindow);
-const closeAll = () => { try { require('./src/core/runner').stopRun(); } catch {} closeWatchers(); clearInterval(liveTimer); liveTimer = null; clearInterval(pollTimer); pollTimer = null; };
+// Audit 2026-12-18: the startup "Check status" asks before the first vault:load has set vaultPath, so it reported
+// "Vault found: not found" on every start. Handlers now find the vault themselves (no dialog) when it is not set yet.
+function currentVault() {
+  if (vaultPath) return vaultPath;
+  try { vaultPath = findVault(__dirname, readSettings().vault) || null; } catch { /* settings not readable yet */ }
+  return vaultPath;
+}
+require('./src/main-run').register(() => win, currentVault);
+require('./src/main-reattach').register(() => win, currentVault);
+require('./src/main-setup').register(() => win, currentVault);
+require('./src/main-tasks').register(() => win, currentVault);
+require('./src/main-runlog').register(() => win, currentVault);
+require('./src/main-usage').register(() => win, currentVault);
+require('./src/main-handoff').register(currentVault, notifyChanged);
+require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
+require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
+// Audit 2026-12-18: one dashboard at a time. A second copy used to write the same settings.json and tail the same
+// runs; now starting it again just brings the open window to the front.
+const firstInstance = app.requestSingleInstanceLock();
+if (!firstInstance) app.quit();
+else {
+  app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.whenReady().then(createWindow);
+}
+// Rounds, tasks and deploys are started detached ON PURPOSE and keep running after the dashboard closes (they are
+// picked up again by run:reattach). Quitting only stops the dashboard's own watchers and timers.
+// (The old line here called runner.stopRun() with no project, which never matched a job: it did nothing.)
+const closeAll = () => { closeWatchers(); clearInterval(liveTimer); liveTimer = null; clearInterval(pollTimer); pollTimer = null; try { require('./src/main-reattach').stopAll(); } catch {} };
 app.on('before-quit', closeAll);
 app.on('window-all-closed', () => { closeAll(); app.quit(); });

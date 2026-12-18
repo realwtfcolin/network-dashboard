@@ -34,10 +34,11 @@
 </main>
 <div id="rightCol">
 <aside id="right">
-  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="tabHistory" class="tab">History</button><button id="settingsBtn" title="Settings" aria-label="Settings"></button></div>
+  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="tabHistory" class="tab">History</button><button id="tabAgents" class="tab" title="Roles, what each is doing, and Deploy">Subagents</button><button id="settingsBtn" title="Settings" aria-label="Settings"></button></div>
   <div id="paneMain"><div id="needBanner" hidden></div><div id="overview"></div></div>
   <div id="paneReports" hidden></div>
   <div id="paneHistory" hidden><div id="histBox"></div></div>
+  <div id="paneAgents" hidden></div>
   </section>
   <section id="colSt"><div id="autoAllNow" hidden></div><div id="now"></div></section>
 </aside>
@@ -47,7 +48,7 @@
 </section>
 </div>
 <div id="hLeft" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Projects panel" title="Drag to resize. Double-click to reset."></div><div id="hRight" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize right panel" title="Drag to resize. Double-click to reset."></div><div id="hSplit" class="handle hx" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize Overview and Status columns" title="Drag to resize. Double-click to reset."></div><div id="hConsole"class="handle hy" tabindex="0" role="separator" aria-orientation="horizontal" aria-label="Resize console" title="Drag to resize. Double-click to reset."></div>
-<div id="settingsModal" class="ovl" hidden><div class="modal"><h3>Settings</h3><div class="muted">Vault folder</div><div id="settingsVault"></div><div class="settingsRow"><label><input type="checkbox" id="alertOn" checked> Play a sound when a run finishes</label></div><div class="settingsRow"><label>Volume <input type="range" id="alertVol" min="0" max="100" value="60"></label> <button id="alertTest">Test sound</button></div><div class="settingsRow"><button id="layoutReset">Reset layout</button></div><div class="modalBtns"><button id="settingsChoose">Change vault folder...</button><button id="settingsClose">Close</button></div></div></div>
+<div id="settingsModal" class="ovl" hidden><div class="modal"><h3>Settings</h3><div class="muted">Vault folder</div><div id="settingsVault"></div><div class="settingsRow"><label><input type="checkbox" id="alertOn" checked> Play a sound when a run finishes</label></div><div class="settingsRow"><label>Volume <input type="range" id="alertVol" min="0" max="100" value="60"></label> <button id="alertTest">Test sound</button></div><div class="settingsRow"><button id="layoutReset">Reset layout</button></div><div class="settingsRow muted" id="settingsProviders" title="Agent providers"></div><div class="modalBtns"><button id="settingsChoose">Change vault folder...</button><button id="settingsClose">Close</button></div></div></div>
 <script src="art/avatars.js"></script>
 <script src="nodeart.js"></script>
 <script src="../core/layout.js"></script>
@@ -78,6 +79,7 @@
 <script src="../core/gate.js"></script>
 <script src="../core/fixhelp.js"></script>
 <script src="../core/nothing.js"></script>
+<script src="../core/exitword.js"></script>
 <script src="../core/bannerart.js"></script>
 <script src="../core/runsummary.js"></script>
 <script src="../core/handoffrun.js"></script>
@@ -113,6 +115,7 @@
 <script src="obsui.js"></script>
 <script src="setupui.js"></script>
 <script src="handoffsui.js"></script>
+<script src="agentsui.js"></script>
 <script src="reportsui.js"></script>
 <script src="alert.js"></script>
 <script src="../core/splitdrag.js"></script>

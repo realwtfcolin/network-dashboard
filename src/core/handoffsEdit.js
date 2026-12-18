@@ -12,34 +12,35 @@ function split(fileText) {
 const join = (rows) => rows.map((r) => r.text + r.eol).join('');
 const headingOf = (t) => { const m = t.match(/^##\s+(.+?)\s*$/); return m ? m[1] : null; };
 
+// V1.2.49-3: every Open line identical to `line` (the date is ignored) is returned, so a grouped row closes all its duplicates.
+const sameKey = (t) => String(t).trim().replace(/^-\s*[^|]*\|/, '').trim();
 function find(rows, line, name) {
-  let inSec = false, hit = -1, count = 0;
+  let inSec = false;
+  const hits = [];
   rows.forEach((r, i) => {
     const hd = headingOf(r.text);
     if (hd !== null) inSec = hd === name;
-    else if (inSec && r.text.trim() === String(line).trim()) { hit = i; count++; }
+    else if (inSec && (r.text.trim() === String(line).trim() || sameKey(r.text) === sameKey(line))) hits.push(i);
   });
-  if (count !== 1) throw new Error(count ? 'That handoff line appears more than once.' : 'That handoff line was not found under Open. It may have changed; reload and try again.');
-  return hit;
+  if (!hits.length) throw new Error('That handoff line was not found under Open. It may have changed; reload and try again.');
+  return hits;
 }
 
 function approveLine(fileText, line, dateStr, note) {
-  const rows = split(fileText), i = find(rows, line, 'Open');
-  const t = rows[i].text;
-  if (!/needs Colin/i.test(t)) throw new Error('That line is not waiting for Colin: it has no "needs Colin" marker, so there is nothing to approve.');
+  const rows = split(fileText), hits = find(rows, line, 'Open');
+  if (!hits.every((i) => /needs Colin/i.test(rows[i].text))) throw new Error('That line is not waiting for Colin: it has no "needs Colin" marker, so there is nothing to approve.');
   const n = cleanNote(note);
-  rows[i].text = t.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |').replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
+  for (const i of hits) rows[i].text = rows[i].text.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |').replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
   return join(rows);
 }
 
 function declineLine(fileText, line, dateStr, note) {
-  const rows = split(fileText), i = find(rows, line, 'Open');
-  const t = rows[i].text;
-  if (!/needs Colin/i.test(t)) throw new Error('That line is not waiting for Colin.');
+  const rows = split(fileText), hits = find(rows, line, 'Open');
+  if (!hits.every((i) => /needs Colin/i.test(rows[i].text))) throw new Error('That line is not waiting for Colin.');
   const n = cleanNote(note);
-  const eol = rows[i].eol || (/\r\n/.test(fileText) ? '\r\n' : '\n');
-  const newText = t.replace(/\s*needs Colin\.?/i, '') .replace(/\s+$/, '') + ` Declined by Colin ${dateStr}.` + (n ? ` Colin says: ${n}` : '');
-  rows.splice(i, 1);
+  const eol = rows[hits[0]].eol || (/\r\n/.test(fileText) ? '\r\n' : '\n');
+  const newTexts = hits.map((i) => rows[i].text.replace(/\s*needs Colin\.?/i, '').replace(/\s+$/, '') + ` Declined by Colin ${dateStr}.` + (n ? ` Colin says: ${n}` : ''));
+  for (const i of [...hits].reverse()) rows.splice(i, 1);
   let doneAt = -1;
   rows.forEach((r, k) => { if (headingOf(r.text) === 'Done') doneAt = k; });
   if (doneAt < 0) throw new Error('No Done section in Handoffs.md.');
@@ -49,7 +50,9 @@ function declineLine(fileText, line, dateStr, note) {
   let at = doneAt + 1;
   for (let k = doneAt + 1; k < end; k++) if (rows[k].text.trim()) at = k + 1;
   if (at > 0 && !rows[at - 1].eol) rows[at - 1].eol = eol;
-  rows.splice(at, 0, { text: newText, eol: at >= rows.length ? '' : eol });
+  const atEnd = at >= rows.length;
+  rows.splice(at, 0, ...newTexts.map((t) => ({ text: t, eol })));
+  if (atEnd) rows[rows.length - 1].eol = '';
   return join(rows);
 }
 
@@ -75,7 +78,13 @@ function check() {
     if (eol === '\r\n' && /[^\r]\n/.test(d)) throw new Error('decline broke CRLF');
     if (!d.split('## Done')[1].includes(D)) throw new Error('decline lost Done line');
     try { approveLine(txt, '- not there', '2026-12-17'); throw new Error('missing line accepted'); } catch (e) { if (e.message === 'missing line accepted') throw e; }
-    try { approveLine(txt.replace(L2, L1), L1, '2026-12-17'); throw new Error('duplicate accepted'); } catch (e) { if (e.message === 'duplicate accepted') throw e; }
+    // V1.2.49-3: identical lines (even with another date) all close together
+    const L1b = L1.replace('2026-12-16', '2026-12-14'), dup = txt.replace(L2, L1b + eol + L1);
+    const da = approveLine(dup, L1, '2026-12-17');
+    if (/needs Colin/.test(da) || da.split('APPROVED by Colin').length !== 4) throw new Error('duplicates not all approved');
+    const dd = declineLine(dup, L1, '2026-12-17');
+    if (/needs Colin/.test(dd) || dd.split('Declined by Colin').length !== 4 || dd.split('## Done')[0].includes('to Colin')) throw new Error('duplicates not all declined');
+    if (dd.split(eol).length !== dup.split(eol).length) throw new Error('decline duplicates changed line count');
   }
   const LP = '- 2026-12-17 | from Builder | to Project Manager | change | Do it. needs Colin';
   const ap = approveLine(['## Open', LP, '', '## Done', ''].join('\n'), LP, '2026-12-17');

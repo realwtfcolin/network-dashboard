@@ -4,7 +4,7 @@ const { ipcMain, shell, clipboard } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
-const { loadVault } = require('./core/vault');
+const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault
 const runner = require('./core/runner');
 const setup = require('./core/setup');
 const reports = require('./core/reports');
@@ -31,8 +31,26 @@ function register(getWin, getVault) {
   const send = (ch, msg) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
   const projects = () => loadVault(getVault()).projects;
+  // Audit 2026-12-18: path checks shared by every handler that takes a folder from the window.
+  //  insideVault: an existing FOLDER inside the vault (a file path would make shell.openPath run it).
+  //  projectDir: one of the discovered project folders, and nothing else (git and Claude Code only ever act there).
+  const same = (a, b) => { const n = (p) => path.resolve(String(p || '')).replace(/[\\/]+$/, ''); return process.platform === 'win32' ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b); };
+  const insideVault = (dir) => {
+    const vault = getVault(), d = typeof dir === 'string' ? path.resolve(dir) : '';
+    const rel = vault && d ? path.relative(vault, d) : '..';
+    if (!d || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
+    let st = null; try { st = fs.statSync(d); } catch { /* missing */ }
+    if (!st || !st.isDirectory()) throw new Error('That is not a folder.');
+    return d;
+  };
+  const projectDir = (dir) => {
+    const p = typeof dir === 'string' && dir ? projects().find((x) => !x.general && same(x.dir, dir)) : null;
+    if (!p) throw new Error('That folder is not one of the projects.');
+    return p;
+  };
 
-  ipcMain.handle('setup:check', () => safe(() => ({ ok: true, rows: setup.checkSetup(getVault()) })));
+  // Audit 2026-12-18: the two tool checks (node, claude) no longer block the whole app while they run.
+  ipcMain.handle('setup:check', async () => { try { return { ok: true, rows: await setup.checkSetupAsync(getVault()) }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } });
 
   // V1.0.23: read-only git facts for the startup gate (nothing is committed or pushed).
   ipcMain.handle('setup:git', () => safe(() => {
@@ -59,9 +77,7 @@ function register(getWin, getVault) {
 
   // Opens a folder in Explorer, only inside the vault.
   ipcMain.handle('open:folder', (_e, dir) => safe(() => {
-    const rel = path.relative(getVault(), String(dir || ''));
-    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
-    shell.openPath(String(dir));
+    shell.openPath(insideVault(dir));
     return { ok: true };
   }));
 
@@ -82,9 +98,8 @@ function register(getWin, getVault) {
   // V1.2.7: visible terminal in a project folder, Claude Code started with the text of notes/Claude Code Prompt.md
   // passed as ONE argument read by PowerShell from the file (never typed into a quoted command line).
   ipcMain.handle('project:openClaude', (_e, dir) => safe(() => {
-    const d = String(dir || '');
-    const rel = path.relative(getVault(), d);
-    if (!d || rel.startsWith('..') || path.isAbsolute(rel) || d.includes('"') || !fs.existsSync(d)) throw new Error('Project folder is not inside the vault.');
+    const d = projectDir(dir).dir;   // audit 2026-12-18: only a discovered project folder (was: any folder inside the vault)
+    if (/["&|<>^%!\r\n]/.test(d)) throw new Error('The project folder name has a character that cannot be passed to a terminal safely.');
     const file = path.join('notes', 'Claude Code Prompt.md');
     if (!fs.existsSync(path.join(d, file))) throw new Error('No notes/Claude Code Prompt.md in this project yet. Ask the Project Manager to save one.');
     // V1.2.28-1: status line = usage-capture.mjs (real usage readings); relative path avoids the apostrophe in the vault name.
@@ -116,30 +131,22 @@ function register(getWin, getVault) {
     return { ok: true };
   }));
   ipcMain.handle('gh:refresh', (_e, dir) => safe(() => {
-    const rel = path.relative(getVault(), String(dir || ''));
-    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
-    return { ok: true, gh: require('./core/githubstatus').fetch(dir) };
+    return { ok: true, gh: require('./core/githubstatus').fetch(projectDir(dir).dir) };
   }));
 
   ipcMain.handle('gh:push', (_e, dir) => safe(() => {
-    const rel = path.relative(getVault(), String(dir || ''));
-    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
-    return require('./core/githubstatus').push(dir);
+    return require('./core/githubstatus').push(projectDir(dir).dir);
   }));
 
   // V1.0.35: only on click; local add + commit, refused while a run holds the project lock.
   ipcMain.handle('gh:commit', (_e, dir, message) => safe(() => {
-    const rel = path.relative(getVault(), String(dir || ''));
-    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
-    const p = projects().find((x) => path.resolve(x.dir) === path.resolve(dir));
+    const p = projectDir(dir);   // audit 2026-12-18: `git add -A` + commit only ever runs in a discovered project folder
     const gc = require('./core/gitcommit');
-    const r = gc.commit(dir, message, !!(p && (p.running || runner.busy(p.name))));
-    return { ...r, gh: require('./core/githubstatus').fetch(dir) };
+    const r = gc.commit(p.dir, message, !!(p.running || runner.busy(p.name)));
+    return { ...r, gh: require('./core/githubstatus').fetch(p.dir) };
   }));
   ipcMain.handle('gh:changed', (_e, dir) => safe(() => {
-    const rel = path.relative(getVault(), String(dir || ''));
-    if (!dir || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('Folder is outside the vault.');
-    return require('./core/gitcommit').status(dir);
+    return require('./core/gitcommit').status(projectDir(dir).dir);
   }));
 
   // Live URL link from a project card: https on netlify.app only.

@@ -1,0 +1,107 @@
+'use strict';
+// The one list of every IPC channel between the window (preload.js) and the main process. Plain Node, no Electron.
+//   kind 'invoke': window asks, main answers  (ipcRenderer.invoke  <->  ipcMain.handle)
+//   kind 'send'  : window tells main          (ipcRenderer.send    <->  ipcMain.on)
+//   kind 'event' : main tells the window      (webContents.send    <->  ipcRenderer.on)
+// preload.js runs sandboxed and cannot require this file, so the names are still typed there by hand. selfTest()
+// (run by `npm run build`) reads preload.js and the main-process files and fails when a channel is used on one side
+// only, or is missing from this list. To add a feature: add its channels here first, then the handler, then preload.
+const CHANNELS = {
+  // vault and settings (main.js)
+  'vault:load': { kind: 'invoke', owner: 'main.js', does: 'Load and parse the vault (the full data the window draws).' },
+  'vault:choose': { kind: 'invoke', owner: 'main.js', does: 'Folder dialog to pick another vault.' },
+  'vault:savePositions': { kind: 'send', owner: 'main.js', does: 'Save graph node positions.' },
+  'vault:changed': { kind: 'event', owner: 'main.js', does: 'Something in the vault changed: reload.' },
+  'live:update': { kind: 'event', owner: 'main.js', does: 'New run-log events and the current lock files.' },
+  'now:build': { kind: 'invoke', owner: 'main.js', does: 'Lines of the Right now panel.' },
+  'priority:set': { kind: 'invoke', owner: 'main.js', does: 'Save a project\'s Low / Medium / High / Auto level.' },
+  'settings:panels': { kind: 'send', owner: 'main.js', does: 'Save the console open/closed state.' },
+  'settings:layout': { kind: 'send', owner: 'main.js', does: 'Save panel sizes.' },
+  'settings:alert': { kind: 'send', owner: 'main.js', does: 'Save the finished-run sound settings.' },
+  'alert:flash': { kind: 'send', owner: 'main.js', does: 'Flash the taskbar button.' },
+  // runs (src/main-run.js, src/main-reattach.js)
+  'run:start': { kind: 'invoke', owner: 'src/main-run.js', does: 'Start a round, a run-until-done, or one General task.' },
+  'run:stop': { kind: 'invoke', owner: 'src/main-run.js', does: 'Ask a dashboard run to stop (graceful, or forced).' },
+  'run:stopExternal': { kind: 'invoke', owner: 'src/main-run.js', does: 'Stop a run started outside the dashboard.' },
+  'run:clearLock': { kind: 'invoke', owner: 'src/main-run.js', does: 'Delete a stale lock file.' },
+  'run:clearPause': { kind: 'invoke', owner: 'src/main-run.js', does: 'Resume: delete the PAUSED file.' },
+  'run:reattach': { kind: 'invoke', owner: 'src/main-reattach.js', does: 'Pick up runs that kept going while the dashboard was closed.' },
+  'run:line': { kind: 'event', owner: 'src/main-run.js', does: 'One console line of a run.' },
+  'run:exit': { kind: 'event', owner: 'src/main-run.js', does: 'A run ended.' },
+  'deploy:start': { kind: 'invoke', owner: 'src/main-run.js', does: 'Run the project\'s deploy script.' },
+  'publish:start': { kind: 'invoke', owner: 'src/main-run.js', does: 'Build and publish to Netlify.' },
+  'site:offline': { kind: 'invoke', owner: 'src/main-run.js', does: 'Replace the live site with an offline page.' },
+  'site:online': { kind: 'invoke', owner: 'src/main-run.js', does: 'Publish the site again.' },
+  // setup, openers, git, reports (src/main-setup.js)
+  'setup:check': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Check status rows.' },
+  'setup:git': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Is Git installed.' },
+  'setup:projgit': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Per-project git facts.' },
+  'setup:fix': { kind: 'invoke', owner: 'src/main-setup.js', does: 'npm install in a project.' },
+  'setup:openClaude': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open Claude Code in the vault.' },
+  'setup:copyPrompt': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Copy the startup prompt.' },
+  'project:openClaude': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open Claude Code in a project folder.' },
+  'open:folder': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open a folder inside the vault in Explorer.' },
+  'open:vault': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open the vault folder.' },
+  'open:obsidian': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open the vault in Obsidian.' },
+  'open:repo': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open a github.com repo link.' },
+  'open:live': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open a netlify.app link.' },
+  'open:reports': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open a project\'s Reports folder.' },
+  'obsidian:status': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Is Obsidian running with this vault.' },
+  'gh:refresh': { kind: 'invoke', owner: 'src/main-setup.js', does: 'git fetch and re-read the status.' },
+  'gh:push': { kind: 'invoke', owner: 'src/main-setup.js', does: 'git push the current branch.' },
+  'gh:commit': { kind: 'invoke', owner: 'src/main-setup.js', does: 'git add -A and commit in a project.' },
+  'gh:changed': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Count uncommitted files.' },
+  'report:list': { kind: 'invoke', owner: 'src/main-setup.js', does: 'List a project\'s Round Reports.' },
+  'report:send': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Add a failure report line to the Inbox.' },
+  'report:open': { kind: 'invoke', owner: 'src/main-setup.js', does: 'Open one report.' },
+  // tasks, history, usage, handoffs
+  'task:add': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue one General task for a role.' },
+  'runlog:list': { kind: 'invoke', owner: 'src/main-runlog.js', does: 'Run history list.' },
+  'runlog:detail': { kind: 'invoke', owner: 'src/main-runlog.js', does: 'One run\'s summary.' },
+  'usage:log': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Save a real usage reading.' },
+  'usage:model': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Refit and return the usage model.' },
+  'usage:setResets': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Save the reset times.' },
+  'usage:estCosts': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Usage estimate per cost.' },
+  'usage:estRun': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Add an estimate line after a run.' },
+  'usage:preview': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Estimate before a run.' },
+  'handoff:approve': { kind: 'invoke', owner: 'src/main-handoff.js', does: 'Approve a needs-Colin handoff.' },
+  'handoff:decline': { kind: 'invoke', owner: 'src/main-handoff.js', does: 'Decline a needs-Colin handoff.' },
+  'autoall:summary': { kind: 'invoke', owner: 'src/main-autoall.js', does: 'Write the Auto run summary line.' },
+  // Subagents tab and agent providers (src/main-agents.js)
+  'agents:list': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Roles, what each is doing, running work, provider status.' },
+  'providers:status': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Status of every agent provider (Claude Code, Codex).' },
+  'providers:set': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Switch an optional provider on or off.' },
+};
+
+const names = (kind) => Object.keys(CHANNELS).filter((n) => !kind || CHANNELS[n].kind === kind);
+
+// Static check of the real files (no Electron needed).
+function selfTest() {
+  const f = [];
+  const fs = require('fs'), path = require('path');
+  const root = path.resolve(__dirname, '..', '..');
+  const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
+  const preload = read(path.join(root, 'preload.js'));
+  if (preload == null) return ['preload.js not found'];
+  let main = read(path.join(root, 'main.js')) || '';
+  try { for (const n of fs.readdirSync(path.join(root, 'src'))) if (/^main-.*\.js$/.test(n)) main += '\n' + read(path.join(root, 'src', n)); } catch { f.push('src folder not readable'); }
+  const all = (text, re) => { const out = new Set(); let m; while ((m = re.exec(text))) out.add(m[1]); return out; };
+  const used = {
+    invoke: all(preload, /ipcRenderer\.invoke\('([^']+)'/g), send: all(preload, /ipcRenderer\.send\('([^']+)'/g), event: all(preload, /ipcRenderer\.on\('([^']+)'/g),
+  };
+  const served = { invoke: all(main, /ipcMain\.handle\('([^']+)'/g), send: all(main, /ipcMain\.on\('([^']+)'/g), event: all(main, /\bsend\('([^']+)'/g) };
+  for (const kind of ['invoke', 'send', 'event']) {
+    const listed = new Set(names(kind));
+    for (const n of used[kind]) { if (!listed.has(n)) f.push(`preload.js uses ${kind} "${n}" that is not in src/ipc/channels.js`); if (!served[kind].has(n)) f.push(`preload.js uses ${kind} "${n}" but the main process has no ${kind === 'event' ? 'sender' : 'handler'} for it`); }
+    for (const n of served[kind]) { if (!listed.has(n)) f.push(`main process has ${kind} "${n}" that is not in src/ipc/channels.js`); if (!used[kind].has(n)) f.push(`main process has ${kind} "${n}" that preload.js never exposes`); }
+    for (const n of listed) if (!used[kind].has(n) && !served[kind].has(n)) f.push(`channels.js lists ${kind} "${n}" that nothing uses`);
+  }
+  for (const [n, c] of Object.entries(CHANNELS)) {
+    if (!/^[a-z]+:[A-Za-z]+$/.test(n)) f.push(`channel name "${n}" must look like area:action`);
+    if (!['invoke', 'send', 'event'].includes(c.kind) || !c.owner || !c.does) f.push(`channel "${n}" needs kind, owner and does`);
+    else if (!fs.existsSync(path.join(root, c.owner))) f.push(`channel "${n}": owner file ${c.owner} not found`);
+  }
+  return f;
+}
+
+module.exports = { CHANNELS, names, selfTest };

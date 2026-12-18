@@ -15,3 +15,6 @@ dist/
 *.log
 .env
 .netlify/
+
+# backups made before an edit (kept on disk, never committed)
+*.bak-*

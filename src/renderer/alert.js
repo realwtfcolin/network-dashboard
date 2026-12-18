@@ -37,9 +37,10 @@ const RunAlert = (() => {
         if (!prev.get(p.name) || p.running) continue;
         if (dry.delete(p.name)) continue;
         const res = (p.lastReportInfo && p.lastReportInfo.result) || '';
-        const ok = p.general ? !p.paused : /^ok/i.test(res);   // General tasks have no Round Report: a pause means it failed
-        play(ok);
-        if (window.RunUI) RunUI.addLine('Run finished: ' + p.name + (ok ? ' (OK)' : ' (failed)'));
+        // General tasks have no Round Report: a pause means it failed. V1.2.51: NEEDS YOU / Stopped by you are not "failed".
+        const kind = p.general ? (p.paused ? 'failed' : 'ok') : ExitWord.fromResult(res);
+        play(kind === 'ok');
+        if (window.RunUI) RunUI.addLine(ExitWord.finishLine(p.name, kind));
         window.api.flash();
       }
     }

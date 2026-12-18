@@ -52,6 +52,9 @@ contextBridge.exposeInMainWorld('api', {
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35
+  agentsList: () => ipcRenderer.invoke('agents:list'),                      // Subagents tab: roles + what each is doing
+  providersStatus: (force) => ipcRenderer.invoke('providers:status', !!force), // agent providers (Claude Code, Codex)
+  providerSet: (id, enabled) => ipcRenderer.invoke('providers:set', id, !!enabled),
   flash: () => ipcRenderer.send('alert:flash'),
   saveAlert: (a) => ipcRenderer.send('settings:alert', a),
   chooseVault: () => ipcRenderer.invoke('vault:choose'),

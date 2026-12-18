@@ -9,6 +9,7 @@ const R = require('./core/reattach');
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const tailing = new Set();
+const timers = new Set();   // audit 2026-12-18: tail timers are cleared when the app quits
 
 function register(getWin, getVault) {
   const send = (ch, msg) => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
@@ -28,18 +29,19 @@ function register(getWin, getVault) {
       const line = (l) => send('run:line', { line: l, project: p.name, event: parseLine(l) });
       if (st.state === 'running') {
         tailing.add(key);
-        let offset = 0;
-        const pump = () => { const t = R.tailLog(read(logFile), offset); offset = t.offset; t.lines.forEach(line); };
+        const nextLines = R.fileTail(logFile);   // audit 2026-12-18: new bytes only (was: the whole log every 500 ms)
+        const pump = () => { try { nextLines().forEach(line); } catch {} };
         pump();
         send('run:line', { line: R.reattachedLine(lock), project: p.name, event: null });
         const timer = setInterval(() => {
           pump();
           if (!alive(lock.pid)) {
-            clearInterval(timer); tailing.delete(key); pump();
+            clearInterval(timer); timers.delete(timer); tailing.delete(key); pump();
             send('run:exit', { code: 0, project: p.name, deploy, reattached: true });
             send('vault:changed');
           }
         }, 500);
+        timers.add(timer);
       } else if (st.state !== 'none') {
         try { fs.unlinkSync(lockFile); } catch {}
         send('run:line', { line: st.state === 'finished' ? `The run finished while the dashboard was closed. Latest report: ${st.report}` : 'Cleared a stale lock (the run is no longer running).', project: p.name, event: null });
@@ -50,4 +52,6 @@ function register(getWin, getVault) {
   });
 }
 
-module.exports = { register };
+const stopAll = () => { for (const t of timers) clearInterval(t); timers.clear(); tailing.clear(); };
+
+module.exports = { register, stopAll };

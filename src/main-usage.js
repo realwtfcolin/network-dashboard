@@ -6,14 +6,19 @@
 const { ipcMain, app } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { paths, loadVault } = require('./core/vault');
+const { paths } = require('./core/vault');
+const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault
 const { formatUsageLine, clamp, parseLine } = require('./core/usagelog');
 const M = require('./core/usagemodel');
 
 const modelFile = () => path.join(app.getPath('userData'), 'usage-model.json');
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
-const loadState = () => { try { return JSON.parse(read(modelFile())) || {}; } catch { return {}; } };
-const saveState = (s) => { try { fs.writeFileSync(modelFile(), JSON.stringify(s, null, 2), 'utf8'); } catch {} };
+// Audit 2026-12-18: the learned usage model is saved through services/jsonstore.js (temp file + rename, and a file that
+// cannot be read is kept as a .corrupt copy instead of being silently replaced by an empty model).
+let stateStore = null;
+const state = () => stateStore || (stateStore = require('./services/jsonstore').createStore(modelFile()));
+const loadState = () => ({ ...state().read() });
+const saveState = (s) => { state().write(s); };
 // V1.2.26: the fitted model times the recalibration scale learned from real readings.
 const scaledModel = (pts, st) => { const s = st || loadState(); return M.scaled(s.model || M.fit(pts || []), s.scale); };
 // Cost of the runs since the newest real reading (reset when a newer real reading exists).
@@ -23,7 +28,13 @@ function register(getWin, getVault) {
   const logFile = () => path.join(paths(getVault()).BRAIN, 'notes', 'Usage Log.md');
   const changed = () => setTimeout(() => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('vault:changed'); }, 200);
   const header = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `---\ntitle: Usage Log\ntags: [usage]\nupdated: ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}\n---\n\nPart of [[Claude Home]]\n\n# Usage Log\nNumbers Colin reads from the usage page: 5-hour window % and weekly %. Lines marked est. are estimates and are replaced by the next real entry.\n`; };
-  const append = (lines) => { const cur = read(logFile()) || header(); fs.writeFileSync(logFile(), cur.replace(/\n*$/, '\n') + lines.join('\n') + '\n', 'utf8'); };
+  // Audit 2026-12-18: new lines are appended (was: read the whole note, then write it all back, which could drop a
+  // reading a run script logged in between). The note is only written whole when it does not exist yet.
+  const append = (lines) => {
+    const f = logFile(), cur = read(f), add = lines.join('\n') + '\n';
+    if (!cur) { fs.writeFileSync(f, header().replace(/\n*$/, '\n') + add, 'utf8'); return; }
+    fs.appendFileSync(f, (cur.endsWith('\n') ? '' : '\n') + add, 'utf8');
+  };
   const points = () => loadVault(getVault()).usagePoints || [];
   const latest = (pts) => pts.length ? pts[pts.length - 1] : null;
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };

@@ -137,11 +137,14 @@ const RunUI = (() => {
     if (window.AutoAllUI) AutoAllUI.paint();
   }
   // V1.0.23: every run entry (Run round, Test run, task, handoff, nightly) passes here; locked until the startup gate opens.
-  const gateOpen = () => typeof SetupUI === 'undefined' || SetupUI.gate().unlocked;
-  const gateLine = () => (typeof SetupUI === 'undefined' ? '' : SetupUI.gate().line);
+  // Audit 2026-12-18: setupui.js fires 'gate:change' while its own `const SetupUI` is still being created, and reading it
+  // then throws (an error in the console on every start). gateNow() returns null in that moment instead.
+  const gateNow = () => { try { return typeof SetupUI === 'undefined' ? null : SetupUI.gate(); } catch (e) { return null; } };
+  const gateOpen = () => { const g = gateNow(); return !g || g.unlocked; };
+  const gateLine = () => { const g = gateNow(); return g ? g.line : ''; };
   function paintGate() {
     const el = $('gateLine'), open = gateOpen();
-    if (el) { el.textContent = open ? '' : gateLine(); el.hidden = open; el.classList.toggle('bad', !open && !!SetupUI.gate().failed.length); }
+    if (el) { el.textContent = open ? '' : gateLine(); el.hidden = open; el.classList.toggle('bad', !open && !!(gateNow() && gateNow().failed.length)); }
     if (data && ctx) ctx.refresh();
   }
   document.addEventListener('gate:change', paintGate);
@@ -338,6 +341,18 @@ const RunUI = (() => {
     if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Could not add the task.' };
     runOne(optsFor(gt, false));
     return { ok: true };
+  }
+  // Subagents tab: queue one General task for a role, then run THAT role's task at the chosen level (low / medium / high).
+  // Returns { ok, queued } when the lane cannot start now (the task waits in the queue), or { ok, started, code } after the run.
+  async function deployRole(text, role, level) {
+    const gt = gtCard();
+    if (!gt) return { ok: false, error: 'There is no General tasks card.' };
+    const r = await window.api.taskAdd(text, role);
+    if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'Could not add the task.' };
+    const why = gt.paused ? 'the General tasks lane is paused' : gt.running || running.has(gt.name) ? 'a General task is running' : !gateOpen() ? 'the startup check has not passed' : window.GtAutoUI && GtAutoUI.active() ? 'Auto run is working through the queue' : '';
+    if (why) return { ok: true, queued: true, why };
+    const res = await runOne({ project: gt.name, dryRun: false, level: ['low', 'medium', 'high'].includes(level) ? level : 'medium', kinds: [], role });
+    return res ? { ok: true, started: true, code: res.code } : { ok: true, queued: true };
   }
   async function startOne(p, dryRun) { if (await highOk(p, dryRun)) runOne(optsFor(p, dryRun)); }
   // V1.2.8: Run until done: one confirm, then the run script loops by itself and stops on its own rules.
@@ -539,7 +554,7 @@ const RunUI = (() => {
     window.api.onRunExit((r) => {
       const nothing = nothingRuns.delete(r.project) && !r.error && r.code === 0 && !r.stopped;
       if (nothing) addLine('○ Oops, nothing to do: no round pending and no pending changes.', r.project, 'console-nothing');
-      else addLine(r.error ? `Failed to run: ${r.error}` : `Exit code ${r.code}${r.code === 0 ? ' (OK)' : r.code === 3 ? ' (stopped: needs you)' : r.code === 4 ? ' (stopped by you)' : ' (failed)'}`, r.project);
+      else addLine(r.error ? `Failed to run: ${r.error}` : ExitWord.exitLine(r.code), r.project);
       // V1.2.36: exit 4 = stopped by you at a safe point (not a failure); stopped = forced stop.
       const byYou = !r.error && r.code === 4;
       endStopping(r.project);
@@ -587,6 +602,6 @@ const RunUI = (() => {
   };
   // V1.2.35: used by the top-bar Auto run (autoallui.js).
   const auto = { runOne, optsFor, levelOf, levelInfo, data: () => data, reload: () => (ctx ? ctx.reload() : null), refresh: () => ctx && ctx.refresh(), gateOpen, gateLine, busy: () => running.size > 0 || !!(data && data.projects.some((p) => p.running)) };
-  return { auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), isStopping: (n) => stopping.has(n), activeFor: (n) => active.get(n) || null };
+  return { deployRole, auto, stop, untilInfo, startUntilDone, runNightly, runHandoff, canRunHandoff, init, setData, sendReport, canPub, publishLive, chipsFor, confirmModal, addLine, openConsole, isRunning: (n) => running.has(n), isStopping: (n) => stopping.has(n), activeFor: (n) => active.get(n) || null };
 })();
 window.RunUI = RunUI;   // V1.2.14: ghrow.js reads window.RunUI (a top-level const is not a window property)

@@ -3,17 +3,41 @@
 const fs = require('fs');
 const path = require('path');
 const { addToNew } = require('./failreport');
+const { rewrite } = require('../services/safewrite');
 
 const clean = (s, max) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/\|/g, '/').trim();
 const buildTaskLine = (text, role) => { const t = clean(text, 600); if (!t) throw new Error('Nothing to add.'); return `- ${t} | role: ${clean(role, 80) || 'Project Manager'}`; };
 
+// V1.2.47-4: an open task (above "## Done") with the same role and text is never queued twice.
+const openPart = (t) => String(t || '').split(/^## Done/m)[0];
+const hasOpen = (text, line) => openPart(text).split(/\r?\n/).some((l) => l.trim() === line.trim());
+// Collapse existing duplicate open lines once (keep the first). Returns { text, removed }.
+function collapseDupes(text) {
+  const t = String(text || ''), m = t.match(/^## Done/m), cut = m ? m.index : t.length;
+  const seen = new Set(); let removed = 0;
+  const head = t.slice(0, cut).split(/(\r?\n)/);
+  const out = [];
+  for (let i = 0; i < head.length; i += 2) {
+    const l = head[i], k = l.trim();
+    if (/^- .+\| role: /.test(k)) { if (seen.has(k)) { removed++; continue; } seen.add(k); }
+    out.push(l); if (i + 1 < head.length) out.push(head[i + 1]);
+  }
+  return { text: out.join('') + t.slice(cut), removed };
+}
+// V1.2.47-5: a run that says it could not do the work is NOT OK even when the process exited cleanly.
+// Keep in step with blocked() in Claude/Automation/run-task.mjs.
+const BLOCKED_RE = /\b(was|were|is|are|got|been)\s+denied\b|\bdenied (again|the|my|\w*shell)|permission denied|no way to approve|(could not|couldn'?t) (run|do|complete|write|edit)|unable to (run|do|complete)/i;
+const blocked = (text) => BLOCKED_RE.test(String(text || ''));
+
 function addTask(file, text, role) {
   try {
-    const next = addToNew(fs.readFileSync(file, 'utf8'), buildTaskLine(text, role));
-    const tmp = file + '.tmp-' + process.pid;
-    fs.writeFileSync(tmp, next);
-    fs.renameSync(tmp, file);
-    return { ok: true };
+    // Audit 2026-12-18: guarded rewrite. A task that finishes (run-task.mjs moves its line to Done) while this
+    // runs is no longer overwritten by our older copy of the file, which made the finished task run again.
+    const line = buildTaskLine(text, role);
+    let duplicate = false;
+    const r = rewrite(file, (raw) => { duplicate = hasOpen(raw, line); return duplicate ? null : addToNew(raw, line); });
+    if (!r.ok) return { ok: false, error: r.error };
+    return duplicate ? { ok: true, duplicate: true } : { ok: true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
 
@@ -22,7 +46,8 @@ function syncText(text, handoffs, opts = {}) {
   const HQ = require('./hqueue');
   let t = String(text || '');
   const adds = HQ.toQueue(handoffs, t), drops = opts.dropStale ? HQ.staleLines(handoffs, t) : [];
-  for (const a of adds) t = addToNew(t, buildTaskLine(a.text, a.role));
+  let added = 0;
+  for (const a of adds) { const ln = buildTaskLine(a.text, a.role); if (hasOpen(t, ln)) continue; t = addToNew(t, ln); added++; }
   const eol = t.includes('\r\n') ? '\r\n' : '\n';
   for (const l of drops) {
     const i = t.indexOf(l + eol);
@@ -31,15 +56,15 @@ function syncText(text, handoffs, opts = {}) {
     const entry = `- ${opts.date || ''} ${l.replace(/^\s*-\s+/, '')} | handoff closed`.replace(/^- {2}/, '- ');
     t = /^## Done[^\r\n]*\r?\n/m.test(t) ? t.replace(/^(## Done[^\r\n]*\r?\n)/m, (h) => h + entry + eol) : t.replace(/\s*$/, '') + eol + eol + '## Done' + eol + entry + eol;
   }
-  return { text: t, added: adds.length, dropped: drops.length };
+  return { text: t, added, dropped: drops.length };
 }
 function syncQueue(file, handoffs, opts) {
   try {
-    const raw = fs.readFileSync(file, 'utf8'), r = syncText(raw, handoffs, opts);
-    if (!r.added && !r.dropped) return { ok: true, changed: false };
-    const tmp = file + '.tmp-' + process.pid;
-    fs.writeFileSync(tmp, r.text);
-    fs.renameSync(tmp, file);
+    // Audit 2026-12-18: guarded rewrite (this runs on EVERY vault load, so it raced with running tasks most often).
+    let r = { added: 0, dropped: 0 };
+    const w = rewrite(file, (raw) => { r = syncText(raw, handoffs, opts); return r.added || r.dropped ? r.text : null; });
+    if (!w.ok) return { ok: false, error: w.error };
+    if (!w.changed) return { ok: true, changed: false };
     return { ok: true, changed: true, added: r.added, dropped: r.dropped };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
@@ -56,6 +81,20 @@ function selfTest() {
   if (buildTaskLine('  tidy | notes\n', 'Builder') !== '- tidy / notes | role: Builder') f.push('task line');
   if (buildTaskLine('tidy notes') !== '- tidy notes | role: Project Manager') f.push('default role');
   try { buildTaskLine(' \n '); f.push('empty accepted'); } catch {}
+  // V1.2.47-4: no duplicate open task; existing duplicates collapse once, keeping the first.
+  const dl = buildTaskLine('archive the Done items', 'Project Manager');
+  const dq = '## New\n' + dl + '\n- other | role: Builder\n' + dl + '\n\n## Done\n- 2026-01-01 ' + dl.slice(2) + ' | OK\n';
+  const dc = collapseDupes(dq);
+  if (dc.removed !== 1 || dc.text.split(dl).length !== 2 || !/## Done\n- 2026-01-01/.test(dc.text)) f.push('collapse dupes');
+  if (!hasOpen(dq, dl) || hasOpen('## New\n\n## Done\n- 2026-01-01 ' + dl.slice(2) + '\n', dl)) f.push('hasOpen');
+  const dh = [{ status: 'open', from: 'Builder', to: 'Project Manager', tag: 'change', text: 'Do x' }];
+  const d1 = syncText('## New\n\n## Done\n', dh, {});
+  if (d1.added !== 1 || syncText(d1.text, dh, {}).added !== 0) f.push('sync dup queued');
+  // V1.2.47-5: sample denied-command output must read as blocked; a normal result must not.
+  if (!blocked('The shell denied `node Claude/Automation/archive-done.mjs` because this session has no way to approve it. Nothing was changed.')) f.push('denied not blocked');
+  if (blocked('I added the rule. The shell blocked nothing and the check could not fail.')) f.push('benign could not/blocked wrongly flagged');
+  if (!blocked('I could not run the script.') || !blocked('Bash was denied again')) f.push('could not / denied');
+  if (blocked('I filed the lesson under Session habits. Nothing else changed.')) f.push('false blocked');
   // V1.2.3-4: a queued line for every role parses back with that role.
   const { parseTasks } = require('./tasks');
   const roles = ['Project Manager', 'Builder', 'Spec Writer', 'QA Reviewer', 'Researcher', 'Art Director', 'Production Director', 'Vault Librarian'];
@@ -64,4 +103,4 @@ function selfTest() {
   else roles.forEach((r, i) => { if (parsed[i].role !== r) f.push('role lost: ' + r); });
   return f;
 }
-module.exports = { buildTaskLine, addTask, syncText, syncQueue, selfTest };
+module.exports = { buildTaskLine, addTask, syncText, syncQueue, hasOpen, collapseDupes, blocked, selfTest };
