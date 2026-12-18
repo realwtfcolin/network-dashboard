@@ -10,10 +10,11 @@ const HandoffsUI = (() => {
   };
 
   function showTab(name) {
-    const rep = name === 'reports';
-    $('paneMain').hidden = rep; $('paneReports').hidden = !rep;
-    $('tabMain').classList.toggle('on', !rep); $('tabReports').classList.toggle('on', rep);
+    const rep = name === 'reports', his = name === 'history', main = !rep && !his;
+    $('paneMain').hidden = !main; $('paneReports').hidden = !rep; $('paneHistory').hidden = !his;
+    $('tabMain').classList.toggle('on', main); $('tabReports').classList.toggle('on', rep); $('tabHistory').classList.toggle('on', his);
   }
+  if (window.KindIcons) { const g = $('settingsBtn'); g.innerHTML = KindIcons.svg('gear', 18); }
 
   let lastCount = 0;
   function render(data) {
@@ -40,6 +41,7 @@ const HandoffsUI = (() => {
 
   $('tabMain').addEventListener('click', () => showTab('main'));
   $('tabReports').addEventListener('click', () => ReportsUI.show());
+  $('tabHistory').addEventListener('click', () => showTab('history'));
   $('needChip').addEventListener('click', () => { showTab('main'); FixUI.open(); });
   return { render, initSettings, showTab };
 })();

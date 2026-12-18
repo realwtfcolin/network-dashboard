@@ -95,7 +95,9 @@ const Panels = (() => {
     const bar = h('div', 'hFilters');
     for (const [k, label] of KINDS) {
       const cnt = k === 'all' ? open.length : open.filter((x) => x.tag === k).length;
-      const b = h('button', k === filter ? 'on' : null, k === 'all' ? `All ${cnt}` : `${label} ${cnt}`);
+      const b = h('button', k === filter ? 'on' : null);
+      KindIcons.fill(b, k, cnt);
+      b.title = `${label} ${cnt}`; b.setAttribute('aria-label', `${label} ${cnt}`);
       b.setAttribute('aria-pressed', String(k === filter));
       b.addEventListener('click', () => { filter = k; renderRight(data, sel, onPick); });
       bar.append(b);

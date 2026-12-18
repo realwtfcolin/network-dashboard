@@ -34,11 +34,12 @@
 </main>
 <div id="rightCol">
 <aside id="right">
-  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="settingsBtn" title="Settings">Settings</button></div>
+  <section id="colOv"><div id="tabs"><button id="tabMain" class="tab on">Overview</button><button id="tabReports" class="tab">Reports</button><button id="tabHistory" class="tab">History</button><button id="settingsBtn" title="Settings" aria-label="Settings"></button></div>
   <div id="paneMain"><div id="needBanner" hidden></div><div id="overview"></div></div>
   <div id="paneReports" hidden></div>
+  <div id="paneHistory" hidden><div id="histBox"></div></div>
   </section>
-  <section id="colSt"><div id="autoAllNow" hidden></div><div id="now"></div><div id="histHandle" class="recentHandle"></div><div id="histBox"></div></section>
+  <section id="colSt"><div id="autoAllNow" hidden></div><div id="now"></div></section>
 </aside>
 <section id="console" class="collapsed">
   <div id="consoleBar"><button id="consoleToggle">Console</button><button id="consoleCopy">Copy</button><button id="consoleClear">Clear</button><label class="cfilter">Show <select id="consoleFilter" aria-label="Console project filter"><option value="">All</option></select></label><span id="consoleNote" class="warnText"></span></div>
@@ -91,6 +92,7 @@
 <script src="cardmodal.js"></script>
 <script src="tags.js"></script>
 <script src="pendfx.js"></script>
+<script src="kindicons.js"></script>
 <script src="panels.js"></script>
 <script src="recentchanges.js"></script>
 <script src="recentui.js"></script>

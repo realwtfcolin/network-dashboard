@@ -13,7 +13,8 @@ const GtAdd = (() => {
     if (window.HQueue && gt) {
       const on = kindsOn(), chips = el('div', 'cardRow2 gtKinds');
       for (const k of HQueue.KINDS) {
-        const v = HQueue.chipView(k, gt.kinds, on), b = el('button', 'chip gtKind' + (v.on ? ' on' : ''), v.label);
+        const v = HQueue.chipView(k, gt.kinds, on), b = el('button', 'chip gtKind' + (v.on ? ' on' : ''));
+        KindIcons.fill(b, k, (gt.kinds || {})[k] || 0); b.setAttribute('aria-label', v.label);
         b.type = 'button'; b.disabled = v.disabled; b.setAttribute('aria-pressed', String(v.on));
         b.title = v.disabled ? `No ${HQueue.LABEL[k].toLowerCase()} waiting` : v.on ? 'On: Run next task takes these first. Click to turn off.' : 'Click so Run next task takes these first';
         b.addEventListener('click', (e) => { e.stopPropagation(); const cur = kindsOn(); setKinds(cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]); if (onChange) onChange(); });
