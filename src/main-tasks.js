@@ -3,7 +3,14 @@
 const { ipcMain } = require('electron');
 const path = require('path');
 const { loadVault, paths } = require('./core/vault');
-const { addTask } = require('./core/tasknote');
+const { addTask, syncQueue } = require('./core/tasknote');
+
+// V1.2.34-1: queue open handoffs as General tasks (no duplicates). Closed handoffs drop their task only while the lane is idle.
+function syncHandoffs(vault, data) {
+  const gt = (data.projects || []).find((p) => p.general);
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  return syncQueue(path.join(paths(vault).BRAIN, 'notes', 'Tasks.md'), data.handoffs || [], { dropStale: !(gt && gt.running), date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` });
+}
 
 function register(getWin, getVault) {
   ipcMain.handle('task:add', (_e, text, role) => {
@@ -16,4 +23,4 @@ function register(getWin, getVault) {
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
 }
-module.exports = { register };
+module.exports = { register, syncHandoffs };

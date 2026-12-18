@@ -1,41 +1,39 @@
 'use strict';
-// V1.2.3-4: queue a General task for any role in Claude/Agents (role dropdown) and list the waiting tasks with their role.
-// Uses the existing task:add IPC (window.api.taskAdd). All text via textContent.
+// General tasks card: kind toggle chips (Lessons, Changes, Findings with waiting counts) and the waiting tasks with their role.
+// V1.2.34: the manual add-task form is gone; the queue fills itself from open handoffs. All text via textContent.
 const GtAdd = (() => {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  let lastRole = 'Project Manager';
+  const KEY = 'gtKinds';
+  const kindsOn = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const setKinds = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* ignore */ } };
 
-  function build(data, onAdded) {
+  function build(data, onChange) {
     const gt = data.projects.find((p) => p.general);
-    const roles = (data.agents || []).map((a) => a.title || a.name || a.id).filter(Boolean);
     const box = el('div', 'gtAdd');
+    if (window.HQueue && gt) {
+      const on = kindsOn(), chips = el('div', 'cardRow2 gtKinds');
+      for (const k of HQueue.KINDS) {
+        const v = HQueue.chipView(k, gt.kinds, on), b = el('button', 'chip gtKind' + (v.on ? ' on' : ''), v.label);
+        b.type = 'button'; b.disabled = v.disabled; b.setAttribute('aria-pressed', String(v.on));
+        b.title = v.disabled ? `No ${HQueue.LABEL[k].toLowerCase()} waiting` : v.on ? 'On: Run next task takes these first. Click to turn off.' : 'Click so Run next task takes these first';
+        b.addEventListener('click', (e) => { e.stopPropagation(); const cur = kindsOn(); setKinds(cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]); if (onChange) onChange(); });
+        chips.append(b);
+      }
+      box.append(chips);
+    }
     const list = el('div', 'gtQueue');
     for (const t of ((gt && gt.tasks) || []).slice(0, 5)) {
       const row = el('div', 'cardRow2');
       const chip = el('span', 'chip', t.role); chip.title = 'Role that will run this task';
-      const txt = el('span', 'muted', t.text.length > 48 ? t.text.slice(0, 47).trimEnd() + '…' : t.text); txt.title = t.text;
+      const shown = t.text.replace(/\s*\[hq \w+ \w+\]$/, '');
+      const txt = el('span', 'muted', shown.length > 48 ? shown.slice(0, 47).trimEnd() + '…' : shown); txt.title = shown;
       row.append(chip, txt); list.append(row);
     }
-    const input = el('input'); input.type = 'text'; input.placeholder = 'New task…'; input.maxLength = 300;
-    const sel = el('select'); sel.title = 'Role for this task';
-    for (const r of roles) { const o = el('option', null, r); o.value = r; if (r === lastRole) o.selected = true; sel.append(o); }
-    sel.addEventListener('change', () => { lastRole = sel.value; });
-    const add = el('button', null, 'Add task'); add.type = 'button';
-    const go = async () => {
-      const text = input.value.trim();
-      if (!text || !window.api || !window.api.taskAdd) return;
-      add.disabled = true;
-      const r = await window.api.taskAdd(text, sel.value || undefined);
-      add.disabled = false;
-      if (r && r.ok) { input.value = ''; if (onAdded) onAdded(); } else add.title = (r && r.error) || 'Could not add the task';
-    };
-    add.addEventListener('click', (e) => { e.stopPropagation(); go(); });
-    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
-    for (const n of [input, sel]) n.addEventListener('click', (e) => e.stopPropagation());
-    const form = el('div', 'cardRow2'); form.append(input, sel, add);
-    box.append(list, form);
+    box.append(list);
     return box;
   }
-  return { build };
+  // Kinds Run next task should prefer: toggled kinds that still have waiting tasks (empty = oldest of any kind).
+  const activeKinds = (gt) => (window.HQueue && gt ? HQueue.activeKinds(kindsOn(), gt.kinds) : []);
+  return { build, activeKinds, kindsOn };
 })();
 window.GtAdd = GtAdd;

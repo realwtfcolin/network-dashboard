@@ -156,7 +156,7 @@ function generalProject(P) {
   const pauseText = read(path.join(P.AUTOMATION, `PAUSED-${slug}.txt`));
   const running = lockRunning(path.join(P.AUTOMATION, `.lock-${slug}`), CONFIG.LOCK_MAX_MS);
   return { id: 'p:General tasks', name: 'General tasks', slug, dir: P.BRAIN, general: true, currentRound: null, suggested: null, inboxNew: 0, queuedNew: 0, paused: pauseText != null, pauseText, running,
-    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, tasks: g.tasks, taskLog: g.log, lastTask: g.last };
+    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last };
 }
 
 // Parses the "Priority levels" table of the Model and Effort Guide: { "<Role>": { low: {model, effort}, medium, high } }.

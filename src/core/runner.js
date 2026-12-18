@@ -21,6 +21,10 @@ function buildRunArgs(opts, projects) {
       if (!['low', 'medium', 'high'].includes(opts.priority)) throw new Error('Bad priority value.');
       t.push('--priority', opts.priority);
     }
+    // V1.2.34-2: kind toggles (fixed words only) pick the first waiting task of those kinds.
+    const kinds = Array.isArray(opts.kinds) ? opts.kinds : [];
+    if (kinds.some((k) => !['lesson', 'change', 'finding'].includes(k))) throw new Error('Bad task kind.');
+    if (kinds.length) t.push('--kinds', [...new Set(kinds)].join(','));
     return t;
   }
   const args = ['run-round.mjs', '--project', opts.project];
@@ -283,6 +287,8 @@ function selfTest() {
   const ta = buildRunArgs({ project: 'General tasks', dryRun: true, priority: 'high', builderModel: 'x"y' }, [...P, 'General tasks']);
   if (ta.join('|') !== 'run-task.mjs|--dry-run|--priority|high') f.push('task args wrong: ' + ta.join('|'));
   try { buildRunArgs({ project: 'General tasks', priority: 'max' }, [...P, 'General tasks']); f.push('accepted bad task priority'); } catch {}
+  if (buildRunArgs({ project: 'General tasks', kinds: ['lesson', 'finding'] }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--kinds|lesson,finding') f.push('task kinds args wrong');
+  try { buildRunArgs({ project: 'General tasks', kinds: ['x & calc'] }, [...P, 'General tasks']); f.push('accepted bad task kind'); } catch {}
   if (buildRunArgs({ project: P[0], priority: 'auto' }, P).join('|') !== `run-round.mjs|--project|${P[0]}|--priority|auto`) f.push('auto priority args wrong');
   try { buildRunArgs({ project: P[0], priority: 'max' }, P); f.push('accepted bad round priority'); } catch {}
   bad({ project: 'Nope' }, 'unknown project');

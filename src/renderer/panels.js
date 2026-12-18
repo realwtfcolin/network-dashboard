@@ -59,7 +59,8 @@ const Panels = (() => {
       if (api.decorate) api.decorate(card, p);
       card.addEventListener('click', () => onPick(p.id));
       (p.general ? box : (projWrap || box)).append(card);
-      if (p.general && window.GtAdd) card.append(GtAdd.build(data, () => { if (api.refresh) api.refresh(); }));
+      // V1.2.34-2: kind chips and the waiting list sit above the Run next task row.
+      if (p.general && window.GtAdd) { const gb = GtAdd.build(data, () => { if (api.refresh) api.refresh(); }), rw = card.querySelector(':scope > .row'); if (rw) card.insertBefore(gb, rw); else card.append(gb); }
       if (p.general && window.NightlyUI) box.append(NightlyUI.build());
       if (p.general && data.projects.some((q) => !q.general)) {
         let folded = false;
@@ -103,16 +104,8 @@ const Panels = (() => {
     const shown = filter === 'all' ? open : open.filter((x) => x.tag === filter);
     if (!shown.length) box.append(h('div', 'muted', filter === 'all' ? 'None.' : `No ${KINDS.find((k) => k[0] === filter)[2]} waiting.`));
     for (const x of shown) {
-      const card = Tags.card(x, data.config.COLORS, (a, b) => onPick(a, b));
-      // R5z43: a role-addressed handoff can be handled right now through the General tasks run.
-      if (window.HandoffRun && HandoffRun.handoffTask(x) && window.RunUI) {
-        const ok = RunUI.canRunHandoff(x), b = h('button', 'runRoleBtn', `Run ${x.to}`);
-        b.disabled = !ok;
-        b.title = ok ? `Have ${x.to} handle this now` : 'A run is in progress';
-        b.addEventListener('click', (e) => { e.stopPropagation(); RunUI.runHandoff(x); });
-        card.append(b);
-      }
-      box.append(card);
+      // V1.2.34-4: no per-handoff Run <Role> button; these lines queue as General tasks by themselves.
+      box.append(Tags.card(x, data.config.COLORS, (a, b) => onPick(a, b)));
     }
   }
 

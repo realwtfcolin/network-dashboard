@@ -32,7 +32,7 @@ function loadGeneral(brainDir) {
   const tasks = parseTasks(read(path.join(brainDir, 'notes', 'Tasks.md')));
   const log = parseLog(read(path.join(brainDir, 'notes', 'Task Log.md')));
   const last = log[0] ? (log[0].split(/\s*\|\s*/)[2] || log[0]) : null;
-  return { tasks: tasks.slice(0, 20), waiting: tasks.length, log, last };
+  return { tasks: tasks.slice(0, 20), waiting: tasks.length, kinds: require('./hqueue').countKinds(tasks), log, last };
 }
 
 function selfTest() {

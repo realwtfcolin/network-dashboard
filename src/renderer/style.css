@@ -414,8 +414,10 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .schedBox { cursor: default; border-left: 4px solid var(--purple-bright, #AB47BC); }   /* V1.2.3: purple accent, same card look as General tasks */
 .schedBox .chip { border-color: var(--purple, #AB47BC); }
 .gtAdd { margin-top: 6px; }
-.gtAdd input[type=text] { flex: 1 1 90px; min-width: 0; background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; padding: 2px 6px; }
-.gtAdd select { max-width: 120px; background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
+.gtKinds { gap: 6px; margin-bottom: 4px; }
+.gtKind { cursor: pointer; font: inherit; color: inherit; background: transparent; border: 1px solid var(--border, rgba(255,255,255,.18)); }
+.gtKind.on { background: rgba(41,182,246,.22); border-color: #29B6F6; }
+.gtKind:disabled { opacity: .45; cursor: default; }
 .schedBox input[type=time] { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .schedBox label { display: inline-flex; gap: 6px; align-items: center; }
 /* V1.2.23: round toggle check (ring fills, check draws in, ~250 ms) */

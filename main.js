@@ -90,7 +90,9 @@ ipcMain.handle('vault:load', async () => {
   try {
     const v = await ensureVault();
     if (!v) return { error: 'No vault folder chosen.' };
-    const data = loadVault(v);
+    let data = loadVault(v);
+    // V1.2.34-1: open handoffs (not needing Colin) become waiting General tasks; reload when Tasks.md changed.
+    if (require('./src/main-tasks').syncHandoffs(v, data).changed) data = loadVault(v);
     data.positions = readSettings().positions || {};
     data.panels = readSettings().panels || {};
     data.layout = require('./src/core/layout').cleanSaved(readSettings().layout);

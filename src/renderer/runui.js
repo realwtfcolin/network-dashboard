@@ -256,7 +256,7 @@ const RunUI = (() => {
     }
     return line;
   }
-  const optsFor =(p, dryRun) => ({ project: p.name, dryRun, level: levelOf(p) });
+  const optsFor =(p, dryRun) => ({ project: p.name, dryRun, level: levelOf(p), ...(p.general && window.GtAdd ? { kinds: GtAdd.activeKinds(p) } : {}) });
   const sugHigh = (p) => !!(p.suggested && p.suggested.level === 'high');
   // A real run at High asks first, unless the suggestion is also High.
   async function highOk(p, dryRun) {
@@ -403,8 +403,8 @@ const RunUI = (() => {
       else {
         fn = () => startOne(p, false);
         if (!p.general) { const ui = untilInfo(p); const ab = btn('Auto run', () => startUntilDone(p), ui.disabled, 'autoRun', '∞', ui.tip); ab.setAttribute('aria-label', 'Auto run'); row.append(ab); }   // V1.2.16: left of Run
-        if (p.general) { label = 'Run next task'; tip = 'Run the first waiting task'; }
-        if (state === 'nothing') tip = window.NoWork.TIP; else dis = dis || noGen;
+        if (p.general) { label = 'Run next task'; tip = window.HQueue && window.GtAdd ? HQueue.runView(p.waiting, GtAdd.kindsOn(), p.kinds).tip : 'Run the first waiting task'; }
+        if (state === 'nothing') tip = p.general ? 'No tasks are waiting' : window.NoWork.TIP; else dis = dis || noGen;
         if (state === 'idle' && !p.general && p.inboxNew > 0) cls = 'nudge runGo';
       }
       if (d.id !== 'stop' && !gateOpen()) { dis = true; tip = gateLine(); }

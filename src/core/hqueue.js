@@ -1,0 +1,91 @@
+'use strict';
+// V1.2.34: Open handoffs (not needing Colin) become waiting General tasks, one per handoff line.
+// Each queued line carries a marker "[hq <kind> <key>]" so it is never added twice and its kind is known.
+// Works in Node (sync of Tasks.md text) and in the renderer (counts, kind toggles, Run next task state).
+(function (root) {
+  const KINDS = ['lesson', 'change', 'finding'];
+  const LABEL = { lesson: 'Lessons', change: 'Changes', finding: 'Findings' };
+  const MARK = /\[hq (lesson|change|finding) ([a-z0-9]+)\]/;
+  const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const keyOf = (h) => { let x = 5381; const s = one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
+  const kindOf = (h) => (KINDS.includes(h && h.tag) ? h.tag : 'finding');
+  const kindOfTask = (text) => { const m = String(text || '').match(MARK); return m ? m[1] : 'other'; };
+  const queueable = (h) => !!(h && h.status === 'open' && !h.needsColin && one(h.to) && !/^colin$/i.test(one(h.to)) && one(h.summary || h.text));
+
+  // Lessons go to the Vault Librarian, changes to the Project Manager, findings to their role (research -> Researcher).
+  function roleFor(h) {
+    const k = kindOf(h);
+    if (k === 'lesson') return 'Vault Librarian';
+    if (k === 'change') return 'Project Manager';
+    return /\b(research|look up|web search|search the web)\b/i.test(h.text || '') ? 'Researcher' : one(h.to);
+  }
+  function taskFor(h) {
+    const k = kindOf(h);
+    return { role: roleFor(h), kind: k, key: keyOf(h),
+      text: `Handle this open handoff from ${one(h.from) || 'a role'} to ${one(h.to)}: ${one(h.summary || h.text).slice(0, 300)} (see [[Handoffs]]) [hq ${k} ${keyOf(h)}]` };
+  }
+  // Tasks to add: open, queueable handoffs whose key is not anywhere in Tasks.md yet (New or Done).
+  function toQueue(handoffs, tasksText) {
+    const seen = new Set(), out = [], t = String(tasksText || '');
+    for (const h of Array.isArray(handoffs) ? handoffs : []) {
+      if (!queueable(h)) continue;
+      const task = taskFor(h);
+      if (seen.has(task.key) || t.includes(' ' + task.key + ']')) continue;
+      seen.add(task.key); out.push(task);
+    }
+    return out;
+  }
+  // "## New" lines whose handoff is no longer open (the role moved it to Done): they are done too.
+  function staleLines(handoffs, tasksText) {
+    const live = new Set((Array.isArray(handoffs) ? handoffs : []).filter(queueable).map(keyOf));
+    const m = String(tasksText || '').replace(/\r\n/g, '\n').match(/## New[^\n]*\n([\s\S]*?)(?=\n## |\s*$)/);
+    if (!m) return [];
+    return m[1].split('\n').filter((l) => { const x = l.match(MARK); return /^\s*-\s+/.test(l) && x && !live.has(x[2]); });
+  }
+  const countKinds = (tasks) => { const c = { lesson: 0, change: 0, finding: 0 }; for (const t of tasks || []) { const k = kindOfTask(t.text); if (c[k] != null) c[k]++; } return c; };
+  // Toggled kinds that still have waiting tasks; empty means "oldest task of any kind".
+  const activeKinds = (on, counts) => KINDS.filter((k) => (on || []).includes(k) && (counts || {})[k] > 0);
+  // Index of the task Run next task takes (tasks oldest first), or -1.
+  function pickIndex(tasks, on, counts) {
+    const list = tasks || [], ks = activeKinds(on, counts || countKinds(list));
+    if (!ks.length) return list.length ? 0 : -1;
+    return list.findIndex((t) => ks.includes(kindOfTask(t.text)));
+  }
+  const chipView = (k, counts, on) => { const n = (counts || {})[k] || 0; return { label: `${LABEL[k]} ${n}`, disabled: n === 0, on: n > 0 && (on || []).includes(k) }; };
+  const runView = (waiting, on, counts) => {
+    if (!waiting) return { disabled: true, tip: 'No tasks are waiting' };
+    const ks = activeKinds(on, counts);
+    return { disabled: false, tip: ks.length ? `Run the first waiting task of: ${ks.map((k) => LABEL[k]).join(', ')}` : 'Run the oldest waiting task' };
+  };
+
+  function selfTest() {
+    const f = [];
+    const H = (o) => ({ status: 'open', from: 'Builder', to: 'Project Manager', tag: 'change', text: 'Do a thing', ...o });
+    const hs = [H(), H({ tag: 'lesson', text: 'Lesson A' }), H({ tag: 'finding', to: 'QA Reviewer', text: 'Bug B' }), H({ tag: 'finding', to: 'QA Reviewer', text: 'Please research option C' }),
+      H({ needsColin: true, text: 'Needs Colin' }), H({ to: 'Colin', text: 'For Colin' }), H({ status: 'done', text: 'Old' })];
+    const q = toQueue(hs, '');
+    if (q.length !== 4) f.push('queue size ' + q.length);
+    if (q.some((t) => /Needs Colin|For Colin|Old/.test(t.text))) f.push('needs-Colin, Colin or done line queued');
+    if (q[1].role !== 'Vault Librarian' || q[0].role !== 'Project Manager' || q[2].role !== 'QA Reviewer' || q[3].role !== 'Researcher') f.push('roles wrong');
+    const text = '## New\n' + q.map((t) => `- ${t.text} | role: ${t.role}`).join('\n') + '\n\n## Done\n';
+    if (toQueue(hs, text).length) f.push('duplicates added');
+    if (toQueue([H(), H()], '').length !== 1) f.push('same line twice');
+    if (toQueue(hs, '## New\n\n## Done\n- 2026-01-01 ' + q[0].text + ' | role: x | OK').length !== 3) f.push('done task re-queued');
+    if (staleLines(hs, text).length) f.push('live line marked stale');
+    if (staleLines(hs.slice(1), text).length !== 1) f.push('closed handoff not stale');
+    const tasks = [{ text: 'manual task' }, ...q.map((t) => ({ text: t.text }))];
+    const c = countKinds(tasks);
+    if (c.lesson !== 1 || c.change !== 1 || c.finding !== 2) f.push('counts');
+    if (pickIndex(tasks, []) !== 0 || pickIndex([], []) !== -1) f.push('none toggled takes oldest');
+    if (pickIndex(tasks, ['finding']) !== 3 || pickIndex(tasks, ['lesson', 'change']) !== 1) f.push('kind order');
+    if (pickIndex(tasks, ['lesson'], { lesson: 0 }) !== 0) f.push('empty toggle falls back to oldest');
+    const z = chipView('lesson', { lesson: 0 }, ['lesson']);
+    if (!z.disabled || z.on || z.label !== 'Lessons 0') f.push('zero chip not disabled');
+    if (chipView('change', c, ['change']).disabled || !chipView('change', c, ['change']).on) f.push('chip on');
+    if (!runView(0, [], c).disabled || runView(2, [], c).disabled) f.push('run disabled state');
+    return f;
+  }
+
+  const api = { KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HQueue = api;
+})(typeof window !== 'undefined' ? window : globalThis);
