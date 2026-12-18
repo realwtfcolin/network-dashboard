@@ -117,6 +117,7 @@ const SetupUI = (() => {
   $('checkBtn').addEventListener('click', open);
   // Called by ObsUI when its state changes: repaint the icon and, if open, the popup.
   const repaint = () => { chip(); if (back) draw(false); };
-  check();
+  // V1.2.6: open the pop-up once at start, after the first checks load (not if already open).
+  Promise.resolve(check()).catch(() => {}).then(() => { if (!back) open(); });
   return { open, check, repaint, gate: () => gateState };
 })();

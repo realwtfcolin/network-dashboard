@@ -275,6 +275,11 @@ button.repOpen { margin-left: auto; min-height: 28px; }
 .fxpath { fill: none; stroke: var(--line-live); stroke-width: 3; stroke-dasharray: 6 6; opacity: .95; pointer-events: none; filter: url(#softGlow); }
 .fxpath.fxqueued { filter: none; }
 .fx { pointer-events: none; }
+.node text.nowTxt { text-anchor: start; font-size: 13px; fill: var(--muted, #9a94b8); }
+.node text.nowTxt.on { fill: var(--gold-light); }
+.trailPath { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 8 7; opacity: .85; pointer-events: none; animation: trailMove 1.2s linear infinite; }
+@keyframes trailMove { to { stroke-dashoffset: -30; } }
+@media (prefers-reduced-motion: reduce) { .trailPath { animation: none; } }
 .node.pulse .shape { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke: var(--gold-light); stroke-width: 6px; } }
 @media (prefers-reduced-motion: reduce) { .node.pulse .shape, .node.lessonpulse .shape { animation: none; } }
@@ -354,7 +359,12 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .tagRow { flex-wrap: nowrap !important; align-items: center; }
 .tagRow .tag { flex: 0 0 auto; }
 .projHead, .schedHead { margin: 6px 4px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #9a9ab0); }
-.schedBox { cursor: default; }
+.schedBox { cursor: default; border-left: 4px solid var(--purple-bright, #AB47BC); }   /* V1.2.3: purple accent, same card look as General tasks */
+.schedBox .chip { border-color: var(--purple, #AB47BC); }
+.gtAdd { margin-top: 6px; }
+.gtAdd input[type=text] { flex: 1 1 90px; min-width: 0; background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; padding: 2px 6px; }
+.gtAdd select { max-width: 120px; background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
+.schedBox input[type=time] { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .schedBox label { display: inline-flex; gap: 6px; align-items: center; }
 .schedBox select { background: transparent; color: inherit; border: 1px solid var(--border, rgba(255,255,255,.18)); border-radius: 4px; }
 .projDivider { border: 0; border-top: 1px solid var(--border, rgba(255,255,255,.18)); margin: 8px 0; }
@@ -393,7 +403,9 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .needChip.empty { color: var(--muted, #9aa3b2); }
 .needCount { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: #E5362B; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 .needCount[hidden] { display: none; }
-#runBar { display: flex; gap: 6px; padding: 4px 8px; }
+#stopAll[hidden] { display: none; }
+.foldHead { cursor: pointer; user-select: none; }
+.projWrap[hidden] { display: none; }
 .gateLine { padding: 2px 10px 6px; font-size: 12px; color: var(--muted, #9aa3b2); }
 .gateLine.bad { color: var(--warning, #E0A030); }
 .gateLine[hidden] { display: none; }

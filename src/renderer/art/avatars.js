@@ -76,6 +76,13 @@
       ['circle', { cx: 22, cy: 38, r: 2, fill: C.disc }],
       ['circle', { cx: 42, cy: 38, r: 2, fill: C.disc }],
     ] },
+    assistant: { tint: '#B388FF', shapes: (t) => [
+      ['rect', { x: 15, y: 20, width: 34, height: 26, rx: 9, ...F(t) }],
+      ['circle', { cx: 25, cy: 33, r: 3.5, fill: C.disc }],
+      ['circle', { cx: 39, cy: 33, r: 3.5, fill: C.disc }],
+      ['path', { d: 'M32 20v-7', ...S(2.5) }],
+      ['circle', { cx: 32, cy: 11, r: 3, ...F(C.gold, C.goldLight) }],
+    ] },
     hub: { tint: C.gold, shapes: () => [
       ['ellipse', { cx: 32, cy: 32, rx: 22, ry: 8, transform: 'rotate(-25 32 32)', fill: 'none', stroke: C.goldLight, 'stroke-width': 2 }],
       ['circle', { cx: 32, cy: 32, r: 10, ...F(C.gold, C.goldLight) }],

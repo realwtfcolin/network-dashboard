@@ -53,7 +53,21 @@
 
   // nodes: [{ id, type: 'colin'|'agent'|'project', data? }]; g: GRAPH constants; edges: optional [{ from, to }].
   // Returns { id: {x, y} }.
+  // V1.2.5: Colin above one Assistant; three mode hats in a row below it; specialists as small tools to its left and right; projects below.
+  function assistantLayout(nodes) {
+    const MODES = ['Project Manager', 'Builder', 'Vault Librarian'];
+    const def = { Colin: { x: 0, y: -330 }, Assistant: { x: 0, y: -170 } };
+    const modes = MODES.filter((m) => nodes.some((n) => n.id === m)), spec = nodes.filter((n) => n.type === 'agent' && !MODES.includes(n.id));
+    modes.forEach((m, i) => { def[m] = { x: Math.round((i - (modes.length - 1) / 2) * 240), y: 0 }; });
+    spec.forEach((n, i) => { const k = Math.floor(i / 2); def[n.id] = { x: (i % 2 ? 1 : -1) * (270 + k * 150), y: -170 + (k % 2) * 90 }; });
+    const gen = nodes.filter((n) => n.type === 'project' && n.data && n.data.general), proj = nodes.filter((n) => n.type === 'project' && !(n.data && n.data.general));
+    gen.forEach((n, i) => { def[n.id] = { x: Math.round((i - (gen.length - 1) / 2) * 120), y: 170 }; });
+    proj.forEach((n, i) => { def[n.id] = { x: Math.round((i - (proj.length - 1) / 2) * PROJ_GAP), y: 340 }; });
+    return def;
+  }
+
   function tidyLayout(nodes, g, edges) {
+    if (nodes.some((n) => n.type === 'assistant')) return assistantLayout(nodes);
     let agents = nodes.filter((n) => n.type === 'agent');
     // Known roles in workflow order (then optimised), any other role takes the next free slot after them, unmoved.
     const rank = (n) => { const i = ORDER.indexOf(n.id); return i < 0 ? ORDER.length : i; };
@@ -170,6 +184,13 @@
     for (const r of ['New Role', 'Another Role', 'Third Role']) more.push({ id: r, type: 'agent' });
     for (const p of ['Project Alpha', 'Project Beta']) more.push({ id: 'p:' + p, type: 'project', data: {}, label: p });
     check(more, g, 'plus3roles2projects', f);
+    const an = [{ id: 'Colin', type: 'colin' }, { id: 'Assistant', type: 'assistant' }];
+    for (const r of ORDER) an.push({ id: r, type: 'agent' });
+    an.push({ id: 'p:General tasks', type: 'project', data: { general: true } });
+    for (const p of ['Network Dashboard', 'Clip N Farm', 'Third']) an.push({ id: 'p:' + p, type: 'project', data: {}, label: p });
+    check(an, g, 'assistant', f);
+    const ad = tidyLayout(an, g);
+    if (ad.Assistant.y <= ad.Colin.y || ['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ad[m].y <= ad.Assistant.y)) f.push('assistant layout: Colin, Assistant, modes not top to bottom');
     const small = tidyLayout(nodes.slice(0, 3), g);
     if (Object.keys(small).length !== 3) f.push('small list not fully placed');
     return f;

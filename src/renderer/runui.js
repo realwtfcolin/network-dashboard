@@ -154,7 +154,7 @@ const RunUI = (() => {
     active.delete(name);
     if (!opts.dryRun && sp && !sp.general && window.PendFx) { PendFx.markProcessed(sp.id, sp.inboxNew || 0); ctx.refresh(); }
     openConsole();
-    addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run next task' : 'Run round'}`, name);
+    addLine(`> ${opts.dryRun ? 'Test run' : name === 'General tasks' ? 'Run next task' : opts.untilDone ? 'Run until done' : 'Run round'}`, name);
     if (window.RunAlert) RunAlert.markDry(name, !!opts.dryRun);
     setBusy(name, true);
     if (!opts.dryRun && window.api.usagePreview) { try { const pv = await window.api.usagePreview(name); if (pv && pv.ok) addLine(pv.text, name); } catch {} }
@@ -242,7 +242,7 @@ const RunUI = (() => {
   // Level the Build step will use: the chosen level, or under Auto the round's recommended level (Medium if missing).
   const buildLevel = (p, lv) => (lv === 'auto' ? (p && p.auto && p.auto.build) || 'medium' : lv);
   const levelInfo = (id) => (data.priorityLevels || []).find((l) => l.id === id) || { id, label: id, desc: '', gauge: 2, describe: '' };
-  const sugLine = (p) => p.general ? h('div', 'muted', 'Runs the first waiting task.') : h('div', 'muted', `Suggested priority for ${p.roundNum || 'Round: N/A'}: `, window.Chips && Chips.levelIcon((p.suggested && p.suggested.level) || 'low'), ` ${levelInfo((p.suggested && p.suggested.level) || 'low').label}`);
+  const sugLine = (p) => p.general ? h('div', 'muted', 'Runs the first waiting task.') : h('div', 'muted', `Suggested effort for ${p.roundNum || 'Round: N/A'}: `, window.Chips && Chips.levelIcon((p.suggested && p.suggested.level) || 'low'), ` ${levelInfo((p.suggested && p.suggested.level) || 'low').label}`);
   // Compact model + effort chips for the Builder and Project Manager at a level (from the priority table).
   // Under Auto: Builder at the Build level, Project Manager at the Plan level (Review when nothing to plan).
   function chipsFor(level, p) {
@@ -283,7 +283,7 @@ const RunUI = (() => {
     const lv = levelOf(gt), lvl = levelInfo(buildLevel(gt, lv));
     const ok = await confirmModal(`Have ${t.role} handle this now?`, [
       h('div', null, `"${(x.summary || x.text || '').slice(0, 120)}"`),
-      h('div', 'muted', `Adds one General task for ${t.role} and starts the General tasks run. Priority: ${lv === 'auto' ? 'Auto' : lvl.label} (${lvl.label} for this task).`),
+      h('div', 'muted', `Adds one General task for ${t.role} and starts the General tasks run. Effort and model: ${lv === 'auto' ? 'Auto' : lvl.label} (${lvl.label} for this task).`),
       chipsFor(lv, gt), h('div', 'muted', 'The role moves the handoff to Done itself.')], `Run ${t.role}`);
     if (!ok) return;
     const r = await window.api.taskAdd(t.text, t.role);
@@ -301,6 +301,15 @@ const RunUI = (() => {
     return { ok: true };
   }
   async function startOne(p, dryRun) { if (await highOk(p, dryRun)) runOne(optsFor(p, dryRun)); }
+  // V1.2.8: Run until done: one confirm, then the run script loops by itself and stops on its own rules.
+  async function startUntilDone(p) {
+    const ok = await confirmModal('Run until done: ' + p.name + '?', [
+      h('div', null, 'The Project Manager plans a round, the Builder builds and checks it, and the Project Manager compares the result with the definition of done, round after round.'),
+      h('div', 'muted', 'Before each round the run script makes a local git checkpoint (commit and tag, never a push).'),
+      h('div', 'muted', 'It stops and asks you when the definition of done is met, after 8 rounds, above about 70% 5-hour usage, after 2 failed rounds in a row, or before any push, deploy or delete. A summary goes to your Owner Inbox.'),
+      chipsFor(levelOf(p), p)], 'Run until done');
+    if (ok && await highOk(p, false)) runOne({ ...optsFor(p, false), untilDone: true });
+  }
 
   async function runAll() {
     const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !p.running && !running.has(p.name));
@@ -339,7 +348,6 @@ const RunUI = (() => {
     for (const l of data.priorityLevels || []) {
       let bars = h('span', 'pbars');
       if (l.id === 'auto') bars = h('span', 'pbars pauto' + (cur === 'auto' ? ' autoOn' : ''), 'A');
-      else { const ic = window.Chips && Chips.levelIcon(l.id, { dim: cur === 'auto' }); if (ic) bars.append(ic); }
       const sg = !view.locked && ringLevel === l.id;
       const sug = sg && cur !== l.id;
       const b = h('button', 'tbtn pbtn' + (cur === l.id ? ' on' : '') + (sug ? ' suggested' : '') + (cur === 'auto' && l.id !== 'auto' ? ' dimmed' : ''), bars, h('span', null, l.label));
@@ -354,7 +362,7 @@ const RunUI = (() => {
       seg.append(b);
     }
     const sc = startCaps.get(p.name) || '';
-    const lbl = view.locked ? (view.startLevel ? 'Running on ' + (view.startLevel === 'auto' && sc ? sc : levelInfo(view.startLevel).label) : 'Running') : 'Priority';
+    const lbl = view.locked ? (view.startLevel ? 'Running on ' + (view.startLevel === 'auto' && sc ? sc : levelInfo(view.startLevel).label) : 'Running') : 'Effort and model';
     const lvIc = view.locked && view.startLevel && window.Chips ? Chips.levelIcon(view.startLevel === 'auto' && sc ? (/(low|medium|high)/i.exec(sc) || [])[1] : view.startLevel) : null;
     box.append(h('div', 'muted', lvIc, lvIc ? ' ' : null, lbl), seg);
     if (!view.locked && cur === 'auto' && !p.general && p.autoCaption) box.append(h('div', 'muted autoCap', p.autoCaption));
@@ -389,6 +397,11 @@ const RunUI = (() => {
       let fn, dis = d.disabled, cls = d.cls, label = d.label, tip = d.tip;
       if (d.id === 'stop') { fn = mine ? () => stop(p.name) : () => stopExternal(p); dis = !mine && !p.running; if (!mine) tip = 'Stop the run in progress (started outside the dashboard)'; }
       else if (d.id === 'resume') { fn = doResume; if (!gateOpen()) dis = true, tip = gateLine(); }
+      else if (d.id === 'until') {
+        if (p.general) continue;   // V1.2.8: projects only
+        fn = () => startUntilDone(p);
+        if (state === 'nothing') tip = window.NoWork.TIP;
+      }
       else if (d.id === 'test') { fn = () => startOne(p, true); if (state === 'nothing') tip = window.NoWork.TIP; else if (state === 'running') dis = true, tip = busyTip; else dis = dis || noGen; }
       else {
         fn = () => startOne(p, false);

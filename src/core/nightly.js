@@ -5,20 +5,22 @@
   const PROMPT = 'run the skill Nightly Vault Check';
   const ROLE = 'Vault Librarian';
   const MAX_FIVE = 50;                       // skip when the 5-hour usage is above about this many percent
-  const DEFAULTS = { enabled: true, startHour: 2, endHour: 5 };
+  const WINDOW_MIN = 180;                    // after the start time the check may still catch up this long
+  const DEFAULTS = { enabled: true, startMin: 120 };   // 02:00
   const BASE_TOOLS = 'Read,Edit,Write,Grep,Glob';
   const NARROW_SHELL = 'Bash(node Claude/Automation/*)';
 
-  const clampHour = (n, d) => (Number.isInteger(n) && n >= 0 && n <= 23 ? n : d);
+  const okMin = (n) => Number.isInteger(n) && n >= 0 && n <= 1439;
+  // V1.2.3: one start time (minutes after midnight); old startHour settings migrate to it, endHour is dropped.
   function clean(s) {
     const o = s && typeof s === 'object' ? s : {};
-    const start = clampHour(o.startHour, DEFAULTS.startHour), end = clampHour(o.endHour, DEFAULTS.endHour);
-    return { enabled: o.enabled !== false, startHour: start, endHour: end > start ? end : DEFAULTS.endHour > start ? DEFAULTS.endHour : Math.min(23, start + 1) };
+    const m = okMin(o.startMin) ? o.startMin : Number.isInteger(o.startHour) && o.startHour >= 0 && o.startHour <= 23 ? o.startHour * 60 : DEFAULTS.startMin;
+    return { enabled: o.enabled !== false, startMin: m };
   }
-  const at = (ms, h) => { const d = new Date(ms); d.setHours(h, 0, 0, 0); return d.getTime(); };
-  // Start of the window that began most recently at or before `now` (yesterday's when it is before today's start).
-  const lastStart = (now, s) => { const t = at(now, s.startHour); return t <= now ? t : t - 86400000; };
-  const inWindow = (now, s) => { const st = lastStart(now, s); return now < st + (s.endHour - s.startHour) * 3600000; };
+  const at = (ms, min) => { const d = new Date(ms); d.setHours(Math.floor(min / 60), min % 60, 0, 0); return d.getTime(); };
+  // Start of the night that began most recently at or before `now` (yesterday's when it is before today's start).
+  const lastStart = (now, s) => { const t = at(now, s.startMin); return t <= now ? t : t - 86400000; };
+  const inWindow = (now, s) => now < lastStart(now, s) + WINDOW_MIN * 60000;
   const ranThisNight = (now, s, lastRun) => !!lastRun && lastRun >= lastStart(now, s);
 
   // -> { run, why }. fiveHour: latest 5-hour percent or null (no reading counts as fine).
@@ -36,7 +38,7 @@
     const s = clean(s0);
     if (!s.enabled) return null;
     if (inWindow(now, s) && !ranThisNight(now, s, lastRun)) return now;
-    const t = at(now, s.startHour);
+    const t = at(now, s.startMin);
     return t > now ? t : t + 86400000;
   }
   const fmt = (ms) => {
@@ -64,14 +66,16 @@
     if (nextRun(day(1), s, null) !== day(2)) f.push('next before window');
     if (nextRun(day(3), s, day(2, 5)) !== day(2) + 86400000) f.push('next after tonight ran');
     if (nextRun(day(3), { enabled: false }, null) !== null) f.push('next when off');
-    const c = clean({ startHour: 7, endHour: 3 });
-    if (c.endHour <= c.startHour) f.push('bad window not repaired');
+    if (clean({ startHour: 7, endHour: 3 }).startMin !== 420) f.push('old startHour not migrated');
+    if (clean({ startMin: 90 }).startMin !== 90 || clean({ startMin: 5000 }).startMin !== 120) f.push('start time not cleaned');
+    if (!dueNow({ now: new Date(2026, 11, 17, 2, 45).getTime(), settings: { startMin: 150 }, lastRun: null, running: false, fiveHour: 10 }).run) f.push('custom start minute');
+    if (dueNow({ now: new Date(2026, 11, 17, 2, 20).getTime(), settings: { startMin: 150 }, lastRun: null, running: false, fiveHour: 10 }).run) f.push('ran before start minute');
     if (toolsFor('Vault Librarian') !== BASE_TOOLS + ',' + NARROW_SHELL) f.push('librarian tools');
     for (const r of ['Builder', 'QA Reviewer', 'Project Manager', '', null, 'Vault Librarian2']) if (toolsFor(r) !== BASE_TOOLS) f.push('shell leaked to ' + r);
     return f;
   }
 
-  const U = { PROMPT, ROLE, MAX_FIVE, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, selfTest };
+  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   else if (typeof window !== 'undefined') window.Nightly = U;
 })();

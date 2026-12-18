@@ -62,7 +62,7 @@ const Popover = (() => {
     } else if (n.type === 'project' && d.general) {
       frag.push(kv('Status', d.running ? 'running' : d.paused ? 'paused' : 'idle'), kv('Tasks waiting', d.waiting));
       const lv = (data.priorities || {})[d.name] || 'auto';
-      const pk = kv('Priority', lv[0].toUpperCase() + lv.slice(1)), pic = window.Chips.levelIcon(lv);
+      const pk = kv('Effort and model', lv[0].toUpperCase() + lv.slice(1)), pic = window.Chips.levelIcon(lv);
       if (pic) pk.append(' ', pic);
       frag.push(pk);
       for (const t of d.tasks || []) frag.push(h('div', 'kv', `Waiting: ${t.text} (${t.role})`));
@@ -72,7 +72,7 @@ const Popover = (() => {
     } else if (n.type === 'project') {
       frag.push(kv('Round', String(d.roundNum || 'N/A').replace(/^Round:\s*/, '')), kv('Pending notes', String((d.inboxNew) || 0)), kv('Waiting on you', String(OwnerInbox.waitingFor(data.handoffs, d.name))), kv('Status', d.running ? 'running' : d.paused ? 'paused' : 'idle'));
       const lv = (data.priorities || {})[d.name] || 'auto';
-      const pk2 = kv('Priority', lv === 'auto' && d.autoCaption ? d.autoCaption : lv[0].toUpperCase() + lv.slice(1)), pic2 = window.Chips.levelIcon(lv);
+      const pk2 = kv('Effort and model', lv === 'auto' && d.autoCaption ? d.autoCaption : lv[0].toUpperCase() + lv.slice(1)), pic2 = window.Chips.levelIcon(lv);
       if (pic2) pk2.append(' ', pic2);
       frag.push(pk2);
       if (window.RunUI) frag.push(RunUI.chipsFor(lv, d));

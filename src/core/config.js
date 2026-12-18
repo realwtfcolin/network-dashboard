@@ -27,7 +27,7 @@ const CONFIG = {
     },
     needs: { color: '#FF5A36', icon: '⚠', label: 'NEEDS YOUR OK' },
   },
-  GRAPH: { agentR: 26, colinR: 30, projectR: 26, minZoom: 0.2, maxZoom: 3, fitPad: 90, ringMin: 240, ringPer: 42, curveMax: 40, fan: 22, avoidStep: 28, clearance: 14, tipGap: 1.2, badgeOff: 18 },
+  GRAPH: { agentR: 26, colinR: 30, assistantR: 36, toolR: 20, projectR: 26, minZoom: 0.2, maxZoom: 3, fitPad: 90, ringMin: 240, ringPer: 42, curveMax: 40, fan: 22, avoidStep: 28, clearance: 14, tipGap: 1.2, badgeOff: 18 },
 };
 
 function selfTest() {

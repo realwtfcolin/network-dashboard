@@ -14,6 +14,7 @@
   <button id="checkBtn" title="Check that everything the dashboard needs is ready"><span id="checkIcon" class="checkIcon wait" aria-hidden="true"></span>Check status</button>
   <span class="spacer"></span>
   <span id="runProgress"></span>
+  <button id="stopAll" class="danger" hidden>Stop</button>
   <button id="needChip" class="needChip" title="Owner Inbox" aria-label="Owner Inbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg><span id="needCount" class="needCount"></span></button>
   <span class="tbSep"></span>
   <span id="loadMeter" title="A simulated measure: more runs at once means more of your usage is being used."><span id="loadBar"><span id="loadFill"></span></span><span id="loadLabel">Idle</span><span id="loadCount" hidden></span></span>
@@ -25,7 +26,6 @@
   <span id="updated"></span>
 </header>
 <aside id="left"><h2>Tasks</h2>
-  <div id="runBar"><button id="stopAll" class="danger" hidden>Stop</button></div>
   <div id="gateLine" class="gateLine" hidden></div><div id="projects"></div></aside>
 <main id="center">
   <svg id="graph" tabindex="0"></svg>
@@ -60,6 +60,7 @@
 <script src="../core/tidy.js"></script>
 <script src="../core/physics.js"></script>
 <script src="../core/motionmode.js"></script>
+<script src="effortmodel.js"></script>
 <script src="../core/chips.js"></script>
 <script src="../core/sitebtn.js"></script>
 <script src="../core/prioview.js"></script>
@@ -96,6 +97,7 @@
 <script src="popover.js"></script>
 <script src="../core/nightly.js"></script>
 <script src="nightlyui.js"></script>
+<script src="gtadd.js"></script>
 <script src="../core/nowork.js"></script>
 <script src="runui.js"></script>
 <script src="obsui.js"></script>

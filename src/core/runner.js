@@ -34,6 +34,16 @@ function buildRunArgs(opts, projects) {
     if (!Number.isInteger(n) || n < 1 || n > CONFIG.MAX_ROUNDS) throw new Error('Bad rounds value.');
     args.push('--rounds', String(n));
   }
+  // V1.2.8 Run until done: the script loops and stops by its own rules; never with a rounds count.
+  if (opts.untilDone) {
+    if (opts.rounds != null) throw new Error('Run until done takes no rounds value.');
+    args.push('--until-done');
+    if (opts.fivePerDollar != null) {
+      const k = Number(opts.fivePerDollar);
+      if (!Number.isFinite(k) || k < 0 || k > 1000) throw new Error('Bad usage rate.');
+      args.push('--five-per-dollar', String(Math.round(k * 1000) / 1000));
+    }
+  }
   const pairs = [['builderModel', '--builder-model', MODELS], ['builderEffort', '--builder-effort', EFFORTS], ['pmModel', '--pm-model', MODELS], ['pmEffort', '--pm-effort', EFFORTS]];
   for (const [k, flag, allowed] of pairs) {
     if (opts[k] == null || opts[k] === '') continue;
@@ -279,6 +289,10 @@ function selfTest() {
   bad({ project: 'Clip N Farm', builderModel: 'gpt' }, 'bad model');
   bad({ project: 'Clip N Farm', pmEffort: 'max' }, 'bad effort');
   bad({ project: 'Clip N Farm', rounds: 'x' }, 'bad rounds');
+  const ud = buildRunArgs({ project: P[1], priority: 'auto', untilDone: true, fivePerDollar: 2.5 }, P).join('|');
+  if (ud !== `run-round.mjs|--project|${P[1]}|--priority|auto|--until-done|--five-per-dollar|2.5`) f.push('until-done args wrong: ' + ud);
+  bad({ project: 'Clip N Farm', untilDone: true, rounds: 2 }, 'until-done with rounds');
+  bad({ project: 'Clip N Farm', untilDone: true, fivePerDollar: 'x' }, 'bad usage rate');
   const Q = ['Bad "Q"', 'Bad\nNL'];
   for (const q of Q) { try { buildRunArgs({ project: q }, [q]); f.push('accepted quote/newline name'); } catch {} }
   try { npmInstall('Nope', [{ name: 'A', dir: '.', hasPackage: true }], () => {}, () => {}); f.push('npmInstall accepted unknown project'); } catch {}

@@ -22,6 +22,12 @@ function selfTest() {
   if (buildTaskLine('  tidy | notes\n', 'Builder') !== '- tidy / notes | role: Builder') f.push('task line');
   if (buildTaskLine('tidy notes') !== '- tidy notes | role: Project Manager') f.push('default role');
   try { buildTaskLine(' \n '); f.push('empty accepted'); } catch {}
+  // V1.2.3-4: a queued line for every role parses back with that role.
+  const { parseTasks } = require('./tasks');
+  const roles = ['Project Manager', 'Builder', 'Spec Writer', 'QA Reviewer', 'Researcher', 'Art Director', 'Production Director', 'Vault Librarian'];
+  const parsed = parseTasks('## New\n' + roles.map((r, i) => buildTaskLine('task ' + i, r)).join('\n') + '\n\n## Done\n');
+  if (parsed.length !== roles.length) f.push('role lines parsed: ' + parsed.length);
+  else roles.forEach((r, i) => { if (parsed[i].role !== r) f.push('role lost: ' + r); });
   return f;
 }
 module.exports = { buildTaskLine, addTask, selfTest };

@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   setupProjGit: () => ipcRenderer.invoke('setup:projgit'),
   openFolder: (dir) => ipcRenderer.invoke('open:folder', dir),
   setupFix: (name) => ipcRenderer.invoke('setup:fix', name),
+  openProjectClaude: (dir) => ipcRenderer.invoke('project:openClaude', dir),
   openClaude: () => ipcRenderer.invoke('setup:openClaude'),
   copyPrompt: () => ipcRenderer.invoke('setup:copyPrompt'),
   openVault: () => ipcRenderer.invoke('open:vault'),

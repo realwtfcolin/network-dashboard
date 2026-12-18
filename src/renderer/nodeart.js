@@ -13,7 +13,7 @@ window.NodeArt = (() => {
   const has = () => !!window.Avatars;
   const isProject = (n) => n.type === 'project' && !(n.data && n.data.general);
   // Which avatar a graph node uses.
-  const avatarId = (n) => (n.type === 'agent' ? n.id : n.type === 'colin' ? 'colin' : n.type === 'project' && !isProject(n) ? 'general-tasks' : 'project');
+  const avatarId = (n) => (n.type === 'agent' ? n.id : n.type === 'colin' ? 'colin' : n.type === 'assistant' ? 'assistant' : n.type === 'project' && !isProject(n) ? 'general-tasks' : 'project');
   // Ring color: the role's own tint (purple family), the project's own color for projects.
   function ringColor(n) {
     if (isProject(n) || !has()) return n.color;

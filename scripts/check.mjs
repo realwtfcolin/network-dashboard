@@ -35,6 +35,11 @@ try {
   const sw = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'safe-write.mjs')).href);
   for (const msg of sw.selfTest()) failures.push(`selfTest safe-write: ${msg}`);
 } catch (e) { failures.push(`load: safe-write: ${e.message}`); }
+// V1.2.8: Run until done stop rules and Owner Inbox summary.
+try {
+  const ud = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'until-done.mjs')).href);
+  for (const msg of ud.selfTest()) failures.push(`selfTest until-done: ${msg}`);
+} catch (e) { failures.push(`load: until-done: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

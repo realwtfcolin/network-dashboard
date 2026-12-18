@@ -17,7 +17,36 @@ const Graph = (() => {
   S.mode = window.MotionMode.normalizeMode((() => { try { return localStorage.getItem('motion'); } catch (_) { return null; } })());
   const forces = () => window.MotionMode.forcesOn(S.mode);
   const pos = (id) => (simOn() && S.live[id]) || S.over[id] || S.def[id] || { x: 0, y: 0 };
-  const radius = (n) => (n.type === 'colin' ? S.cfg.GRAPH.colinR : n.type === 'agent' ? S.cfg.GRAPH.agentR : S.cfg.GRAPH.projectR);
+  // V1.2.5: the Assistant is the biggest dot; specialists are small tools off it.
+  const radius = (n) => (n.type === 'colin' ? S.cfg.GRAPH.colinR : n.type === 'assistant' ? S.cfg.GRAPH.assistantR : n.type === 'agent' ? (n.specialist ? S.cfg.GRAPH.toolR : S.cfg.GRAPH.agentR) : S.cfg.GRAPH.projectR);
+  // Trail of the last few mode switches (Project Manager, Builder, Vault Librarian), drawn as an animated dashed curve.
+  S.trail = [];
+  function noteModes() {
+    for (const st of S.steps || []) {
+      const n = !st.queued && S.nodeById && S.nodeById.get(st.from);
+      if (n && n.mode && S.trail[S.trail.length - 1] !== n.id) { S.trail.push(n.id); if (S.trail.length > 4) S.trail.shift(); }
+    }
+  }
+  function paintTrail() {
+    if (!S.trailEl) return;
+    const ids = S.trail.filter((id) => S.nodeById.has(id));
+    if (ids.length < 2) { S.trailEl.style.display = 'none'; return; }
+    let d = '';
+    for (let i = 1; i < ids.length; i++) {
+      const a = pos(ids[i - 1]), b = pos(ids[i]);
+      d += `M${a.x} ${a.y + radius(S.nodeById.get(ids[i - 1]))}Q${(a.x + b.x) / 2} ${Math.max(a.y, b.y) + 95} ${b.x} ${b.y + radius(S.nodeById.get(ids[i])) + 4}`;
+    }
+    S.trailEl.setAttribute('d', d); S.trailEl.style.display = '';
+  }
+  // The plain "Right now" words beside the Assistant.
+  function paintNowText() {
+    const el = S.nodeEls && S.nodeEls.get('Assistant');
+    if (!el || !el.nowEl) return;
+    const act = [...new Set((S.steps || []).filter((x) => !x.queued).map((x) => x.from).filter((id) => S.nodeById.has(id)))];
+    const modes = act.filter((id) => S.nodeById.get(id).mode);
+    el.nowEl.textContent = modes.length ? `Right now: working as ${modes.join(' and ')}` : act.length ? `Right now: calling ${act.join(' and ')}` : 'Right now: idle';
+    el.nowEl.classList.toggle('on', act.length > 0);
+  }
 
   function layout() {
     S.def = Tidy.tidyLayout(S.data.nodes, S.cfg.GRAPH, S.data.edges);
@@ -118,7 +147,8 @@ const Graph = (() => {
 
   function nodeTip(n) {
     const d = n.data;
-    if (n.type === 'agent') return `${n.label}\n${d.purpose}\nModel: ${d.model || '?'} · Effort: ${d.effort || '?'}`;
+    if (n.type === 'assistant') return `Assistant\n${d.purpose}`;
+    if (n.type === 'agent') return `${n.label}${n.mode ? ' (mode)' : ' (specialist, on demand)'}\n${d.purpose}\nModel: ${d.model || '?'} · Effort: ${d.effort || '?'}`;
     if (n.type === 'project' && d.general) return `${n.label}\nTasks waiting: ${d.waiting}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
     if (n.type === 'project') return `${n.label}\n${d.roundNum || 'Round: N/A'}\n${window.Queued.pendingText(d, OwnerInbox.waitingFor((S.data && S.data.handoffs) || [], d.name))}\nStatus: ${d.running ? 'running' : d.paused ? 'paused' : 'idle'}`;
     return 'Colin (you): writes the pending changes and tests the builds.';
@@ -244,6 +274,7 @@ const Graph = (() => {
     const cy = ps.reduce((s, q) => s + q.y, 0) / (ps.length || 1);
     for (const n of S.data.nodes) updateNode(n, cy);
     for (const e of S.data.edges) updateEdge(e);
+    paintTrail();
     for (const x of S.fxPaths) { x.path.setAttribute('d', geom(x.e).d); if (x.lbl) { const m = x.path.getPointAtLength(x.path.getTotalLength() / 2); x.lbl.setAttribute('x', m.x); x.lbl.setAttribute('y', m.y - 10); } if (x.it) { const L = x.path.getTotalLength(); for (const t of x.all || [x.it]) t.len = L; } }
   }
   function buildSim() {
@@ -337,6 +368,7 @@ const Graph = (() => {
   }
 
   function applyStep() {
+    noteModes(); paintTrail(); paintNowText();
     if (S.fx) { buildFx(); updateLessonLabel(); }
     if (!S.fx || !S.fxItems.length) {
       if (S.fx) S.fx.style.display = 'none';
@@ -457,7 +489,9 @@ const Graph = (() => {
     }
     if (window.NodeArt) NodeArt.defs(defs); // R6b: the one shared glow filter
     S.root = mk('g', {}, S.svg);
-    const gEdges = mk('g', {}, S.root), gNodes = mk('g', {}, S.root);
+    const gEdges = mk('g', {}, S.root);
+    S.trailEl = mk('path', { class: 'trailPath', style: 'display:none' }, S.root);
+    const gNodes = mk('g', {}, S.root);
     let gi = 0;
     for (const e of data.edges) {
       const g = mk('g', { class: 'edge' }, gEdges);
@@ -484,6 +518,7 @@ const Graph = (() => {
       else mk('circle', { class: 'shape', r, fill: n.color }, g);
       if (window.NodeArt) NodeArt.badge(g, n, r); // R6b: role badge inside the ring (same radius)
       g.labelEl = mk('text', { y: r + 18 }, g); g.labelEl.textContent = n.label;
+      if (n.type === 'assistant') g.nowEl = mk('text', { class: 'nowTxt', x: r + 14, y: 5 }, g);
       g.addEventListener('mousemove', (ev) => { if (!S.drag) showTip(ev, nodeTip(S.nodeById.get(n.id) || n)); });
       g.addEventListener('mouseleave', hideTip);
       S.nodeEls.set(n.id, g);

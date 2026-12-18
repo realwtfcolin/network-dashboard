@@ -79,6 +79,21 @@ function register(getWin, getVault) {
     return { ok: true };
   }));
 
+  // V1.2.7: visible terminal in a project folder, Claude Code started with the text of notes/Claude Code Prompt.md
+  // passed as ONE argument read by PowerShell from the file (never typed into a quoted command line).
+  ipcMain.handle('project:openClaude', (_e, dir) => safe(() => {
+    const d = String(dir || '');
+    const rel = path.relative(getVault(), d);
+    if (!d || rel.startsWith('..') || path.isAbsolute(rel) || d.includes('"') || !fs.existsSync(d)) throw new Error('Project folder is not inside the vault.');
+    const file = path.join('notes', 'Claude Code Prompt.md');
+    if (!fs.existsSync(path.join(d, file))) throw new Error('No notes/Claude Code Prompt.md in this project yet. Ask the Project Manager to save one.');
+    const cmd = `claude (Get-Content -Raw -LiteralPath '${file}')`;
+    const child = spawn('cmd.exe', ['/c', 'start', 'Claude Code', '/D', d, 'powershell', '-NoExit', '-Command', cmd], { shell: false, detached: true, stdio: 'ignore', windowsHide: false }); // visible-window: opens Claude Code on purpose
+    child.on('error', () => {});
+    child.unref();
+    return { ok: true };
+  }));
+
   ipcMain.handle('setup:copyPrompt', () => { clipboard.writeText(CONFIG.STARTUP_PROMPT); return { ok: true }; });
 
   ipcMain.handle('open:vault', async () => safe(() => { shell.openPath(getVault()); return { ok: true }; }));

@@ -32,11 +32,13 @@ const NightlyUI = (() => {
     if (d.run) start(false);
   }
 
-  function hourSel(value, onChange) {
-    const s = el('select');
-    for (let i = 0; i < 24; i++) { const o = el('option', null, String(i).padStart(2, '0') + ':00'); o.value = String(i); if (i === value) o.selected = true; s.append(o); }
-    s.addEventListener('change', () => onChange(Number(s.value)));
-    return s;
+  // V1.2.3: one start time (hour and minute) in the card, no popup.
+  function timeInput(startMin, onChange) {
+    const t = el('input'); t.type = 'time'; t.step = 60; t.title = 'When the nightly check starts';
+    t.value = String(Math.floor(startMin / 60)).padStart(2, '0') + ':' + String(startMin % 60).padStart(2, '0');
+    t.addEventListener('click', (e) => e.stopPropagation());
+    t.addEventListener('change', () => { const m = /^(\d\d):(\d\d)$/.exec(t.value); if (m) onChange(Number(m[1]) * 60 + Number(m[2])); });
+    return t;
   }
 
   function fill() {
@@ -48,16 +50,15 @@ const NightlyUI = (() => {
     const lab = el('label', 'name'); lab.append(toggle, document.createTextNode('Nightly Vault check'));
     lab.title = 'Vault Librarian, once per night';
     const row1 = el('div', 'cardRow1', null, lab);
-    const win = el('label', 'chip'); win.append(document.createTextNode('Window '),
-      hourSel(s.startHour, (v) => { save({ ...load(), startHour: v }); fill(); refreshNow(); }), document.createTextNode(' to '),
-      hourSel(s.endHour, (v) => { save({ ...load(), endHour: v }); fill(); refreshNow(); }));
+    const win = el('label', 'chip'); win.append(document.createTextNode('Starts at '),
+      timeInput(s.startMin, (v) => { const o = { ...load(), startMin: v }; delete o.startHour; delete o.endHour; save(o); fill(); refreshNow(); }));
     const run = el('button', null, 'Run now'); run.type = 'button';
     run.title = 'Queue the nightly check as a General task right now';
     run.disabled = anyRunning();
     run.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
     const lastC = el('span', 'chip', 'Last: ' + Nightly.fmt(st.lastRun));
     const nextC = el('span', 'chip', 'Next: ' + (s.enabled ? Nightly.fmt(Nightly.nextRun(Date.now(), s, st.lastRun)) : 'off'));
-    nextC.title = 'Runs once per night in the window; skipped while a round runs or 5-hour usage is above ' + Nightly.MAX_FIVE + '%.';
+    nextC.title = 'Runs once per night from the start time (it may catch up for ' + Nightly.WINDOW_MIN / 60 + ' hours); skipped while a round runs or 5-hour usage is above ' + Nightly.MAX_FIVE + '%.';
     const head = el('div', 'cardHead');
     head.append(row1, el('div', 'cardRow2', null, win, run), el('div', 'cardRow2', null, lastC, nextC));
     wrap.append(head);

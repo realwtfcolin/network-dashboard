@@ -13,6 +13,7 @@ const Panels = (() => {
     const box = document.getElementById('projects');
     box.replaceChildren();
     if (!data.projects.length) box.append(h('div', 'muted', 'No projects found.'));
+    let projWrap = null;
     for (const p of data.projects) {
       const dot = h('span', 'dot'); dot.style.background = p.color;
       const rnd = p.roundNum || 'Round: N/A';
@@ -57,9 +58,22 @@ const Panels = (() => {
       if (p.general) card.style.borderLeft = '4px solid ' + p.color;
       if (api.decorate) api.decorate(card, p);
       card.addEventListener('click', () => onPick(p.id));
-      box.append(card);
+      (p.general ? box : (projWrap || box)).append(card);
+      if (p.general && window.GtAdd) card.append(GtAdd.build(data, () => { if (api.refresh) api.refresh(); }));
       if (p.general && window.NightlyUI) box.append(NightlyUI.build());
-      if (p.general && data.projects.some((q) => !q.general)) box.append(h('hr', 'projDivider'), h('h3', 'projHead', 'Projects'));
+      if (p.general && data.projects.some((q) => !q.general)) {
+        let folded = false;
+        try { folded = localStorage.getItem('projFolded') === '1'; } catch (e) { /* ignore */ }
+        const head3 = h('h3', 'projHead foldHead', (folded ? '▸ ' : '▾ ') + 'Projects');
+        projWrap = h('div', 'projWrap'); projWrap.hidden = folded;
+        const w = projWrap;
+        head3.addEventListener('click', () => {
+          w.hidden = !w.hidden;
+          head3.textContent = (w.hidden ? '▸ ' : '▾ ') + 'Projects';
+          try { localStorage.setItem('projFolded', w.hidden ? '1' : '0'); } catch (e) { /* ignore */ }
+        });
+        box.append(h('hr', 'projDivider'), head3, projWrap);
+      }
     }
   }
 

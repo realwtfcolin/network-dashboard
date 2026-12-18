@@ -3,10 +3,25 @@
 window.GhRow = (() => {
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
+  // V1.2.7: "Open in Claude Code" (visible terminal in the project folder, prompt loaded from notes/Claude Code Prompt.md).
+  function ccButton(p) {
+    const box = mk('div', 'cardRow2');
+    const b = mk('button', null, 'Open in Claude Code');
+    const msg = mk('span', 'chip');
+    b.title = 'Opens a visible terminal in this project with the saved prompt loaded';
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation(); b.disabled = true; msg.textContent = '';
+      try { const r = await window.api.openProjectClaude(p.dir); if (!r || !r.ok) msg.textContent = (r && r.error) || 'Could not open'; } catch { msg.textContent = 'Could not open'; }
+      b.disabled = false;
+    });
+    box.append(b, msg);
+    return box;
+  }
+
   function build(p) {
     const row = mk('div', 'cardRow2 ghRow');
     const gh = p.gh;
-    if (!gh || !gh.hasRemote) { row.append(mk('span', 'chip', 'No GitHub remote yet (see Git Manage)')); return row; }
+    if (!gh || !gh.hasRemote) { row.append(mk('span', 'chip', 'No GitHub remote yet (see Git Manage)')); const w0 = mk('div', 'ghWrap'); w0.append(row, ccButton(p)); return w0; }
     const n = gh.ahead || 0;
     const st = mk('span', 'chip');
     const setSt = (k) => {
@@ -120,7 +135,7 @@ window.GhRow = (() => {
     const t1 = setInterval(autoRefresh, 30000), t2 = setInterval(tick, 3000);
     window.addEventListener('focus', autoRefresh);
     const wrap = mk('div', 'ghWrap');
-    wrap.append(row, ctl);
+    wrap.append(row, ctl, ccButton(p));
     return wrap;
   }
   return { build };

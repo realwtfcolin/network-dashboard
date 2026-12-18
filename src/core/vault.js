@@ -5,6 +5,7 @@ const path = require('path');
 const { CONFIG } = require('./config');
 
 const BRAIN_REL = path.join('Claude');
+const MODES = ['Project Manager', 'Builder', 'Vault Librarian']; // V1.2.5: the Assistant's three mode hats
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
 const slugOf = (n) => n.replace(/[^a-z0-9]/gi, '_');
 
@@ -183,13 +184,17 @@ function loadVault(vaultPath) {
   const handoffs = loadHandoffs(path.join(P.AGENTS, 'Handoffs.md'));
   const projects = loadProjects(P);
   projects.unshift(generalProject(P));
-  const nodes = [{ id: 'Colin', type: 'colin', label: 'Colin', color: CONFIG.COLORS.colin, data: null }];
-  for (const a of agents) nodes.push({ id: a.title, type: 'agent', label: a.title, color: CONFIG.COLORS.agent, data: a });
+  // V1.2.5: Colin -> one Assistant -> three mode hats; every other role is an on-demand specialist tool.
+  const nodes = [{ id: 'Colin', type: 'colin', label: 'Colin', color: CONFIG.COLORS.colin, data: null },
+    { id: 'Assistant', type: 'assistant', label: 'Assistant', color: CONFIG.COLORS.agent, data: { purpose: 'The one assistant Colin talks to. It works in three modes (Project Manager, Builder, Vault Librarian) and calls specialists when needed.' } }];
+  for (const a of agents) nodes.push({ id: a.title, type: 'agent', label: a.title, color: CONFIG.COLORS.agent, data: a, mode: MODES.includes(a.title), specialist: !MODES.includes(a.title) });
   for (const p of projects) nodes.push({ id: p.id, type: 'project', label: p.name, color: p.color, data: p });
   const ids = new Set(nodes.map((n) => n.id));
   const edges = [];
+  edges.push({ id: 'h:Colin>Assistant', from: 'Colin', to: 'Assistant', kind: 'handoff', label: 'Colin talks to the Assistant' });
   for (const a of agents) {
-    for (const b of agents) if (a !== b && a.handsOffText.includes(b.title)) edges.push({ id: `h:${a.title}>${b.title}`, from: a.title, to: b.title, kind: 'handoff', label: `${a.title} hands off to ${b.title}` });
+    const mode = MODES.includes(a.title);
+    edges.push({ id: `h:Assistant>${a.title}`, from: 'Assistant', to: a.title, kind: 'handoff', label: mode ? `The Assistant works as ${a.title}` : `The Assistant calls ${a.title} when needed` });
   }
   const msg = new Map();
   for (const h of handoffs) {
@@ -243,7 +248,11 @@ function selfTest() {
   if (!vault) return ['real vault not found relative to the project'];
   const d = loadVault(vault);
   if (d.agents.length < 7) f.push(`expected at least 7 agents, found ${d.agents.length}`);
-  if (!d.edges.some((e) => e.from === 'Project Manager' && e.to === 'Builder')) f.push('no edge Project Manager -> Builder');
+  if (!d.nodes.some((n) => n.type === 'assistant')) f.push('no Assistant node');
+  for (const m of MODES) if (!d.edges.some((e) => e.from === 'Assistant' && e.to === m)) f.push(`no edge Assistant -> ${m}`);
+  if (d.nodes.filter((n) => n.mode).length !== MODES.length) f.push('expected exactly 3 mode nodes');
+  if (!d.edges.some((e) => e.from === 'Colin' && e.to === 'Assistant')) f.push('no edge Colin -> Assistant');
+  if (d.edges.some((e) => e.kind === 'handoff' && e.from !== 'Assistant' && e.from !== 'Colin')) f.push('role-to-role handoff edge still present');
   if (!d.projects.some((p) => p.name === 'Network Dashboard')) f.push('project "Network Dashboard" missing');
   if (!d.projects.some((p) => p.general && p.slug === 'General_tasks')) f.push('General tasks card missing');
   if (d.projects.some((p) => !p.general && p.name === 'Central Information Network')) f.push('Central Information Network counted as a project');
