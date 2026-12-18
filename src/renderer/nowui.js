@@ -105,19 +105,22 @@ const NowUI = (() => {
     const name = document.createElement('strong'); name.textContent = l.project;
     const sub = document.createElement('span'); sub.className = 'nowsub';
     const modelEl = document.createElement('span'); modelEl.className = 'ckmodel';
-    head.append(dot, name);
+    const top = document.createElement('div'); top.className = 'ckname'; top.append(dot, name);
+    const meta = document.createElement('div'); meta.className = 'ckmeta';
+    head.append(top, meta);
     if (l.version) {
       const vs = document.createElement('span'); vs.className = 'nowsub nowver' + (l.dirty ? ' dirty' : '');
       vs.textContent = l.version + (l.dirty ? ' *' : ''); vs.title = l.dirty ? 'Uncommitted changes since ' + l.version : 'Version from the latest git tag';
-      head.append(vs);
+      meta.append(vs);
     }
     if (l.round) {
       const full = (l.roundNum || 'Round: N/A') + (l.roundTitle ? ': ' + l.roundTitle : '');
       const rt = document.createElement('span'); rt.className = 'nowsub nowround';
       rt.textContent = full.length > 50 ? full.slice(0, 49).trimEnd() + '…' : full; rt.title = full;
-      head.append(rt);
+      meta.append(rt);
     }
-    head.append(sub, modelEl);
+    meta.prepend(sub);
+    head.append(modelEl);
     if (l.nodes && l.nodes.length) { head.style.cursor = 'pointer'; head.addEventListener('click', () => onPick(l.nodes[0], l.nodes[1])); }
     const rowsEl = document.createElement('div'); rowsEl.className = 'ckrows';
     const logEl = document.createElement('div'); logEl.className = 'cklog';

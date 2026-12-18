@@ -329,8 +329,10 @@ button.nowmore { background: transparent; border: 1px solid var(--border); color
 @media (prefers-reduced-motion: reduce) { .nowact .dots { animation: none; } }
 /* R5z13: STATUS NOW checklist */
 .ckbox { padding: 8px 10px; border-radius: var(--radius); }
-.ckhead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.ckhead .nowsub { margin: 0 0 0 auto; }
+.ckhead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; min-width: 0; }
+.ckname { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.ckmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.ckhead .nowsub { margin: 0; }
 .ckdot { width: 10px; height: 10px; border-radius: 50%; background: var(--purple); flex: none; }
 .ckrows { margin-top: 6px; }
 .ckrow { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 22px; padding: 1px 4px; border-radius: 5px; transition: background .25s, color .25s; }
@@ -390,7 +392,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .roleChip .avatar { width: 16px; height: 16px; }
 .handArrow { color: var(--muted); }
 .handDate { margin-left: auto; font-size: 12px; }
-.nowround { margin: 0 0 0 8px; }
+.nowround { margin: 0; overflow-wrap: anywhere; }
 /* V1.0.17 finished runs: own teal accent, distinct from lessons, changes and findings */
 .runEntry { --runc: #3CC4B0; margin: 4px 8px; padding: 6px 8px; border-left: 3px solid var(--runc); background: color-mix(in srgb, var(--runc) 8%, var(--raised)); border-radius: 4px; cursor: pointer; }
 .runEntry.warn { border-left-color: var(--gold); } .runEntry.failed { border-left-color: #E5606A; }
@@ -542,7 +544,7 @@ path.msgPulse, line.msgPulse { stroke: var(--pulse) !important; stroke-width: 4p
 .pbars.pauto.autoOn { animation: autoPulse 1s ease-in-out infinite; color: var(--gold); }
 @keyframes autoPulse { 0%, 100% { transform: scale(1); text-shadow: 0 0 2px rgba(245,197,66,.4); } 50% { transform: scale(1.25); text-shadow: 0 0 10px rgba(245,197,66,.95); } }
 @media (prefers-reduced-motion: reduce) { .pbars.pauto.autoOn { animation: none; text-shadow: 0 0 8px rgba(245,197,66,.9); } }
-.ckhead .ckmodel { margin-left: auto; display: inline-flex; }
+.ckhead .ckmodel { margin-left: 0; display: inline-flex; flex-wrap: wrap; max-width: 100%; }
 .prioLine { font-size: 13px; margin-top: 4px; }
 #loadMeter { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; font-size: 13px; color: var(--text); }
 #loadBar { display: inline-block; width: 120px; height: 10px; border-radius: 5px; background: var(--btn); overflow: hidden; }
