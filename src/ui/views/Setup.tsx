@@ -2,10 +2,12 @@
 import { Glass } from '../components/Glass';
 import { isRemote } from '../api';
 import { RemotePanel } from '../remote/RemotePanel';
+import { SetupChecks } from '../setup/SetupChecks';
 
 export function Setup() {
   return (
     <div className="flex max-w-[760px] flex-col gap-4">
+      <SetupChecks />
       {isRemote ? (
         <Glass className="p-6">
           <h2 className="text-[17px] font-semibold">Remote access</h2>
