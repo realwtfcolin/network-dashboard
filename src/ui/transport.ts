@@ -40,14 +40,45 @@ export function onUnauthorized(cb: () => void): () => void {
   return () => { authListeners.delete(cb); };
 }
 
+// V1.4.1: every call that changes something is sent with `confirmed: true`, and only after the user pressed a pop-up's confirm
+// button: either the page's own pop-up (it calls armConfirmed() when its confirm is pressed) or the one asked here through
+// the confirmer that <RemoteConfirm /> registers. The server refuses a change without the flag (400 "Needs confirmation").
+type Confirmer = (title: string, text: string, ok: string) => Promise<boolean>;
+let confirmer: Confirmer | null = null;
+let armedUntil = 0;
+export function setConfirmer(c: Confirmer | null) { confirmer = c; }
+/** The page's own pop-up was just confirmed: change calls in the next few seconds do not ask again. */
+export function armConfirmed() { armedUntil = Date.now() + 10000; }
+const ASK: Record<string, [string, string, string]> = {
+  'run:start': ['Start this run?', 'The run starts on the PC and uses some of your usage.', 'Start'],
+  'run:stop': ['Stop this run?', 'The run finishes its current step, saves where it was, then stops.', 'Stop'],
+  'run:stopExternal': ['Stop this run?', 'The run finishes its current step, saves where it was, then stops.', 'Stop'],
+  'run:clearPause': ['Resume this project?', 'The pause is cleared on the PC, so runs are available again.', 'Resume'],
+  'priority:set': ['Change the level?', 'This project\'s Low, Medium, High or Auto level is saved on the PC.', 'Change'],
+  'handoff:approve': ['Approve this handoff?', 'It is marked approved in Handoffs on the PC.', 'Approve'],
+  'handoff:decline': ['Decline this handoff?', 'It is marked declined in Handoffs on the PC.', 'Decline'],
+  'brain:suggest': ['Send this suggestion?', 'One line is added to Handoffs for the Project Manager. No role or skill changes until they act on it.', 'Send'],
+  'task:add': ['Queue this task?', 'The task is added to the General task list on the PC. Nothing runs yet.', 'Queue'],
+  'overview:clearUpdate': ['Clear this notice?', 'It is marked as seen on the PC.', 'Clear'],
+  'fanout:start': ['Start the parallel workers?', 'The workers start on the PC and use some of your usage.', 'Start'],
+  'fanout:stop': ['Stop all workers?', 'This ends every worker and the merge now.', 'Stop all'],
+};
+
 async function call(channel: string, args: unknown[]): Promise<unknown> {
   if (!token) { signOut(); return null; }
+  let confirmed = false;
+  const ask = ASK[channel];
+  if (ask) {
+    if (Date.now() < armedUntil) confirmed = true;
+    else if (confirmer && (await confirmer(ask[0], ask[1], ask[2]))) confirmed = true;
+    else return { ok: false, cancelled: true, error: 'Cancelled.' };
+  }
   let r: Response;
   try {
     r = await fetch('/api/' + channel, {
       method: 'POST', cache: 'no-store', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ args }),
+      body: JSON.stringify(confirmed ? { args, confirmed: true } : { args }),
     });
   } catch { return { ok: false, error: 'The PC cannot be reached right now.' }; }
   if (r.status === 401) { signOut(); return null; }
@@ -119,6 +150,25 @@ function makeWebApi(): DashboardApi {
     overviewUpdates: () => call('overview:updates', []),
     approveHandoff: (x: HandoffRef, note?: string) => call('handoff:approve', [pick(x), note]),
     declineHandoff: (x: HandoffRef, note?: string) => call('handoff:decline', [pick(x), note]),
+    // V1.4.1: small edits (each confirmed in a pop-up and logged on the PC)
+    brainSuggest: (target: string, kind: string, text: string) => call('brain:suggest', [String(target), kind === 'skill' ? 'skill' : 'role', String(text)]),
+    taskAdd: (text: string, role?: string) => call('task:add', [text, role]),
+    clearUpdate: (key: string) => call('overview:clearUpdate', [String(key)]),
+    fanoutPlan: (input: unknown) => call('fanout:plan', [input]),
+    fanoutStart: (input: unknown) => call('fanout:start', [input]),
+    fanoutStop: () => call('fanout:stop', []),
+    // V1.4.0: read-only views
+    reportsAll: () => call('reports:all', []),
+    reportsRead: (name: string, file: string, archived?: boolean) => call('reports:read', [String(name), String(file), archived === true]),
+    brainData: () => call('brain:data', []),
+    adminHistory: () => call('admin:history', []),
+    adminState: () => call('admin:state', []),
+    usageOverview: () => call('usage:overview', []),
+    runLogList: (name: string) => call('runlog:list', [name]),
+    runLogDetail: (name: string, file: string) => call('runlog:detail', [name, file]),
+    agentsList: () => call('agents:list', []),
+    providersStatus: (force?: boolean) => call('providers:status', [!!force]),
+    fanoutStatus: () => call('fanout:status', []),
     onVaultChanged: (cb: () => void) => listen('vault:changed', () => cb()),
     onLive: (cb: (m: unknown) => void) => listen('live:update', cb),
     onRunLine: (cb: (m: unknown) => void) => listen('run:line', cb),

@@ -2,7 +2,7 @@
 // Same calls, confirms and safety as src/renderer/runui.js: the startup gate must be open, a real run on High asks first
 // (unless the round recommends High), Run all lists every project and asks, Stop is two-stage (then forced).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, armConfirmed } from '../api';
 import { UsageLog } from '../core';
 import { Button } from '../components/Button';
 import { Modal, originOf, type Origin } from '../components/Modal';
@@ -20,7 +20,7 @@ function useConfirm() {
   const [ask, setAsk] = useState<Ask | null>(null);
   // V1.3.13-3: the confirm grows out of the button that was just pressed (the focused element).
   const confirm = (title: string, body: ReactNode, ok: string) => new Promise<boolean>((done) => setAsk({ title, body, ok, done, from: originOf(document.activeElement) }));
-  const close = (v: boolean) => { if (ask) ask.done(v); setAsk(null); };
+  const close = (v: boolean) => { if (v) armConfirmed(); if (ask) ask.done(v); setAsk(null); };
   const el = (
     <Modal open={!!ask} onClose={() => close(false)} title={ask?.title} width={440} from={ask?.from}>
       <div className="g-confirm">{ask?.body}</div>

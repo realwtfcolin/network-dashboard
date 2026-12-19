@@ -24,6 +24,14 @@ function capture(ipc) {
 const ref = (x) => (x && typeof x === 'object' ? { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text } : x);
 const SHAPE = {
   'vault:load': () => [], 'overview:updates': () => [],
+  // V1.4.0: read-only views (argument shaping copied from preload.js)
+  'reports:read': (a) => [String(a[0]), String(a[1]), a[2] === true],
+  'providers:status': (a) => [!!a[0]],
+  'reports:all': () => [], 'brain:data': () => [], 'admin:history': () => [], 'admin:state': () => [], 'usage:overview': () => [], 'fanout:status': () => [], 'agents:list': () => [],
+  // V1.4.1: small edits (argument shaping copied from preload.js)
+  'brain:suggest': (a) => [String(a[0]), a[1] === 'skill' ? 'skill' : 'role', String(a[2])],
+  'task:add': (a) => [a[0], a[1]], 'overview:clearUpdate': (a) => [String(a[0])],
+  'fanout:plan': (a) => [a[0]], 'fanout:start': (a) => [a[0]], 'fanout:stop': () => [],
   'run:stop': (a) => [a[0], !!a[1]], 'run:stopExternal': (a) => [a[0], !!a[1]],
   'handoff:approve': (a) => [ref(a[0]), a[1] == null ? undefined : String(a[1])],
   'handoff:decline': (a) => [ref(a[0]), a[1] == null ? undefined : String(a[1])],

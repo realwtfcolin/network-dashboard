@@ -2,7 +2,7 @@
 // the merge row, and "Stop all" (asks first). Updates from `fanout:status` + the vault watcher; the only timer is the clock.
 import { useEffect, useState } from 'react';
 import { FO_ASK_STOP, FO_FOCUS } from './WorkerChips';
-import { api } from '../api';
+import { api, armConfirmed } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { StatusIcon } from '../overview/StatusIcon';
@@ -35,7 +35,7 @@ export function WorkerList() {
     return () => { window.removeEventListener(FO_FOCUS, f); window.removeEventListener(FO_ASK_STOP, s); };
   }, []);
   if (!status || (!active && Date.now() - (status.endedAt || 0) > 10 * 60000)) return null;
-  const stop = async () => { setAsk(false); await api.fanoutStop(); void reload(); };
+  const stop = async () => { setAsk(false); armConfirmed(); await api.fanoutStop(); void reload(); };   // V1.4.1: Stop all in this pop-up is the confirm
   const word = status.state === 'done' ? 'Merged' : status.state === 'failed' ? 'Failed' : status.state === 'stopped' ? 'Stopped' : status.state === 'merging' ? 'Merging' : `${status.workers.length} workers`;
   return (
     <aside className="glass fo-panel" aria-label="Parallel workers">

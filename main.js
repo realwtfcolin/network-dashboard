@@ -1,6 +1,8 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 // V1.3.6: keep every IPC handler in one registry (before any is registered) so remote calls run the same handlers.
+const UI_CHECK = process.argv.includes('--ui-check');   // V1.3.17: nightly UI check (hidden window, read-only IPC)
+if (UI_CHECK) require('./src/main-uicheck').guard(ipcMain);
 const remoteAccess = require('./src/main-remote');
 remoteAccess.capture(ipcMain);
 const fs = require('fs');
@@ -269,10 +271,12 @@ require('./src/main-admin').register(currentVault);   // V1.3.15: Admin > Histor
 require('./src/main-brain').register(currentVault, notifyChanged);   // V1.3.14: Roles & Skills tab (local window only)
 require('./src/main-overview').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.5: Overview Updates
 remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
+if (!UI_CHECK) require('./src/main-uichecknightly').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.17: nightly UI check
 // Audit 2026-12-18: one dashboard at a time. A second copy used to write the same settings.json and tail the same
 // runs; now starting it again just brings the open window to the front.
-const firstInstance = app.requestSingleInstanceLock();
-if (!firstInstance) app.quit();
+const firstInstance = UI_CHECK || app.requestSingleInstanceLock();
+if (UI_CHECK) app.whenReady().then(() => require('./src/main-uicheck').start(currentVault()));
+else if (!firstInstance) app.quit();
 else {
   app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
   app.whenReady().then(createWindow);

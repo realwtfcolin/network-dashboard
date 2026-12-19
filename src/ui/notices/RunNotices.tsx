@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Hand, X } from 'lucide-react';
-import { api, isRemote, type ReportItem } from '../api';
+import { api, type ReportItem } from '../api';
 import { isVault, type VaultData } from '../graph/model';
 import { onVaultChange } from '../graph/useLive';
 import { originOf, type Origin } from '../components/Modal';
@@ -52,7 +52,6 @@ export function RunNotices() {
   useEffect(() => {
     let alive = true;
     const reports = async (): Promise<ReportItem[]> => {
-      if (isRemote) return [];   // reports:all is local-window only
       const r = await api.reportsAll().catch(() => null);
       return r && r.ok ? r.items : [];
     };

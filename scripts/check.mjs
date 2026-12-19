@@ -102,5 +102,14 @@ if (existsSync(join(ROOT, 'src', 'ui', 'tsconfig.json')) && existsSync(TSC_JS)) 
     failures.push('new UI has type errors (src/ui):\n' + out);
   }
 }
+// V1.3.17: data-qa="safe" (the nightly UI check clicks these) must never sit on a Run, Stop, Resume, Approve, Fix, delete... control.
+try {
+  const { unsafeMarks } = require(join(ROOT, 'src', 'core', 'uicheck.js'));
+  const tsx = (dir) => (existsSync(dir) ? readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? tsx(p) : /\.tsx$/.test(n) ? [p] : []; }) : []);
+  for (const f of tsx(join(ROOT, 'src', 'ui'))) {
+    const bad = unsafeMarks(readFileSync(f, 'utf8'));
+    if (bad.length) failures.push(`data-qa="safe" on an unsafe control (${bad.join(', ')}): ${f}`);
+  }
+} catch (e) { failures.push(`load: uicheck rule: ${e.message}`); }
 if (failures.length) { console.error(failures.join('\n\n')); process.exit(1); }
 console.log(`OK: ${files.length} file(s) checked.${files.length ? '' : ' (nothing to check yet)'}`);

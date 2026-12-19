@@ -10,7 +10,8 @@ import { projectColor } from '../tokens';
 import { BrainPanel } from '../brain/BrainPanel';
 import { RankTable, type Tab } from '../brain/RankTable';
 import type { Mode, RingInfo } from '../brain/engine';
-import { liveThink, sampler } from '../brain/think';
+import { liveThink } from '../brain/think';
+import { useActivity } from '../runprogress';
 import '../brain/brain.css';
 
 type Data = Extract<BrainDataResult, { ok: true }>;
@@ -27,6 +28,7 @@ export function Roles() {
   const [toast, setToast] = useState<string | null>(null);
   const { reduce } = useMotionPrefs();
   const { steps } = useLive({});
+  const { running } = useActivity();
 
   const load = useCallback(() => {
     api.brainData().then((r) => {
@@ -62,12 +64,11 @@ export function Roles() {
   const live = useMemo(() => [...steps.values()].sort((a, b) => b.since - a.since)[0] || null, [steps]);
   const liveRef = useRef(live); liveRef.current = live;
   const rolesRef = useRef(roles); rolesRef.current = roles;
-  const sample = useMemo(() => sampler(), []);
   const nextStep = useCallback((m: Mode) => {
     const l = liveRef.current;
     if (l && m === 'internal') { const t = liveThink(l, rolesRef.current); if (t) return t; }
-    return sample(m);
-  }, [sample]);
+    return null;   // V1.3.19: nothing running means nothing animates (no sample loop)
+  }, []);
   const liveKey = live ? `${live.project}|${live.step}|${live.since}` : '';
 
   const isExternal = useCallback((id: string) => id.startsWith('u:') || skills.some((k) => k.src === 'Plugin' && 's:' + k.n === id), [skills]);
@@ -83,7 +84,7 @@ export function Roles() {
   const onSuggest = useCallback(async (target: string, kind: 'role' | 'skill', text: string) => {
     const r = await api.brainSuggest(target, kind, text).catch(() => null);
     if (!r) return 'Could not save the suggestion.';
-    if (!r.ok) return r.error || 'Could not save the suggestion.';
+    if (!r.ok) return (r as { cancelled?: boolean }).cancelled ? 'Cancelled. Nothing was sent.' : r.error || 'Could not save the suggestion.';
     setToast(`Suggestion about ${target} added to Handoffs for the Project Manager`);
     return null;
   }, []);
@@ -96,9 +97,9 @@ export function Roles() {
   return (
     <div className="br-wrap">
       <BrainPanel roles={roles} skills={skills} mode={mode} onMode={onMode} sel={sel} hov={hov} onSelect={onSelect}
-        ring={ring} roleLine={roleLine} nextStep={nextStep} liveKey={liveKey} reduce={reduce || !!mql?.matches} ringColors={ringColors} />
+        ring={ring} roleLine={roleLine} nextStep={nextStep} liveKey={liveKey} active={!!live || running.length > 0} reduce={reduce || !!mql?.matches} ringColors={ringColors} />
       <RankTable tab={tab} onTab={(t) => { setTab(t); setSel(null); }} q={q} onQ={setQ} roles={roles} skills={skills} usage={usage} colorOf={colorOf}
-        sel={sel} onSelect={onSelect} onHover={setHov} canSuggest={!isRemote} onSuggest={onSuggest} />
+        sel={sel} onSelect={onSelect} onHover={setHov} canSuggest onSuggest={onSuggest} />
       {error && <div className="br-empty">{error}</div>}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>

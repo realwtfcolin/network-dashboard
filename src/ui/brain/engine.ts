@@ -16,6 +16,8 @@ export interface EngineOpts {
   onHover: (n: BNode | null, x: number, y: number) => void;
   onCards: (stage: number | null, d: CardText | null, live: boolean) => void;
   nextStep: (mode: Mode) => ThinkStep | null;
+  /** V1.3.19: true while a run is active; the idle spin, orb breathing and thinking loop only play then. */
+  active: () => boolean;
 }
 
 const FONT = '"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif', OR = '#D97757', ORL = '#F2A98F';
@@ -141,7 +143,7 @@ export class BrainEngine {
     this.raf = requestAnimationFrame(this.frame);
     const c = this.cam, cx = this.cx;
     if (!c.W || !c.H) return;
-    if (!this.o.reduce() && !this.drag && performance.now() - this.last > 2200) c.yaw += 0.0016;
+    if (this.o.active() && !this.o.reduce() && !this.drag && performance.now() - this.last > 2200) c.yaw += 0.0016;
     const sc = this.sc[this.mode];
     cx.clearRect(0, 0, c.W, c.H);
     const gl = cx.createRadialGradient(c.W / 2 + c.px, c.H / 2 + c.py, 10, c.W / 2 + c.px, c.H / 2 + c.py, unitPx(c) * 1.7 * c.S);
@@ -193,7 +195,7 @@ export class BrainEngine {
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r * 3, 0, 7); cx.fill();
     }
     const hot = n.act || n.type === 'core', C = hot ? [217, 119, 87] : n.type === 'role' ? [196, 208, 240] : [178, 190, 222];
-    const ph = (n.name.length * 1.7) % 6.28, br = 1 + 0.06 * Math.sin(now / 700 + ph), rc = (a: number) => `rgba(${C.join(',')},${a})`;
+    const ph = (n.name.length * 1.7) % 6.28, br = 1 + (this.o.active() ? 0.06 * Math.sin(now / 700 + ph) : 0), rc = (a: number) => `rgba(${C.join(',')},${a})`;
     cx.save(); cx.globalCompositeOperation = 'lighter';
     const hr = r * (n.type === 'role' ? 3.6 : 3.1) * br, hg = cx.createRadialGradient(x, y, r * 0.3, x, y, hr);
     hg.addColorStop(0, rc(hot ? 0.55 : 0.42)); hg.addColorStop(0.35, rc(hot ? 0.2 : 0.14)); hg.addColorStop(1, rc(0));
@@ -275,7 +277,7 @@ export class BrainEngine {
     if (!this.play) return;
     const st = this.o.nextStep(this.mode);
     const again = (ms: number) => { this.timer = setTimeout(this.step, ms); };
-    if (!st) { again(1500); return; }
+    if (!st) { this.o.onCards(null, null, false); again(1500); return; }
     const sc = this.sc[this.mode], ext = this.mode === 'external', rm = this.o.reduce(), core = sc.map.core;
     const S = sc.map['s:' + st.skill] || null;
     const k = S?.skill;

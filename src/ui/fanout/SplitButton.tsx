@@ -2,7 +2,7 @@
 // estimated usage and the gate result, or the plain refusal. Confirm starts it (the main process plans again first);
 // Cancel has focus and Esc closes. A task names its pieces in its own text: "Split: name :: question :: files || ...".
 import { useState } from 'react';
-import { api, type FanoutPlan } from '../api';
+import { api, armConfirmed, type FanoutPlan } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 
@@ -22,6 +22,7 @@ export function SplitButton({ task, onStarted }: { task: string; onStarted?: () 
     setBusy(false);
   };
   const go = async () => {
+    armConfirmed();   // V1.4.1: this pop-up's Confirm is the confirm the web server asks for
     setBusy(true);
     try {
       const r = await api.fanoutStart({ task });

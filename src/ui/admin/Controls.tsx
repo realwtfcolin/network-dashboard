@@ -87,7 +87,7 @@ export function Controls() {
               <span className="ad-pbtns">
                 {p.lock === 'running' && <Button onClick={() => void stop(p)} title="Ask the run to stop at its next safe point">Stop</Button>}
                 {p.paused && <Button onClick={() => void resume(p)} title={p.pauseText || 'Clear the pause'}>Resume</Button>}
-                {p.lock === 'stale' && <Button onClick={() => void clearLock(p)} title="The lock's process is gone: delete only the lock file">Clear lock</Button>}
+                {p.lock === 'stale' && <Button disabled={isRemote} onClick={() => void clearLock(p)} title={isRemote ? LOCAL_ONLY_NOTE : "The lock's process is gone: delete only the lock file"}>Clear lock</Button>}
                 <Button disabled={isRemote || !p.dir} title={isRemote ? LOCAL_ONLY_NOTE : 'Open the project folder'} onClick={local(() => api.openFolder(p.dir))}>Open folder</Button>
               </span>
             </li>
@@ -98,7 +98,7 @@ export function Controls() {
       <Glass className="ad-card">
         <h2>Self-checks</h2>
         <p className="ad-note">The same startup checks as the Setup tab.</p>
-        <div className="ad-row"><Button onClick={() => void selfChecks()} disabled={checking}>{checking ? 'Checking…' : 'Run self-checks'}</Button></div>
+        <div className="ad-row"><Button onClick={() => void selfChecks()} disabled={checking || isRemote} title={isRemote ? LOCAL_ONLY_NOTE : undefined}>{checking ? 'Checking…' : 'Run self-checks'}</Button></div>
         {checks && <p className="ad-status" role="status">{bad.length ? `${checks.length - bad.length} of ${checks.length} fine.` : `All ${checks.length} checks are fine.`}</p>}
         {bad.length > 0 && <ul className="ad-bad">{bad.map((c) => <li key={c.id}><b>{c.label}</b>{c.text ? `: ${c.text}` : ''}</li>)}</ul>}
       </Glass>

@@ -5,15 +5,20 @@ import { RemotePanel } from '../remote/RemotePanel';
 import { SetupChecks } from '../setup/SetupChecks';
 
 export function Setup() {
+  if (isRemote) {
+    return (
+      <div className="flex max-w-[760px] flex-col gap-4">
+        <Glass className="p-6">
+          <h2 className="text-[17px] font-semibold">Setup</h2>
+          <p className="mt-2 text-[13px] text-muted">Setup and remote access can only be used on the PC.</p>
+        </Glass>
+      </div>
+    );
+  }
   return (
     <div className="flex max-w-[760px] flex-col gap-4">
       <SetupChecks />
-      {isRemote ? (
-        <Glass className="p-6">
-          <h2 className="text-[17px] font-semibold">Remote access</h2>
-          <p className="mt-2 text-[13px] text-muted">Remote access can only be switched on, off or rotated from the dashboard on the PC.</p>
-        </Glass>
-      ) : <RemotePanel />}
+      <RemotePanel />
     </div>
   );
 }

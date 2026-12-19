@@ -94,11 +94,17 @@ function createRemoteServer(opts) {
       const channel = url.slice(5).split(/[?#]/)[0];
       if (!R.isRemoteChannel(channel)) return answer(res, 403, { error: 'This action is only available on the PC.' });
       if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return answer(res, 415, { error: 'Send JSON.' });
-      let args;
+      let args, body = {};
       try {
         const text = await readBody(req, bodyMax), j = text.trim() ? JSON.parse(text) : {};
-        args = j && Array.isArray(j.args) ? j.args : [];
+        body = j && typeof j === 'object' ? j : {};
+        args = Array.isArray(body.args) ? body.args : [];
       } catch (e) { return answer(res, e.status || 400, { error: e.status ? e.message : 'Bad JSON.' }); }
+      // V1.4.1: a change needs the page's confirm pop-up (`confirmed: true`); refused before the handler runs, and logged.
+      if (R.needsConfirm(channel, body)) {
+        try { audit(R.auditLine({ addr, channel, result: 'refused: needs confirmation' })); } catch {}
+        return answer(res, 400, { error: 'Needs confirmation' });
+      }
       if (args.length > 8) return answer(res, 400, { error: 'Too many arguments.' });
       let result = null, status = 200, outcome = 'ok', message = '';
       try {

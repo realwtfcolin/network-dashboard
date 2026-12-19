@@ -62,7 +62,7 @@ export function Reports() {
           <Segmented<Result> ariaLabel="Result" value={result} onChange={setResult} options={[
             { value: 'all', label: 'All' }, { value: 'pass', label: 'Passed', title: 'Rounds that finished' }, { value: 'fail', label: 'Not passed', title: 'Failed or stopped' },
           ]} />
-          <input className="rp-search" type="search" placeholder="Search reports" aria-label="Search reports" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input data-qa="safe" className="rp-search" type="search" placeholder="Search reports" aria-label="Search reports" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="rp-list">
           {error && <div className="rp-empty" style={{ color: 'var(--error)' }}>{error}</div>}

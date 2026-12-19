@@ -17,8 +17,8 @@ import { SelectionProvider } from './selection';
 import { RunNotices } from './notices/RunNotices';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
+import { ClaudeChip } from './components/ClaudeChip';
 import { springs } from './tokens';
-import './phone.css';
 
 type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
@@ -33,7 +33,7 @@ const ICON = { size: 21, strokeWidth: 1.7 };
 
 function NavButton({ on, tip, onClick, children }: { on: boolean; tip: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className={`nav-btn ${on ? 'on' : ''}`} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={onClick}>
+    <button type="button" data-qa="safe" className={`nav-btn ${on ? 'on' : ''}`} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={onClick}>
       {on && <motion.span layoutId="nav-on" className="nav-on" transition={springs.slide} />}
       {on && <motion.span layoutId="nav-bar" className="nav-bar" transition={springs.slide} />}
       <span className="relative z-[1]">{children}</span>
@@ -94,9 +94,7 @@ export default function App() {
           <span className="live hide-phone"><i className="live-dot" />Live</span>
           <div className="flex-1" />
           <div className="hide-phone" style={NO_DRAG}>
-            <Chip title="Shows what Claude Code is doing in the vault (coming in a later round)">
-              <i className="chip-dot" style={{ background: 'var(--faint)' }} />Claude idle
-            </Chip>
+            <ClaudeChip />
           </div>
           <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
           {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}

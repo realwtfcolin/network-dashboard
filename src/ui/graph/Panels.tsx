@@ -39,7 +39,7 @@ export function RightNow({ data, steps, feed, colorFor }: { data: VaultData | nu
     ...now.history.slice(0, 8).map((h, i) => ({ key: 'h' + i + h.text, text: h.text, dot: 'rgba(255,255,255,.35)' })),
   ];
   return (
-    <section className={`glass g-now${open ? ' open' : ''}`} aria-label="Right now" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <section className={`glass g-now${open ? ' open' : ''}`} data-qa="safe" aria-label="Right now" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <header>
         <h2>Right now</h2>
         <span className="chip g-now-chip" title={`${running} run(s) in progress`}>{load.label}</span>
@@ -67,11 +67,11 @@ export function Legend({ projects, focus, onFocus }: { projects: { name: string;
   if (!projects.length) return null;
   return (
     <nav className="glass g-legend" aria-label="Focus on a project">
-      <button type="button" className={focus === null ? 'on' : ''} onClick={() => onFocus(null)} title="Show every project">
+      <button type="button" data-qa="safe" className={focus === null ? 'on' : ''} onClick={() => onFocus(null)} title="Show every project">
         <i style={{ background: 'rgba(255,255,255,.7)' }} />All
       </button>
       {projects.map((p) => (
-        <button key={p.name} type="button" className={focus === p.name ? 'on' : ''} title={`Focus on ${p.name} (dims the others)`}
+        <button key={p.name} type="button" data-qa="safe" className={focus === p.name ? 'on' : ''} title={`Focus on ${p.name} (dims the others)`}
           onClick={() => onFocus(focus === p.name ? null : p.name)}>
           <i style={{ background: p.color.base, boxShadow: `0 0 8px ${p.color.glow}` }} />{p.name}
         </button>

@@ -119,7 +119,7 @@ export function RankTable(p: Props) {
       <div className="br-th">
         <div className="br-tabs"><Segmented<Tab> ariaLabel="Table" value={p.tab} onChange={p.onTab}
           options={[{ value: 'roles', label: `Roles (${p.roles.length})` }, { value: 'skills', label: `Skills (${p.skills.length})` }]} /></div>
-        <input value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="Search" autoComplete="off" aria-label="Search roles and skills" />
+        <input data-qa="safe" value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="Search" autoComplete="off" aria-label="Search roles and skills" />
         <span className="hint">Click a row or a node to link them.</span>
         <span className="est" title="From the cost and Skill: lines of this week's Round Reports, and the Usage Log">
           {hasUsage ? `Estimates from ${U!.reports} report${U!.reports === 1 ? '' : 's'} this week${U!.weekly != null ? ` · week ${U!.weekly}% used` : ''}` : 'Usage estimates'}

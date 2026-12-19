@@ -4,10 +4,11 @@
 // Run all lists every project and asks, Stop is two-stage (then forced). A paused target shows Resume first
 // (api.clearPause, as the old card's Resume); the accents take the target project's color.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, armConfirmed } from '../api';
 import { UsageLog } from '../core';
 import { Button } from './Button';
 import { HoldRun } from './HoldRun';
+import { RunMeter } from './RunMeter';
 import { Modal, originOf, type Origin } from './Modal';
 import { Segmented } from './Segmented';
 import type { ProjectColor } from '../tokens';
@@ -24,7 +25,7 @@ export function useConfirm() {
   const [ask, setAsk] = useState<Ask | null>(null);
   // V1.3.13-3: the confirm grows out of the button that was just pressed (the focused element).
   const confirm = (title: string, body: ReactNode, ok: string) => new Promise<boolean>((done) => setAsk({ title, body, ok, done, from: originOf(document.activeElement) }));
-  const close = (v: boolean) => { if (ask) ask.done(v); setAsk(null); };
+  const close = (v: boolean) => { if (v) armConfirmed(); if (ask) ask.done(v); setAsk(null); };   // V1.4.1: in a browser, a pressed confirm lets the change through
   const el = (
     <Modal open={!!ask} onClose={() => close(false)} title={ask?.title} width={440} from={ask?.from}>
       <div className="g-confirm">{ask?.body}</div>
@@ -212,6 +213,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   // The confirm pop-up sits outside the dock: the dock's transform and blur would trap a fixed overlay.
   return (
     <>
+    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} />}
     <div className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
       <span className="g-dock-target" title={target ? `The buttons act on ${target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
         <i />{target ? target.name : 'No project'}

@@ -8,7 +8,8 @@ import type { Project } from '../graph/model';
 
 export type PProject = Project & {
   pauseText?: string | null; waiting?: number; queuedNew?: number;
-  gitVer?: { version?: string } | null;
+  gitVer?: { version?: string; changed?: number; dirty?: boolean } | null;
+  gh?: { hasRemote: boolean; ahead: number; repoUrl: string } | null; dir?: string;
   lastReportInfo?: { result?: string; round?: string; time?: string } | null;
 };
 

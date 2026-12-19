@@ -15,6 +15,7 @@ interface Props {
   roleLine: (role: string) => string;
   nextStep: (mode: Mode) => ThinkStep | null;
   liveKey: string;
+  active: boolean;   // V1.3.19: a run is active (animations play only then)
   reduce: boolean;
   ringColors: string[];
 }
@@ -49,8 +50,9 @@ export function BrainPanel(p: Props) {
       ring: (r) => P.current.ring(r),
       onSelect: (id) => P.current.onSelect(id),
       onHover: (n, x, y) => setTip(n ? { n, x, y, w: e.cam.W, h: e.cam.H } : null),
-      onCards: (stage, d, live) => setCards((c) => ({ stage, d: d || c.d, live })),
+      onCards: (stage, d, live) => setCards((c) => (c.stage === stage && c.live === live && (!d || d === c.d) ? c : { stage, d: d || c.d, live })),
       nextStep: (m) => P.current.nextStep(m),
+      active: () => P.current.active,
     });
     eng.current = e;
     return () => { e.destroy(); eng.current = null; };
@@ -80,7 +82,7 @@ export function BrainPanel(p: Props) {
   return (
     <div className="br-panel glass">
       <div className="br-steps" aria-live="polite">
-        <div className="br-src">{play ? (cards.live ? <><b>Live</b> · the step running right now</> : 'Sample loop (no run is active)') : 'Thinking paused'}</div>
+        <div className="br-src">{play ? (cards.live ? <><b>Live</b> · the step running right now</> : (p.active ? 'A run is active · waiting for its next step' : 'Idle · the brain animates while a run is active')) : 'Thinking paused'}</div>
         {CARDS.map(([label, cls], i) => {
           const on = cards.stage != null && i <= cards.stage, cur = cards.stage === i;
           return (
@@ -100,7 +102,7 @@ export function BrainPanel(p: Props) {
         </div>
         <div className="br-ctl glass">
           <button type="button" className="btn" onClick={togglePlay}>{play ? 'Pause thinking' : 'Resume thinking'}</button>
-          <button type="button" className="btn" title="Reset view" aria-label="Reset view" onClick={() => eng.current?.resetView()}><Maximize2 size={14} strokeWidth={1.8} /></button>
+          <button type="button" data-qa="safe" className="btn" title="Reset view" aria-label="Reset view" onClick={() => eng.current?.resetView()}><Maximize2 size={14} strokeWidth={1.8} /></button>
         </div>
         <div className={`br-leg glass ${legOpen ? '' : 'shut'}`}>
           <button type="button" className="lh" aria-expanded={legOpen} onClick={() => setLegOpen(!legOpen)}>What you are seeing<i>⌃</i></button>
