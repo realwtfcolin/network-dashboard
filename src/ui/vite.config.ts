@@ -16,10 +16,25 @@ const cspOnBuild = (): Plugin => ({
   transformIndexHtml: (html) => html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
 });
 
+// V1.3.3: the shared classic scripts (src/core/*.js, src/renderer/art/*.js) end with
+// `if (typeof module !== 'undefined' && module.exports) module.exports = X; else window.X = X;`.
+// The dev server ran the window branch, the build did not, so window.X was undefined in dist-ui.
+// Give each one a local `module` and a default export so dev and build behave the same
+// (the files themselves stay unchanged; Node still require()s them as before).
+const CLASSIC = /[\\/]src[\\/](core|renderer[\\/]art)[\\/][^\\/]+\.js$/;
+const classicAsEsm = (): Plugin => ({
+  name: 'nd-classic-esm',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!CLASSIC.test(id.split('?')[0])) return null;
+    return { code: `const module = { exports: {} }; ${code}\nexport default module.exports;\n`, map: null };
+  },
+});
+
 export default defineConfig({
   root: uiRoot,
   base: './',
-  plugins: [react(), tailwindcss(), cspOnBuild()],
+  plugins: [classicAsEsm(), react(), tailwindcss(), cspOnBuild()],
   server: { port: 5173, strictPort: true },
   build: { outDir, emptyOutDir: true, target: 'chrome120' },
 });

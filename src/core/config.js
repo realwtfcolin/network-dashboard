@@ -2,6 +2,7 @@
 // Tunable numbers and colors for the whole app (one named object).
 const CONFIG = {
   DEBOUNCE_MS: 300,
+  NEW_UI_ACRYLIC: false, // V1.3.4-5: try Windows 11 acrylic behind the new UI window; OFF (looks sloppy until proven otherwise)
   LOCK_MAX_MS: 3 * 3600e3,
   DOT_MS: 1600,         // one trip of the animated dot
   LIVE_POLL_MS: 1000,   // run-log tail and lock check
@@ -17,6 +18,8 @@ const CONFIG = {
   SUBAGENT_SLOTS: 4, // V1.2.60: Subagent slots shown in the Subagents tab (3 to 5)
   GT_AUTO_MAX_TASKS: 25, // V1.2.44: General tasks Auto run does at most this many tasks per run
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
+  // V1.3.6: remote access server (off by default; binds 127.0.0.1 only; Tailscale serve forwards to it)
+  REMOTE: { PORT: 5190, RATE_MAX: 30, RATE_WINDOW_MS: 10000, BODY_MAX: 64 * 1024, SSE_PING_MS: 25000 },
   COLORS: {
     active: '#7DF9C8',
     agent: '#8C929B',

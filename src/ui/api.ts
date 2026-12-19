@@ -1,10 +1,42 @@
 // V1.3.0 (R7a): typed wrapper over `window.api` (exposed by preload.js). Keep in step with preload.js.
 // Return shapes that are not obvious from the main-process handlers are `unknown` until a later round types them.
 // When `window.api` is missing (plain browser, `npm run ui:dev` outside Electron) a safe stub is used instead.
+import { chooseTransport } from './transport';
 
 export type Level = 'Low' | 'Medium' | 'High' | string;
 export interface HandoffRef { date: string; from: string; to: string; type: string; text: string }
 export interface RunExit { code?: number | null; [k: string]: unknown }
+
+// V1.3.2: `usage:overview` (src/main-usage.js). Times are ms since epoch; percents 0 to 100.
+export interface UsagePoint { t: number; est: boolean; five: number; weekly: number; label: string }
+export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number }
+export interface UsageOverview {
+  ok: true; points: UsagePoint[]; live: UsageLive | null;
+  resets: { five: number | null; week: number | null };
+  /** round id (V1.2.63, R24) -> project name */
+  roundProject: Record<string, string>;
+  projects: string[];
+}
+export type UsageOverviewResult = UsageOverview | { ok: false; error: string };
+
+// V1.3.5 (R7d): the Overview inbox and Activity tickers.
+/** One handoff line as `loadVault()` gives it (Claude/Agents/Handoffs.md). */
+export interface HandoffLine extends HandoffRef {
+  status: string; needsColin?: boolean; summary?: string; details?: string; tag?: string;
+  ask?: { title?: string | null; ask?: string | null; decision?: string | null; reason?: string | null } | null;
+}
+/** `overview:updates`: a finished-round notice (Result line + plain summary of a Round Report). */
+export interface UpdateItem { key: string; project: string; file: string; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
+/** `runlog:list` entry (src/core/runlog.js); missing fields are 'n/a'. */
+export interface RunLogEntry { date: string; stamp: string; version: string; result: string; role: string; model: string; effort: string; minutes: string; cost: string; files: string; summary: string; file: string }
+export type ApiResult = { ok: true; [k: string]: unknown } | { ok: false; error?: string } | null;
+/** V1.3.6 `remote:status` (src/main-remote.js); links carry the token and exist only in the session that made it. */
+export interface RemoteStatus {
+  ok: true; on: boolean; port: number; address: string; localLink: string | null; phoneLink: string | null; linkShown: boolean;
+  qr: string[] | null; command: string; tailscale: { installed: boolean; running: boolean; dnsName: string | null }; download: string;
+  uiBuilt: boolean; error: string | null; note: string | null;
+}
+export type RemoteResult = RemoteStatus | { ok: false; error: string } | null;
 
 export interface DashboardApi {
   loadVault(): Promise<unknown>;
@@ -43,7 +75,7 @@ export interface DashboardApi {
   openObsidian(): Promise<unknown>;
   openReports(name: string): Promise<unknown>;
   listReports(name: string): Promise<unknown>;
-  runLogList(name: string): Promise<unknown>;
+  runLogList(name: string): Promise<{ ok: true; all: RunLogEntry[] } | { ok: false; error: string } | null>;
   runLogDetail(name: string, file: string): Promise<unknown>;
   sendReport(name: string, file: string): Promise<unknown>;
   debugReport(name: string, file: string): Promise<unknown>;
@@ -54,13 +86,22 @@ export interface DashboardApi {
   usageEstCosts(costs: unknown): Promise<unknown>;
   usageEstRun(name: string): Promise<unknown>;
   usagePreview(name: string): Promise<unknown>;
+  usageOverview(): Promise<UsageOverviewResult | null>;
+  overviewUpdates(): Promise<{ ok: true; items: UpdateItem[] } | { ok: false; error: string } | null>;
+  clearUpdate(key: string): Promise<ApiResult>;
+  toggleFullscreen(): Promise<boolean | null>;
+  onFullscreenChanged(cb: (on: boolean) => void): void;
   openReport(name: string, file: string): Promise<unknown>;
-  approveHandoff(x: HandoffRef, note?: string): Promise<unknown>;
-  declineHandoff(x: HandoffRef, note?: string): Promise<unknown>;
+  approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
+  declineHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;
   providersStatus(force?: boolean): Promise<unknown>;
   providerSet(id: string, enabled: boolean): Promise<unknown>;
+  remoteStatus(): Promise<RemoteResult>;
+  remoteSet(on: boolean): Promise<RemoteResult>;
+  remoteRotate(): Promise<RemoteResult>;
+  remoteOff(): Promise<RemoteResult>;
   flash(): void;
   saveAlert(a: unknown): void;
   chooseVault(): Promise<unknown>;
@@ -75,7 +116,7 @@ declare global {
 
 // Methods that are fire-and-forget (ipcRenderer.send) or event listeners: the stub does nothing for them.
 const VOID_METHODS = new Set<keyof DashboardApi>([
-  'onVaultChanged', 'onLive', 'onRunLine', 'onRunExit',
+  'onVaultChanged', 'onLive', 'onRunLine', 'onRunExit', 'onFullscreenChanged',
   'flash', 'saveAlert', 'saveLayout', 'savePanels', 'savePositions',
 ]);
 
@@ -88,4 +129,8 @@ function makeStub(): DashboardApi {
 
 /** True when running inside the Electron window with the real preload bridge. */
 export const hasBridge = typeof window !== 'undefined' && !!window.api;
-export const api: DashboardApi = (typeof window !== 'undefined' && window.api) || makeStub();
+/** V1.3.6: the bridge, the remote web transport (src/ui/transport.ts) or the stub; the typed surface is the same. */
+export const api: DashboardApi = chooseTransport(makeStub);
+export { isRemote, onUnauthorized } from './transport';
+/** Shown where a local-only action is disabled in the remote web app. */
+export const LOCAL_ONLY_NOTE = 'Only on the PC: this opens something on the dashboard computer.';

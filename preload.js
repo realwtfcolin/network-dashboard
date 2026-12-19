@@ -50,6 +50,11 @@ contextBridge.exposeInMainWorld('api', {
   usageEstCosts: (costs) => ipcRenderer.invoke('usage:estCosts', costs),
   usageEstRun:(name) => ipcRenderer.invoke('usage:estRun', name),
   usagePreview: (name) => ipcRenderer.invoke('usage:preview', name),
+  usageOverview: () => ipcRenderer.invoke('usage:overview'),
+  overviewUpdates: () => ipcRenderer.invoke('overview:updates'),                 // V1.3.5: finished-round notices
+  clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
+  toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file) => ipcRenderer.invoke('report:open', name, file),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
@@ -57,6 +62,10 @@ contextBridge.exposeInMainWorld('api', {
   agentsList: () => ipcRenderer.invoke('agents:list'),                      // Subagents tab: roles + what each is doing
   providersStatus: (force) => ipcRenderer.invoke('providers:status', !!force), // agent providers (Claude Code, Codex)
   providerSet: (id, enabled) => ipcRenderer.invoke('providers:set', id, !!enabled),
+  remoteStatus: () => ipcRenderer.invoke('remote:status'),                 // V1.3.6: remote access (local window only)
+  remoteSet: (on) => ipcRenderer.invoke('remote:set', on === true),
+  remoteRotate: () => ipcRenderer.invoke('remote:rotate'),
+  remoteOff: () => ipcRenderer.invoke('remote:off'),
   flash: () => ipcRenderer.send('alert:flash'),
   saveAlert: (a) => ipcRenderer.send('settings:alert', a),
   chooseVault: () => ipcRenderer.invoke('vault:choose'),

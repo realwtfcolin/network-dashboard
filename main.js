@@ -1,5 +1,8 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+// V1.3.6: keep every IPC handler in one registry (before any is registered) so remote calls run the same handlers.
+const remoteAccess = require('./src/main-remote');
+remoteAccess.capture(ipcMain);
 const fs = require('fs');
 const path = require('path');
 const { findVault, isVault, paths } = require('./src/core/vault');
@@ -190,8 +193,10 @@ ipcMain.on('settings:alert', (_e, a) => {
 });
 ipcMain.on('alert:flash', () => { if (win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true); });
 
+const mainWindow = require('./src/main-window');
+
 function saveBounds() {
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed() || win.isFullScreen()) return;   // V1.3.4: full screen bounds are not remembered
   const maximized = win.isMaximized();
   const b = maximized ? (readSettings().window || {}) : win.getBounds();
   writeSettings({ ...readSettings(), window: { ...b, maximized } });
@@ -200,15 +205,19 @@ function saveBounds() {
 function createWindow() {
   const sw = readSettings().window || {};
   const ok = (v) => Number.isFinite(v);
+  const newUi = process.env.ND_UI === 'new';   // V1.3.4: themed frame + full screen for the new UI only
   win = new BrowserWindow({
     width: ok(sw.width) ? Math.max(1000, sw.width) : 1400, height: ok(sw.height) ? Math.max(650, sw.height) : 850,
     ...(ok(sw.x) && ok(sw.y) ? { x: sw.x, y: sw.y } : {}),
     minWidth: 1000, minHeight: 650,
     title: 'Network Dashboard', backgroundColor: '#14121c',
     ...(fs.existsSync(path.join(__dirname, 'assets', 'dashboard.ico')) ? { icon: path.join(__dirname, 'assets', 'dashboard.ico') } : {}),
+    ...(newUi ? { ...mainWindow.newUiOptions(__dirname), show: false } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.setMenuBarVisibility(false);
+  remoteAccess.mirror(win);   // V1.3.6: window events also go to remote /events streams (only when remote access is on)
+  if (newUi) mainWindow.attach(win);
   win.on('focus', () => win.flashFrame(false));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -229,7 +238,7 @@ function createWindow() {
     return ui.kind === 'url' ? win.loadURL(ui.target) : win.loadFile(ui.target);
   }
   loadUi();
-  if (sw.maximized) win.maximize();
+  if (sw.maximized && !newUi) win.maximize();
   let bt = null;
   const later = () => { clearTimeout(bt); bt = setTimeout(saveBounds, 500); };
   win.on('resize', later); win.on('move', later); win.on('close', saveBounds);
@@ -249,9 +258,12 @@ require('./src/main-setup').register(() => win, currentVault);
 require('./src/main-tasks').register(() => win, currentVault);
 require('./src/main-runlog').register(() => win, currentVault);
 require('./src/main-usage').register(() => win, currentVault);
+mainWindow.register(() => win);   // V1.3.4
 require('./src/main-handoff').register(currentVault, notifyChanged);
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
+require('./src/main-overview').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.5: Overview Updates
+remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
 // Audit 2026-12-18: one dashboard at a time. A second copy used to write the same settings.json and tail the same
 // runs; now starting it again just brings the open window to the front.
 const firstInstance = app.requestSingleInstanceLock();

@@ -27,6 +27,21 @@ const RunAlert = (() => {
     } catch (e) { /* no audio available */ }
   }
 
+  // V1.2.66-2: finish notification. Informational only: needs no click, fades by itself, never an approval.
+  function toast(title, detail, kind) {
+    try {
+      let box = document.getElementById('finishToasts');
+      if (!box) { box = document.createElement('div'); box.id = 'finishToasts'; box.style.cssText = 'position:fixed;right:14px;bottom:14px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none'; document.body.appendChild(box); }
+      const t = document.createElement('div');
+      t.className = 'finish-toast finish-' + kind;
+      t.style.cssText = 'max-width:340px;padding:10px 14px;border-radius:10px;background:rgba(30,34,44,.94);color:#e8ecf4;border:1px solid ' + (kind === 'failed' ? '#c0525a' : '#4a6a9a') + ';font:13px/1.35 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4);transition:opacity .6s';
+      const b = document.createElement('div'); b.style.fontWeight = '600'; b.textContent = title; t.appendChild(b);
+      if (detail) { const d = document.createElement('div'); d.style.opacity = '.85'; d.textContent = String(detail).slice(0, 200); t.appendChild(d); }
+      box.appendChild(t);
+      setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 700); }, 8000);
+    } catch (e) { /* no DOM */ }
+  }
+
   function markDry(project, isDry) { if (isDry) dry.add(project); else dry.delete(project); }
 
   function update(data) {
@@ -41,6 +56,7 @@ const RunAlert = (() => {
         const kind = p.general ? (p.paused ? 'failed' : 'ok') : ExitWord.fromResult(res);
         play(kind === 'ok' || kind === 'needs'); // V1.2.64: needs-you is not an error: normal finish sound
         if (window.RunUI) RunUI.addLine(ExitWord.finishLine(p.name, kind));
+        toast(ExitWord.finishLine(p.name, kind), res.split(/(?<=[.!?])\s/).slice(0, 2).join(' '), kind);
         window.api.flash();
       }
     }

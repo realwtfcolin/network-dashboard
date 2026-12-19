@@ -1,0 +1,106 @@
+// V1.3.1 (R7b): the Graph view. Full-canvas animated glass graph with floating panels: Right now (top left),
+// Focus legend (bottom left), run dock (bottom centre), hover preview and the click-to-expand detail panel.
+// Live by events only: vault:changed (debounced), run:line, run:exit and live; no timers that re-fetch.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { useMotionPrefs } from '../motionPrefs';
+import { Toast } from '../components/Toast';
+import { NEUTRAL_COLOR, projectColor } from '../tokens';
+import { buildGraph, colorOf, shapeKey, type GNode } from '../graph/model';
+import { useGate, useLive } from '../graph/useLive';
+import { Stage } from '../graph/Stage';
+import { Legend, RightNow } from '../graph/Panels';
+import { Dock } from '../graph/Dock';
+import { Detail, HoverCard, type Spot } from '../graph/Detail';
+import '../graph/graph.css';
+
+export function Graph() {
+  const { reduce: flag } = useMotionPrefs();
+  const osReduce = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const reduce = flag || osReduce;
+  const [toast, setToast] = useState<string | null>(null);
+  const live = useLive({
+    onExit: (r) => {
+      const name = String(r.project || 'Run');
+      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : `${name}: ended (exit ${String(r.code)})`);
+    },
+  });
+  const gate = useGate();
+  const { data, steps: stepMap } = live;
+  const steps = useMemo(() => [...stepMap.values()], [stepMap]);
+
+  const graph = useMemo(() => (data ? buildGraph(data) : { nodes: [] as GNode[], edges: [] }), [data]);
+  const shape = useMemo(() => shapeKey(graph), [graph]);
+  const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+  const dataRef = useRef(data); dataRef.current = data;
+  const colorFor = useCallback((name: string) => colorOf(dataRef.current, name), []);
+
+  const [focus, setFocus] = useState<string | null>(null);
+  const [sel, setSel] = useState<{ id: string; spot: Spot | null } | null>(null);
+  const [hover, setHover] = useState<{ id: string; spot: Spot } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const spotOf = (el: HTMLElement | null): Spot | null => {
+    const b = box.current;
+    if (!el || !b) return null;
+    const face = (el.querySelector('.gnode-face') as HTMLElement | null) || el;
+    const r = face.getBoundingClientRect(), s = b.getBoundingClientRect();
+    return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height };
+  };
+  const onSelect = useCallback((id: string | null, el: HTMLElement | null) => {
+    setHover(null);
+    setSel(id ? { id, spot: spotOf(el) } : null);
+  }, []);
+  const onHover = useCallback((id: string | null, el: HTMLElement | null) => {
+    const spot = id ? spotOf(el) : null;
+    setHover(id && spot ? { id, spot } : null);
+  }, []);
+
+  useEffect(() => {
+    if (!sel) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sel]);
+
+  const projects = useMemo(() => (data ? data.projects.filter((p) => !p.general).map((p) => ({ name: p.name, color: projectColor(p.name) })) : []), [data]);
+  // The dock acts on the selected project node, else the focused project, else the first project with work.
+  const target = useMemo(() => {
+    if (!data) return undefined;
+    const real = data.projects.filter((p) => !p.general);
+    const selP = sel ? byId.get(sel.id)?.project : undefined;
+    return (selP && !selP.general ? selP : undefined) || real.find((p) => p.name === focus) || real.find((p) => p.running) || real.find((p) => p.hasWork) || real[0];
+  }, [data, sel, focus, byId]);
+
+  const workOf = (id: string) => {
+    const st = steps.find((s) => s.to === id);
+    if (st) return colorFor(st.project);
+    const n = byId.get(id);
+    return n && n.project && n.project.running && !n.neutral ? n.color : null;
+  };
+  const selNode = sel ? byId.get(sel.id) : undefined;
+  const hovNode = hover && (!sel || hover.id !== sel.id) ? byId.get(hover.id) : undefined;
+
+  return (
+    <div ref={box} className="g-view">
+      {graph.nodes.length > 0 && (
+        <Stage nodes={graph.nodes} edges={graph.edges} shape={shape} steps={steps} colorFor={colorFor} focus={focus}
+          selected={sel ? sel.id : null} reduce={reduce} onSelect={onSelect} onHover={onHover} />
+      )}
+      {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
+      <RightNow data={data} steps={steps} feed={live.feed} colorFor={colorFor} />
+      <Legend projects={projects} focus={focus} onFocus={setFocus} />
+      <Dock data={data} target={target} targetColor={target ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
+        toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} />
+      <AnimatePresence>
+        {hovNode && hover && <HoverCard key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)} />}
+      </AnimatePresence>
+      <AnimatePresence>
+        {selNode && sel && (
+          <Detail key={'detail-' + selNode.id} n={selNode} spot={sel.spot} stageW={box.current ? box.current.clientWidth : 1000} data={data}
+            steps={steps} work={workOf(selNode.id)} focus={focus} onFocus={setFocus} onClose={() => setSel(null)} />
+        )}
+      </AnimatePresence>
+      <Toast message={toast} onDone={() => setToast(null)} />
+    </div>
+  );
+}

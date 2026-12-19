@@ -1,0 +1,11 @@
+// V1.3.3: the classic scripts get a default export from the `nd-classic-esm` plugin in vite.config.ts.
+// core.ts casts each one to its typed interface.
+declare module '*/core/physics.js' { const m: unknown; export default m; }
+declare module '*/core/density.js' { const m: unknown; export default m; }
+declare module '*/core/load.js' { const m: unknown; export default m; }
+declare module '*/core/layout.js' { const m: unknown; export default m; }
+declare module '*/core/tidy.js' { const m: unknown; export default m; }
+declare module '*/core/gate.js' { const m: unknown; export default m; }
+declare module '*/core/usagelog.js' { const m: unknown; export default m; }
+declare module '*/art/avatars.js' { const m: unknown; export default m; }
+declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }

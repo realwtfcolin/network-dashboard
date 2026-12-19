@@ -1,0 +1,79 @@
+/* V1.3.2 (R7c): Overview layout and usage charts. Values follow notes/mockup/R7 Mockup.html (Overview tab).
+   One screen, no page scroll: every row has a fixed share of the height and nothing grows past it. */
+.ov-root { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr); gap: 12px; overflow: hidden; }
+
+/* greeting */
+.ov-hello { padding: 0 4px; }
+.ov-hello h1 { margin: 0; font-size: 25px; font-weight: 600; letter-spacing: -.6px; line-height: 1.15; display: flex; flex-wrap: wrap; gap: 0 .28em; }
+.ov-hello h1 span { display: inline-block; }
+.ov-hello p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); min-height: 1.4em; }
+.ov-hello p b { color: var(--text); font-weight: 500; }
+
+/* top row: frames for the next round */
+.ov-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; min-height: 0; }
+.ov-frame { display: flex; flex-direction: column; padding: 14px 16px; min-height: 0; overflow: hidden; }
+.ov-soon { flex: 1; display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 13px; }
+
+/* usage row: gauges 190 px, chart flexible, rounds 300 px; the rounds card hides below 1100 px wide */
+.ov-usage { display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 12px; min-height: 0; }
+.ov-usage > * { min-height: 0; }
+@media (max-width: 1099px) { .ov-usage { grid-template-columns: 190px minmax(0, 1fr); } .ov-rounds { display: none !important; } }
+
+.ov-card { padding: 12px 16px; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ov-h2 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; }
+.ov-va { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 500; }
+.ov-est { font-size: 11px; color: var(--faint); font-weight: 400; }
+.ov-empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 13px; padding: 12px; }
+.ov-empty code, .ov-note code { font-size: 12px; color: var(--text); }
+.ov-err { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+
+/* gauges */
+.ov-gauges { display: flex; flex-direction: column; gap: 12px; }
+.ov-gauge { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; overflow: hidden; }
+.ov-gwrap { position: relative; height: min(94px, calc(100% - 24px)); aspect-ratio: 1; }
+.ov-gwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.ov-track { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 7; }
+.ov-arc { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 1.2s var(--ease-out), stroke-dashoffset 1.2s var(--ease-out); }
+.ov-gmid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ov-gpct { font-size: 22px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; }
+.ov-gpct small { font-size: 12px; color: var(--muted); font-weight: 500; }
+.ov-gname { font-size: 11px; color: var(--muted); }
+.ov-gcd { margin-top: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.ov-gcd b { color: var(--text); font-weight: 500; }
+
+/* live chart */
+.ov-chead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: none; }
+.ov-chead .chip { padding: 5px 10px; font-size: 12px; transition: opacity .25s; }
+.ov-off { opacity: .4; }
+.ov-stats { display: flex; align-items: flex-end; gap: 22px; margin: 6px 0 4px; flex: none; }
+.ov-stat { font-size: 12px; color: var(--faint); }
+.ov-stat b { display: block; font-size: 17px; font-weight: 600; color: var(--text); letter-spacing: -.3px; margin-top: 1px; }
+.ov-stat b small { font-size: 12px; color: var(--muted); font-weight: 500; }
+.ov-stats .ov-est { margin-left: auto; }
+.ov-note { flex: none; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.ov-chartbox { position: relative; flex: 1; min-height: 0; }
+.ov-svg { position: absolute; inset: 0; display: block; cursor: crosshair; }
+.ov-svg text { fill: var(--faint); font-size: 11px; }
+.ov-area { transition: d .8s var(--ease-out); }
+.ov-line { fill: none; stroke-width: 2; transition: d .8s var(--ease-out); }
+.ov-proj { stroke: rgba(255, 255, 255, .5); stroke-width: 1.6; stroke-dasharray: 5 6; }
+.ov-tip { position: absolute; pointer-events: none; padding: 10px 13px; font-size: 12px; min-width: 170px; z-index: 3; background: rgba(22, 25, 33, .82); border-radius: 12px; }
+.ov-tip-t { color: var(--muted); margin-bottom: 6px; }
+.ov-tip-r { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.ov-tip-r i { width: 8px; height: 8px; border-radius: 50%; }
+.ov-tip-r span { margin-left: auto; font-weight: 600; }
+.ov-tip-sum { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+
+/* usage per round */
+.ov-bars { position: relative; flex: 1; min-height: 0; margin-top: 22px; padding-left: 44px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--line); }
+.ov-gl { position: absolute; left: 44px; right: 0; border-top: 1px dashed rgba(255, 255, 255, .08); pointer-events: none; }
+.ov-gl span { position: absolute; left: -44px; top: -8px; font-size: 11px; color: var(--faint); }
+.ov-gl.avg { border-top-color: rgba(255, 255, 255, .4); }
+.ov-gl.avg span { left: auto; right: 0; top: -17px; color: var(--muted); }
+.ov-bar { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.ov-col { width: 100%; max-width: 34px; border-radius: 7px 7px 2px 2px; transform-origin: bottom; transition: filter .25s; }
+.ov-bar:hover .ov-col { filter: brightness(1.35); }
+.ov-bv { position: absolute; font-size: 10.5px; color: var(--muted); white-space: nowrap; transition: color .2s; }
+.ov-bar:hover .ov-bv { color: #fff; }
+.ov-blab { display: flex; gap: 6px; padding: 6px 0 0 44px; flex: none; }
+.ov-blab span { flex: 1; min-width: 0; text-align: center; font-size: 10.5px; color: var(--faint); overflow: hidden; white-space: nowrap; }

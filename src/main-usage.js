@@ -135,5 +135,24 @@ function register(getWin, getVault) {
     const st = loadState(), pts = points(), l = latest(pts);
     return { ok: true, text: M.preview(scaledModel(pts, st), avg, l && { weekly: l.weekly }) };
   }));
+  // V1.3.2-2: read-only data for the new UI's Overview usage row. Log points (real and est.), the newest status-line
+  // reading from notes/usage-live.json (any age; the renderer labels stale readings), the saved resets, and which
+  // project each round id belongs to (from the `## <round>` headings in each project's TWEAKS.md).
+  ipcMain.handle('usage:overview', () => safe(() => {
+    const v = loadVault(getVault());
+    const pts = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '' }));
+    let live = null;
+    try {
+      const j = JSON.parse(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')) || 'null');
+      const n = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
+      if (j && Number.isFinite(Number(j.at)) && (n(j.five) != null || n(j.weekly) != null)) live = { five: n(j.five), weekly: n(j.weekly), fiveResets: n(j.fiveResets), weekResets: n(j.weekResets), at: Number(j.at) };
+    } catch {}
+    const roundProject = {};
+    for (const p of v.projects || []) {
+      if (p.general) continue;
+      for (const m of read(path.join(p.dir, 'TWEAKS.md')).matchAll(/^##\s+(R\d+[a-z]*\d*|V\d+\.\d+\.\d+)\b/gm)) if (!roundProject[m[1]]) roundProject[m[1]] = p.name;
+    }
+    return { ok: true, points: pts, live, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
+  }));
 }
 module.exports = { register, scaledModel };
