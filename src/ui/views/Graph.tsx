@@ -12,6 +12,9 @@ import { Stage } from '../graph/Stage';
 import { Legend, RightNow } from '../graph/Panels';
 import { RunDock } from '../components/RunDock';
 import { WorkerList } from '../fanout/WorkerList';
+import { WorkerChips } from '../fanout/WorkerChips';
+import { useFanout } from '../fanout/useFanout';
+import { FANOUT_ORANGE, fanoutLook, isFanoutProject } from '../fanout/look';
 import { useSelection } from '../selection';
 import { Detail, HoverCard, type Spot } from '../graph/Detail';
 import '../graph/graph.css';
@@ -29,13 +32,15 @@ export function Graph() {
   });
   const gate = useGate();
   const { data, steps: stepMap } = live;
-  const steps = useMemo(() => [...stepMap.values()], [stepMap]);
-
   const graph = useMemo(() => (data ? buildGraph(data) : { nodes: [] as GNode[], edges: [] }), [data]);
+  // V1.3.10: a running fan-out adds orange split/merge pulses and per-role progress rings (look only).
+  const fo = useFanout();
+  const look = useMemo(() => fanoutLook(fo.status, graph.nodes, 0), [fo.status, graph.nodes]);
+  const steps = useMemo(() => [...stepMap.values(), ...look.steps], [stepMap, look.steps]);
   const shape = useMemo(() => shapeKey(graph), [graph]);
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const dataRef = useRef(data); dataRef.current = data;
-  const colorFor = useCallback((name: string) => colorOf(dataRef.current, name), []);
+  const colorFor = useCallback((name: string) => (isFanoutProject(name) ? FANOUT_ORANGE : colorOf(dataRef.current, name)), []);
 
   const [focus, setFocusRaw] = useState<string | null>(null);
   const { selected, setSelected } = useSelection();
@@ -91,12 +96,13 @@ export function Graph() {
     <div ref={box} className="g-view">
       {graph.nodes.length > 0 && (
         <Stage nodes={graph.nodes} edges={graph.edges} shape={shape} steps={steps} colorFor={colorFor} focus={focus}
-          selected={sel ? sel.id : null} reduce={reduce} onSelect={onSelect} onHover={onHover} />
+          selected={sel ? sel.id : null} rings={look.rings} reduce={reduce} onSelect={onSelect} onHover={onHover} />
       )}
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
       <RightNow data={data} steps={steps} feed={live.feed} colorFor={colorFor} />
       <Legend projects={projects} focus={focus} onFocus={setFocus} />
       <WorkerList />
+      <WorkerChips project={target && !target.general ? target.name : undefined} />
       <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
         toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} />
       <AnimatePresence>

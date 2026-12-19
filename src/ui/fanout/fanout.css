@@ -15,4 +15,11 @@
 .fo-body ul, .fo-body ol { margin: 4px 0 8px 18px; padding: 0; }
 .fo-body p { margin: 4px 0; }
 .fo-q { opacity: .75; }
+.fo-chips { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: min(92vw, 720px); font-size: 12px; }
+.fo-chips-n { color: #FFB874; margin-right: 2px; }
+.fo-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: inherit; cursor: pointer; backdrop-filter: blur(10px); }
+.fo-chip:hover, .fo-chip:focus-visible { border-color: #FF9F43; }
+.fo-chip-stop { border-color: rgba(255,120,120,.5); }
+.fo-dot { width: 8px; height: 8px; border-radius: 50%; }
+.fo-row.focus { background: rgba(255,159,67,.16); border-radius: 6px; }
 .fo-split { margin-top: 6px; }

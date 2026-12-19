@@ -15,6 +15,7 @@ interface StageProps {
   colorFor: (project: string) => ProjectColor;
   focus: string | null;
   selected: string | null;
+  rings?: Map<string, number>;
   reduce: boolean;
   onSelect: (id: string | null, el: HTMLElement | null) => void;
   onHover: (id: string | null, el: HTMLElement | null) => void;
@@ -276,7 +277,7 @@ export function Stage(p: StageProps) {
         </svg>
         {p.nodes.map((n) => (
           <GraphNode key={n.id} n={n} work={live.work.get(n.id) || null} dim={!!keep && !keep.has(n.id)} sel={p.selected === n.id}
-            ripple={live.ripple.get(n.id) || ''} reduce={p.reduce} register={register} onDown={onNodeDown} onHover={onNodeHover} onPick={onPick} />
+            ripple={live.ripple.get(n.id) || ''} progress={p.rings ? p.rings.get(n.id) : undefined} reduce={p.reduce} register={register} onDown={onNodeDown} onHover={onNodeHover} onPick={onPick} />
         ))}
       </div>
     </div>

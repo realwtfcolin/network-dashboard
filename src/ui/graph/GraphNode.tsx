@@ -12,6 +12,7 @@ interface Props {
   dim: boolean;
   sel: boolean;
   ripple: string;
+  progress?: number;
   reduce: boolean;
   register: (id: string, el: HTMLDivElement | null) => void;
   onDown: (id: string, e: PointerEvent<HTMLDivElement>) => void;
@@ -19,7 +20,7 @@ interface Props {
   onPick: (id: string) => void;
 }
 
-export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, reduce, register, onDown, onHover, onPick }: Props) {
+export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, progress, reduce, register, onDown, onHover, onPick }: Props) {
   const face = useRef<HTMLDivElement>(null);
   const d = n.r * 2;
   useLayoutEffect(() => {
@@ -50,6 +51,7 @@ export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, re
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(n.id); } }}
     >
       <span className="gnode-ring" style={{ width: d + 8, height: d + 8, left: -n.r - 4, top: -n.r - 4 }} />
+      {progress !== undefined && <span className="gnode-prog" style={{ width: d + 14, height: d + 14, left: -n.r - 7, top: -n.r - 7, '--p': `${Math.round(progress * 360)}deg`, '--fo': '#FF9F43' } as CSSProperties} role="progressbar" aria-label="Worker progress" aria-valuenow={Math.round(progress * 100)} />}
       <div ref={face} className="gnode-face" style={box} />
       {ripple && !reduce && <span key={ripple} className="gnode-ripple" style={box} />}
       <span className="gnode-lab" style={{ top: n.r + 9 }}>{n.label}</span>

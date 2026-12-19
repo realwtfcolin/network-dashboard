@@ -30,6 +30,7 @@
 .gnode-face svg { opacity: .95; pointer-events: none; }
 .gnode:hover .gnode-face, .gnode:focus-visible .gnode-face { transform: scale(1.07); }
 .gnode-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .14); pointer-events: none; transition: border-color .5s, box-shadow .5s; }
+.gnode-prog { position: absolute; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--fo) var(--p), rgba(255, 255, 255, .08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); filter: drop-shadow(0 0 6px rgba(255, 159, 67, .6)); transition: background .4s; }
 .gnode.proj .gnode-ring { border: 2px solid var(--c); box-shadow: 0 0 22px var(--g), inset 0 0 18px var(--g); }
 .gnode.proj .gnode-face { background: radial-gradient(circle at 32% 28%, var(--t), rgba(255, 255, 255, .04) 70%); }
 .gnode.working .gnode-ring { border-color: var(--c); box-shadow: 0 0 16px var(--g); animation: g-breathe 2.4s ease-in-out infinite; }
