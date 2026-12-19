@@ -39,7 +39,7 @@ const RunAlert = (() => {
         const res = (p.lastReportInfo && p.lastReportInfo.result) || '';
         // General tasks have no Round Report: a pause means it failed. V1.2.51: NEEDS YOU / Stopped by you are not "failed".
         const kind = p.general ? (p.paused ? 'failed' : 'ok') : ExitWord.fromResult(res);
-        play(kind === 'ok');
+        play(kind === 'ok' || kind === 'needs'); // V1.2.64: needs-you is not an error: normal finish sound
         if (window.RunUI) RunUI.addLine(ExitWord.finishLine(p.name, kind));
         window.api.flash();
       }

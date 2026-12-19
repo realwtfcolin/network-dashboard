@@ -41,6 +41,8 @@ function buildBannerLines(kind, roundName, models, summary, info) {
   const ml = modelsLine(models); if (ml) know.push(`Models: ${ml.slice(0, 85)}`);
   if (cost) know.push(`Usage cost: ${cost}.`);
   const bad = rows.filter((l) => /\| (WARN|FAILED) {2}/.test(l.text)).length;
+  const decide = rows.filter((l) => /\| NEEDS YOU {2}/.test(l.text)).length;
+  if (decide) know.push(`${decide} step${decide > 1 ? 's need' : ' needs'} your decision.`);
   if (bad) know.push(`${bad} step${bad > 1 ? 's need' : ' needs'} a look: see the WARN and FAILED rows above.`);
   else if (failed) know.push(FAILED + '.');
   if (failed || warn) know.push('Anything marked "Colin deletes by hand" in the report is yours to do.');
