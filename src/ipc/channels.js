@@ -71,6 +71,8 @@ const CHANNELS = {
   'usage:overview': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Usage numbers for the new Overview page: gauges, live chart and per-round bars.' },
   'overview:updates': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Finished-round notices for the new Overview inbox (minus the cleared ones).' },
   'overview:clearUpdate': { kind: 'invoke', owner: 'src/main-overview.js', does: 'Remember one finished-round notice as cleared ("Got it").' },
+  'reports:all': { kind: 'invoke', owner: 'src/main-reports.js', does: 'Round Reports and Archive reports across projects for the new Reports tab (local window only).' },
+  'reports:read': { kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (local window only).' },
   // V1.3.9 parallel workers (Fan Out): local window only, never remote: true
   'fanout:plan': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
   'fanout:start': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },

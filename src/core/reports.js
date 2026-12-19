@@ -13,8 +13,8 @@ function firstSentence(t, max) {
   return out;
 }
 
-function listReports(projectDir, limit = 50) {
-  const rd = path.join(projectDir, 'notes', 'Reports');
+function listReports(projectDir, limit = 50, sub = '') {
+  const rd = path.join(projectDir, 'notes', 'Reports', sub);
   let names = [];
   try { names = fs.readdirSync(rd); } catch { return []; }
   const rows = [];

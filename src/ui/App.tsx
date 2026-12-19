@@ -10,6 +10,7 @@ import { Placeholder } from './Placeholder';
 import { Graph } from './views/Graph';
 import { Overview } from './views/Overview';
 import { Projects } from './views/Projects';
+import { Reports } from './views/Reports';
 import { SelectionProvider } from './selection';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
@@ -108,7 +109,7 @@ export default function App() {
               transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
             >
               <ViewBoundary name={view} needsCore={view === 'Graph' || view === 'Projects'}>
-                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : <Placeholder view={view} />}
+                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Reports' ? <Reports /> : <Placeholder view={view} />}
               </ViewBoundary>
             </motion.section>
           </AnimatePresence>

@@ -200,12 +200,12 @@ function register(getWin, getVault) {
   }));
 
   // Only new file-open path: a .md file that exists in a discovered project's notes/Reports.
-  ipcMain.handle('report:open', async (_e, name, file) => {
+  ipcMain.handle('report:open', async (_e, name, file, archived) => {
     try {
       const p = projects().find((x) => x.name === name);
       if (!p) throw new Error('Unknown project.');
       if (!reports.isSafeReportName(file)) throw new Error('Bad report file name.');
-      const full = path.join(p.dir, 'notes', 'Reports', file);
+      const full = path.join(p.dir, 'notes', 'Reports', archived === true ? 'Archive' : '', file);
       if (!fs.existsSync(full)) throw new Error('Report not found.');
       const vault = getVault();
       const rel = path.relative(vault, full).split(path.sep).join('/');

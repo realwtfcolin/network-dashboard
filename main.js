@@ -264,6 +264,7 @@ require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel worke
 require('./src/main-handoff').register(currentVault, notifyChanged);
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
+require('./src/main-reports').register(currentVault);   // V1.3.11: Reports tab
 require('./src/main-overview').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.5: Overview Updates
 remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
 // Audit 2026-12-18: one dashboard at a time. A second copy used to write the same settings.json and tail the same

@@ -59,7 +59,9 @@ contextBridge.exposeInMainWorld('api', {
   clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
-  openReport: (name, file) => ipcRenderer.invoke('report:open', name, file),
+  openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
+  reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list
+  reportsRead: (name, file, archived) => ipcRenderer.invoke('reports:read', String(name), String(file), archived === true),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35
