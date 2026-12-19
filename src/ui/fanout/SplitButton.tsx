@@ -2,7 +2,7 @@
 // estimated usage and the gate result, or the plain refusal. Confirm starts it (the main process plans again first);
 // Cancel has focus and Esc closes. A task names its pieces in its own text: "Split: name :: question :: files || ...".
 import { useState } from 'react';
-import { api, armConfirmed, type FanoutPlan } from '../api';
+import { api, armConfirmed, isRemote, LOCAL_ONLY_NOTE, type FanoutPlan } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 
@@ -32,6 +32,8 @@ export function SplitButton({ task, onStarted }: { task: string; onStarted?: () 
     setBusy(false);
   };
 
+  // V1.4.2: starting workers stays on the PC; in the web UI the Split button is hidden and the note says why.
+  if (isRemote) return <span className="fo-q" title={LOCAL_ONLY_NOTE}>Start workers on the PC</span>;
   return (
     <>
       <Button className="fo-split" onClick={() => void ask()} title="Run read-only pieces of this task as parallel workers, then merge">Split into parallel workers</Button>

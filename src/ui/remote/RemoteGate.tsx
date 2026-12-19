@@ -1,18 +1,22 @@
 // V1.3.6: in the remote web app, a missing or wrong token (401) shows a plain message instead of a blank page,
 // and a small calm note says which actions stay on the PC. In the Electron window this renders its children only.
 import { useEffect, useState, type ReactNode } from 'react';
-import { isRemote, onUnauthorized } from '../api';
+import { isRemote, onUnauthorized, type SignOutReason } from '../api';
 
 export function RemoteGate({ children }: { children: ReactNode }) {
-  const [out, setOut] = useState(false);
+  const [out, setOut] = useState<SignOutReason | false>(false);
   const [note, setNote] = useState(true);
-  useEffect(() => (isRemote ? onUnauthorized(() => setOut(true)) : undefined), []);
+  useEffect(() => (isRemote ? onUnauthorized((why) => setOut(why)) : undefined), []);
   if (out) {
     return (
       <div className="grid h-full place-items-center p-6">
         <div className="glass max-w-[460px] p-6 text-center">
           <h1 className="text-[17px] font-semibold">Signed out</h1>
-          <p className="mt-2 text-[14px] text-muted">Open the link from the dashboard on your PC again.</p>
+          <p className="mt-2 text-[14px] text-muted">
+            {out === 'expired' ? 'This link has expired. Make a new one in Setup on the PC.'
+              : out === 'idle' ? 'You were signed out after 12 hours without use. Open the link from the dashboard on your PC again.'
+                : 'You signed out. Open the link from the dashboard on your PC again.'}
+          </p>
         </div>
       </div>
     );

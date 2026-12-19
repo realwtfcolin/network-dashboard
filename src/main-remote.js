@@ -31,7 +31,7 @@ const SHAPE = {
   // V1.4.1: small edits (argument shaping copied from preload.js)
   'brain:suggest': (a) => [String(a[0]), a[1] === 'skill' ? 'skill' : 'role', String(a[2])],
   'task:add': (a) => [a[0], a[1]], 'overview:clearUpdate': (a) => [String(a[0])],
-  'fanout:plan': (a) => [a[0]], 'fanout:start': (a) => [a[0]], 'fanout:stop': () => [],
+  'fanout:stop': () => [],
   'run:stop': (a) => [a[0], !!a[1]], 'run:stopExternal': (a) => [a[0], !!a[1]],
   'handoff:approve': (a) => [ref(a[0]), a[1] == null ? undefined : String(a[1])],
   'handoff:decline': (a) => [ref(a[0]), a[1] == null ? undefined : String(a[1])],
@@ -42,6 +42,7 @@ async function dispatch(channel, args) {
   if (!R.isRemoteChannel(channel)) throw refused(403, 'This action is only available on the PC.');
   const fn = handlers.get(channel);
   if (!fn) throw refused(404, 'Unknown action.');
+  lastUsed = Date.now();
   const a = SHAPE[channel] ? SHAPE[channel](Array.isArray(args) ? args : []) : (Array.isArray(args) ? args : []);
   return fn({ remote: true, sender: null }, ...a);
 }
@@ -56,7 +57,8 @@ const UI_ROOT = path.join(__dirname, '..', 'dist-ui');
 const saved = () => { try { return (deps.read().remote) || {}; } catch { return {}; } };
 const save = (patch) => { try { deps.update((s) => ({ ...s, remote: { ...(s.remote || {}), ...patch } })); } catch {} };
 const portOf = () => { const p = Number(saved().port); return Number.isInteger(p) && p >= 1024 && p <= 65535 ? p : CONFIG.REMOTE.PORT; };
-function newToken() { token = R.newToken(); hash = R.hashToken(token); save({ tokenHash: hash }); }   // only the hash is stored
+function newToken() { token = R.newToken(); hash = R.hashToken(token); save({ tokenHash: hash, tokenAt: Date.now() }); }   // only the hash and the made-time are stored
+let lastUsed = null;   // V1.4.2: time of the last remote request, in memory only (never saved, never the address)
 
 // Tailscale: is it installed and running, and what is this PC's name on the tailnet. Read only; never installs anything.
 let tsCache = null;
@@ -88,6 +90,7 @@ async function status(note) {
     ok: true, on: !!server, port, address: `http://127.0.0.1:${port}/`, localLink, phoneLink, linkShown: !!token,
     qr: code ? code.rows : null, command: `tailscale serve --bg ${port}`, tailscale: ts, download: 'https://tailscale.com/download',
     uiBuilt: fs.existsSync(path.join(UI_ROOT, 'index.html')), error: lastError || null, note: note || null,
+    lastUsed, tokenHours: CONFIG.REMOTE.TOKEN_HOURS,
   };
 }
 
@@ -97,6 +100,7 @@ async function start() {
   const srv = createRemoteServer({
     port: portOf(), root: UI_ROOT, getHash: () => hash, dispatch, audit: appendAudit,
     rateMax: CONFIG.REMOTE.RATE_MAX, rateWindowMs: CONFIG.REMOTE.RATE_WINDOW_MS, bodyMax: CONFIG.REMOTE.BODY_MAX, pingMs: CONFIG.REMOTE.SSE_PING_MS,
+    getMadeAt: () => saved().tokenAt, tokenHours: CONFIG.REMOTE.TOKEN_HOURS,
   });
   try { await srv.listen(); } catch (e) { lastError = e && e.code === 'EADDRINUSE' ? `Port ${portOf()} is already in use.` : String(e && e.message || e); throw e; }
   lastError = '';
@@ -143,14 +147,15 @@ function register(getVault, settings) {
     return status('Remote access is off.');
   }));
   ipcMain.handle('remote:rotate', guard(async () => {
-    newToken();
+    newToken(); lastUsed = null;
     if (server) server.dropClients();   // open streams used the old token
     return status('New link made. The old link stopped working.');
   }));
   ipcMain.handle('remote:off', guard(async () => {
     await stop();
     token = null; hash = null;
-    save({ enabled: false, tokenHash: null });
+    lastUsed = null;
+    save({ enabled: false, tokenHash: null, tokenAt: null });
     return status('Remote access is off and the link is revoked.');
   }));
   app.on('before-quit', () => { const s = server; server = null; if (s) s.close().catch(() => {}); save({ enabled: false }); });

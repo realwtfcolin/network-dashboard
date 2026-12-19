@@ -26,18 +26,52 @@ function takeToken(): string | null {
 
 let token: string | null = null;
 let unauthorized = false;
-const authListeners = new Set<() => void>();
-function signOut() {
+/** V1.4.2: why the page is signed out: the server said so (expired or wrong token), the user pressed Sign out, or 12 h without use. */
+export type SignOutReason = 'expired' | 'manual' | 'idle';
+let outReason: SignOutReason = 'expired';
+const authListeners = new Set<(why: SignOutReason) => void>();
+function signOut(why: SignOutReason = 'expired') {
   if (unauthorized) return;
-  unauthorized = true;
+  unauthorized = true; outReason = why;
   try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
-  authListeners.forEach((cb) => cb());
+  token = null;
+  setConn('expired');
+  authListeners.forEach((cb) => cb(why));
 }
-/** Called once when the server says the token is missing or wrong (401). Returns an unsubscribe function. */
-export function onUnauthorized(cb: () => void): () => void {
-  if (unauthorized) cb();
+/** The "Sign out" button in the web header: clears the stored token and shows the signed-out page. */
+export function signOutNow() { signOut('manual'); }
+/** Called once when the page is signed out (401, Sign out button, or idle). Returns an unsubscribe function. */
+export function onUnauthorized(cb: (why: SignOutReason) => void): () => void {
+  if (unauthorized) cb(outReason);
   authListeners.add(cb);
   return () => { authListeners.delete(cb); };
+}
+
+// V1.4.2: connection status for the header chip and banner. 'connected' (stream or call worked), 'reconnecting' (event stream
+// down, quiet retry), 'offline' (the PC cannot be reached: a call failed or the stream kept failing), 'expired' (signed out).
+export type Connection = 'connected' | 'reconnecting' | 'offline' | 'expired';
+let conn: Connection = 'connected';
+const connListeners = new Set<(c: Connection) => void>();
+function setConn(c: Connection) {
+  if (conn === c || (conn === 'expired' && c !== 'expired')) return;
+  conn = c;
+  connListeners.forEach((cb) => cb(c));
+}
+export const getConnection = () => conn;
+export function onConnection(cb: (c: Connection) => void): () => void {
+  connListeners.add(cb);
+  return () => { connListeners.delete(cb); };
+}
+
+// V1.4.2: idle sign-out after 12 hours with no interaction (checked once a minute; web only).
+const IDLE_MS = 12 * 3600 * 1000;
+let lastTouch = Date.now(), idleOn = false;
+function watchIdle() {
+  if (idleOn || typeof window === 'undefined') return;
+  idleOn = true;
+  const touch = () => { lastTouch = Date.now(); };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.addEventListener(ev, touch, { passive: true });
+  setInterval(() => { if (!unauthorized && Date.now() - lastTouch >= IDLE_MS) signOut('idle'); }, 60000);
 }
 
 // V1.4.1: every call that changes something is sent with `confirmed: true`, and only after the user pressed a pop-up's confirm
@@ -60,7 +94,6 @@ const ASK: Record<string, [string, string, string]> = {
   'brain:suggest': ['Send this suggestion?', 'One line is added to Handoffs for the Project Manager. No role or skill changes until they act on it.', 'Send'],
   'task:add': ['Queue this task?', 'The task is added to the General task list on the PC. Nothing runs yet.', 'Queue'],
   'overview:clearUpdate': ['Clear this notice?', 'It is marked as seen on the PC.', 'Clear'],
-  'fanout:start': ['Start the parallel workers?', 'The workers start on the PC and use some of your usage.', 'Start'],
   'fanout:stop': ['Stop all workers?', 'This ends every worker and the merge now.', 'Stop all'],
 };
 
@@ -80,8 +113,9 @@ async function call(channel: string, args: unknown[]): Promise<unknown> {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify(confirmed ? { args, confirmed: true } : { args }),
     });
-  } catch { return { ok: false, error: 'The PC cannot be reached right now.' }; }
-  if (r.status === 401) { signOut(); return null; }
+  } catch { setConn('offline'); return { ok: false, error: 'The PC cannot be reached right now.' }; }
+  if (r.status === 401) { signOut('expired'); return null; }
+  setConn('connected');
   const j = (await r.json().catch(() => null)) as { result?: unknown; error?: string } | null;
   if (!r.ok) return { ok: false, error: (j && j.error) || `Request failed (${r.status}).` };
   return j ? (j.result ?? null) : null;
@@ -108,14 +142,15 @@ function block(text: string) {
 async function stream() {
   if (streaming || !token) return;
   streaming = true;
-  let pause = 1000, first = true;
+  let pause = 1000, first = true, fails = 0;
   while (!unauthorized) {
     try {
       const r = await fetch('/events', { cache: 'no-store', credentials: 'omit', headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' } });
-      if (r.status === 401) { signOut(); break; }
+      if (r.status === 401) { signOut('expired'); break; }
       if (!r.ok || !r.body) throw new Error('stream');
-      if (!first) fire('vault:changed', null);
-      first = false; pause = 1000;
+      if (!first) fire('vault:changed', null);   // V1.4.2: after a reconnect the vault and the current view reload once
+      first = false; pause = 1000; fails = 0;
+      setConn('connected');
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       let buf = '';
       for (;;) {
@@ -127,6 +162,8 @@ async function stream() {
       }
     } catch { /* retry below */ }
     if (unauthorized) break;
+    fails += 1;
+    setConn(fails >= 3 ? 'offline' : 'reconnecting');
     await new Promise((res) => setTimeout(res, pause));
     pause = Math.min(pause * 2, 15000);
   }
@@ -137,6 +174,7 @@ const pick = (x: HandoffRef) => ({ date: x.date, from: x.from, to: x.to, type: x
 
 function makeWebApi(): DashboardApi {
   token = takeToken();
+  watchIdle();
   // Only the calls the server allows remotely (src/ipc/channels.js `remote: true`); every other call resolves to null
   // and every fire-and-forget send or local-only event does nothing.
   const calls: Partial<Record<keyof DashboardApi, Fn>> = {
@@ -154,8 +192,6 @@ function makeWebApi(): DashboardApi {
     brainSuggest: (target: string, kind: string, text: string) => call('brain:suggest', [String(target), kind === 'skill' ? 'skill' : 'role', String(text)]),
     taskAdd: (text: string, role?: string) => call('task:add', [text, role]),
     clearUpdate: (key: string) => call('overview:clearUpdate', [String(key)]),
-    fanoutPlan: (input: unknown) => call('fanout:plan', [input]),
-    fanoutStart: (input: unknown) => call('fanout:start', [input]),
     fanoutStop: () => call('fanout:stop', []),
     // V1.4.0: read-only views
     reportsAll: () => call('reports:all', []),

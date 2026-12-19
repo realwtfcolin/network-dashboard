@@ -45,7 +45,8 @@ function readBody(req, max) {
  *       audit(line) for remote calls that change something; optional host (must be 127.0.0.1), rateMax, rateWindowMs, bodyMax, pingMs.
  */
 function createRemoteServer(opts) {
-  const { host = '127.0.0.1', port, root, getHash, dispatch, audit = () => {}, rateMax = 30, rateWindowMs = 10000, bodyMax = 64 * 1024, pingMs = 25000 } = opts || {};
+  const { host = '127.0.0.1', port, root, getHash, dispatch, audit = () => {}, rateMax = 30, rateWindowMs = 10000, bodyMax = 64 * 1024, pingMs = 25000,
+    getMadeAt = () => Date.now(), tokenHours = 168, now = Date.now } = opts || {};
   if (!R.bindOk(host)) throw new Error(`Remote access only binds to 127.0.0.1 (refused "${host}").`);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Remote access port must be 1024 to 65535.');
   if (typeof getHash !== 'function' || typeof dispatch !== 'function') throw new Error('Remote server needs getHash and dispatch.');
@@ -63,7 +64,8 @@ function createRemoteServer(opts) {
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     return /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(a) && fwd ? fwd : a;   // behind Tailscale serve the socket is loopback
   };
-  const signedIn = (req) => { const t = R.bearer(req.headers.authorization); return !!t && R.checkToken(t, getHash()); };
+  // V1.4.2: the token also stops working `tokenHours` after it was made (`getMadeAt()` in ms; `now` is injectable for tests).
+  const signedIn = (req) => { const t = R.bearer(req.headers.authorization); return !!t && R.tokenState(t, getHash(), getMadeAt(), tokenHours, now()) === 'ok'; };
 
   function openStream(req, res) {
     res.writeHead(200, { ...SECURITY, 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -86,7 +88,7 @@ function createRemoteServer(opts) {
       const addr = addrOf(req);
       if (!signedIn(req)) {
         if (!failLimiter.hit(addr)) return answer(res, 429, { error: 'Too many requests.' }, undefined, { 'Retry-After': '10' });
-        return answer(res, 401, { error: 'Not signed in. Open the link from the dashboard on your PC again.' });
+        return answer(res, 401, { error: R.EXPIRED_MESSAGE });
       }
       if (!limiter.hit('token')) return answer(res, 429, { error: 'Too many requests.' }, undefined, { 'Retry-After': '10' });
       if (isEvents) return req.method === 'GET' ? openStream(req, res) : answer(res, 405, { error: 'Use GET.' }, undefined, { Allow: 'GET' });

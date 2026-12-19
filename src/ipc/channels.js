@@ -77,9 +77,9 @@ const CHANNELS = {
   'brain:suggest': { remote: true, kind: 'invoke', owner: 'src/main-brain.js', does: 'Suggest a change to a role or skill: one Open line in Handoffs.md for the Project Manager (browser: confirmed and logged).' },
   'admin:history': { remote: true, kind: 'invoke', owner: 'src/main-admin.js', does: 'Run timeline and the WARN, FAILED, parked and needs-you lines of the reports, grouped by cause, for the new Admin History tab (read-only, also over the web).' },
   'admin:state': { remote: true, kind: 'invoke', owner: 'src/main-admin.js', does: 'Per project: running, stale lock or none, and paused, for the new Admin Controls tab (read-only, also over the web).' },
-  // V1.3.9 parallel workers (Fan Out): V1.4.1 plan/start/stop also work over the web (start and stop need confirmed: true)
-  'fanout:plan': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
-  'fanout:start': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },
+  // V1.3.9 parallel workers (Fan Out): V1.4.2: only status (read) and stop (needs confirmed: true) work over the web; plan and start stay on the PC
+  'fanout:plan': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
+  'fanout:start': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },
   'fanout:stop': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Stop all parallel workers and the merge.' },
   'fanout:status': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Workers, merge step and times of the current or last fan-out.' },
   'handoff:approve': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Approve a needs-Colin handoff.' },

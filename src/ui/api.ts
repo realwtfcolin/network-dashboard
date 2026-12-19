@@ -46,6 +46,7 @@ export interface RemoteStatus {
   ok: true; on: boolean; port: number; address: string; localLink: string | null; phoneLink: string | null; linkShown: boolean;
   qr: string[] | null; command: string; tailscale: { installed: boolean; running: boolean; dnsName: string | null }; download: string;
   uiBuilt: boolean; error: string | null; note: string | null;
+  lastUsed?: number | null; tokenHours?: number;   // V1.4.2: last remote request (memory only) and how long a link lasts
 }
 export type RemoteResult = RemoteStatus | { ok: false; error: string } | null;
 
@@ -168,6 +169,7 @@ function makeStub(): DashboardApi {
 export const hasBridge = typeof window !== 'undefined' && !!window.api;
 /** V1.3.6: the bridge, the remote web transport (src/ui/transport.ts) or the stub; the typed surface is the same. */
 export const api: DashboardApi = chooseTransport(makeStub);
-export { isRemote, onUnauthorized, armConfirmed } from './transport';
+export { isRemote, onUnauthorized, armConfirmed, signOutNow, onConnection, getConnection } from './transport';
+export type { SignOutReason, Connection } from './transport';
 /** Shown where a local-only action is disabled in the remote web app. */
 export const LOCAL_ONLY_NOTE = 'Only on the PC: this opens something on the dashboard computer.';

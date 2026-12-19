@@ -9,13 +9,13 @@ const { CHANNELS } = require('../ipc/channels');
 // Never callable remotely, even if someone marks them `remote: true` by mistake (defense in depth; selfTest flags it).
 const NEVER = [/^open:/, /openClaude$/i, /^setup:/, /^settings:/, /^remote:/, /^window:/, /^gh:/, /^deploy:/, /^publish:/, /^site:/,
   /^vault:(choose|cleanReports|savePositions)$/, /^run:(clearLock|reattach)$/, /^providers:set$/, /delete/i,
-  /^report:(open|send)$/, /^usage:setResets$/, /^alert:flash$/];
+  /^report:(open|send)$/, /^usage:setResets$/, /^alert:flash$/, /^fanout:(start|plan)$/];   // V1.4.2: starting workers stays on the PC
 // V1.4.0: the read-only channels (beyond vault:load, now:build and overview:updates) that may cross; selfTest pins the exact set.
-const READ_ONLY = ['reports:all', 'reports:read', 'brain:data', 'admin:history', 'admin:state', 'usage:overview', 'runlog:list', 'runlog:detail', 'agents:list', 'providers:status', 'fanout:status', 'fanout:plan'];
+const READ_ONLY = ['reports:all', 'reports:read', 'brain:data', 'admin:history', 'admin:state', 'usage:overview', 'runlog:list', 'runlog:detail', 'agents:list', 'providers:status', 'fanout:status'];
 const BASE_READ = ['vault:load', 'now:build', 'overview:updates'];
 // Remote calls that change something: each one gets a line in notes/Remote Log.md and must carry `confirmed: true` (V1.4.1).
 const CHANGES = new Set(['run:start', 'run:stop', 'run:stopExternal', 'run:clearPause', 'priority:set', 'handoff:approve', 'handoff:decline',
-  'brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:start', 'fanout:stop']);
+  'brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:stop']);
 
 const never = (name) => NEVER.some((re) => re.test(name));
 function isRemoteChannel(name, list = CHANNELS) {
@@ -37,6 +37,17 @@ function checkToken(given, storedHash) {
   if (typeof given !== 'string' || !given || given.length > 200 || typeof storedHash !== 'string' || !storedHash.startsWith('sha256:')) return false;
   const a = Buffer.from(hashToken(given)), b = Buffer.from(storedHash);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+/** V1.4.2: the link's token also expires `hours` after it was made (madeAt = ms). A missing madeAt counts as expired. */
+const EXPIRED_MESSAGE = 'This link has expired. Make a new one in Setup on the PC.';
+function tokenExpired(madeAt, hours, now = Date.now()) {
+  const h = Number(hours), m = Number(madeAt);
+  return !Number.isFinite(m) || !(h > 0) || now - m >= h * 3600 * 1000 || now < m - 60000;
+}
+/** 'ok' | 'bad' (wrong token) | 'expired' (right token, too old). */
+function tokenState(given, storedHash, madeAt, hours, now = Date.now()) {
+  if (!checkToken(given, storedHash)) return 'bad';
+  return tokenExpired(madeAt, hours, now) ? 'expired' : 'ok';
 }
 /** Token from an `Authorization: Bearer ...` header, or null. */
 function bearer(header) {
@@ -97,14 +108,25 @@ function selfTest() {
   const readSet = Object.entries(CHANNELS).filter(([n, c]) => c.remote === true && c.kind === 'invoke' && !CHANGES.has(n)).map(([n]) => n).sort().join(',');
   if (readSet !== [...BASE_READ, ...READ_ONLY].sort().join(',')) f.push('the remote read channels are not exactly the audited list: ' + readSet);
   // V1.4.1: the confirm rule. A change channel needs `confirmed: true` in the body; a read channel never does; the never-list stays unreachable.
-  for (const n of ['brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:start', 'fanout:stop']) if (!changes(n) || !isRemoteChannel(n)) f.push(`"${n}" should be a confirmed change`);
-  for (const n of ['vault:load', 'reports:all', 'fanout:plan', 'fanout:status']) if (needsConfirm(n, {})) f.push(`"${n}" is a read channel and must not need confirm`);
+  for (const n of ['brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:stop']) if (!changes(n) || !isRemoteChannel(n)) f.push(`"${n}" should be a confirmed change`);
+  // V1.4.2: the remote Fan Out set is exactly stop (a change) and status (a read); start and plan are PC-only.
+  const fo = Object.entries(CHANNELS).filter(([n, c]) => /^fanout:/.test(n) && c.remote === true).map(([n]) => n).sort().join(',');
+  if (fo !== 'fanout:status,fanout:stop') f.push('the remote Fan Out channels must be exactly fanout:stop and fanout:status: ' + fo);
+  for (const n of ['fanout:start', 'fanout:plan']) if (isRemoteChannel(n) || !never(n) || changes(n)) f.push(`"${n}" must stay on the PC`);
+  for (const n of ['vault:load', 'reports:all', 'fanout:status']) if (needsConfirm(n, {})) f.push(`"${n}" is a read channel and must not need confirm`);
   for (const n of CHANGES) {
     if (!needsConfirm(n, {}) || !needsConfirm(n, { confirmed: 'true' }) || !needsConfirm(n, { confirmed: 1 }) || needsConfirm(n, { confirmed: true })) f.push(`"${n}" confirm rule wrong`);
   }
   if (isRemoteChannel('deploy:start') || isRemoteChannel('publish:start') || isRemoteChannel('gh:push') || isRemoteChannel('gh:commit') || isRemoteChannel('remote:set')) f.push('the never-list must stay unreachable');
   if (!isRemoteChannel('x:y', { 'x:y': { remote: true, kind: 'invoke' } }) || isRemoteChannel('x:y', { 'x:y': { kind: 'invoke' } })) f.push('allowlist flag ignored');
   const t = newToken(), h = hashToken(t);
+  // V1.4.2: expiry with a fake clock (168 h by default): fresh is ok, a wrong token is bad, a token past its hours is expired, a missing made-time is expired.
+  const T0 = 1_800_000_000_000, HRS = 168, edge = T0 + HRS * 3600 * 1000;
+  if (tokenState(t, h, T0, HRS, T0 + 1000) !== 'ok' || tokenState(t, h, T0, HRS, edge - 1) !== 'ok') f.push('fresh token must be ok');
+  if (tokenState(t, h, T0, HRS, edge) !== 'expired' || tokenState(t, h, T0, HRS, edge + 86400000) !== 'expired') f.push('old token must be expired');
+  if (tokenState(t, h, undefined, HRS, T0) !== 'expired' || tokenState(t, h, T0, 0, T0) !== 'expired') f.push('missing made-time or hours must count as expired');
+  if (tokenState('x'.repeat(43), h, T0, HRS, T0) !== 'bad') f.push('wrong token must be bad');
+  if (!/expired/.test(EXPIRED_MESSAGE)) f.push('expiry message missing');
   if (!/^[A-Za-z0-9_-]{43}$/.test(t)) f.push('token must be 32 bytes base64url');
   if (newToken() === t) f.push('tokens repeat');
   if (h === t || h.includes(t)) f.push('stored value must not be the token');
@@ -127,4 +149,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { NEVER, CHANGES, isRemoteChannel, isRemoteEvent, changes, needsConfirm, newToken, hashToken, checkToken, bearer, createLimiter, bindOk, hostOk, auditLine, selfTest };
+module.exports = { NEVER, CHANGES, isRemoteChannel, isRemoteEvent, changes, needsConfirm, newToken, hashToken, checkToken, tokenExpired, tokenState, EXPIRED_MESSAGE, bearer, createLimiter, bindOk, hostOk, auditLine, selfTest };

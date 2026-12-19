@@ -19,7 +19,7 @@ const CONFIG = {
   GT_AUTO_MAX_TASKS: 25, // V1.2.44: General tasks Auto run does at most this many tasks per run
   CAPS: { builderUsd: 15, pmUsd: 3 }, // per-step spending caps (defaults in run-round.mjs)
   // V1.3.6: remote access server (off by default; binds 127.0.0.1 only; Tailscale serve forwards to it)
-  REMOTE: { PORT: 5190, RATE_MAX: 30, RATE_WINDOW_MS: 10000, BODY_MAX: 64 * 1024, SSE_PING_MS: 25000 },
+  REMOTE: { PORT: 5190, TOKEN_HOURS: 168, RATE_MAX: 30, RATE_WINDOW_MS: 10000, BODY_MAX: 64 * 1024, SSE_PING_MS: 25000 },
   COLORS: {
     active: '#7DF9C8',
     agent: '#8C929B',
