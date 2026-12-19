@@ -221,9 +221,14 @@ function createWindow() {
     crashes = crashes.filter((t) => now - t < 60000);
     if (crashes.length >= 3) return;
     crashes.push(now);
-    try { win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html')); } catch {}
+    try { loadUi(); } catch {}
   });
-  win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
+  // V1.3.0: ND_UI=new loads the new UI (dist-ui, or the dev server with ND_UI_DEV=1); default is the old renderer.
+  function loadUi() {
+    const ui = require('./src/core/uientry').pickUi(process.env, __dirname, fs.existsSync);
+    return ui.kind === 'url' ? win.loadURL(ui.target) : win.loadFile(ui.target);
+  }
+  loadUi();
   if (sw.maximized) win.maximize();
   let bt = null;
   const later = () => { clearTimeout(bt); bt = setTimeout(saveBounds, 500); };

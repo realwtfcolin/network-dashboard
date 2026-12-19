@@ -8,17 +8,35 @@
   "scripts": {
     "start": "electron .",
     "build": "node scripts/check.mjs",
-    "package": "electron-builder --win portable"
+    "package": "electron-builder --win portable",
+    "ui:dev": "vite --config src/ui/vite.config.ts",
+    "ui:build": "vite build --config src/ui/vite.config.ts"
   },
   "build": {
     "appId": "local.colinsdome.networkdashboard",
     "productName": "Network Dashboard",
     "directories": { "output": "release" },
-    "files": ["main.js", "preload.js", "src/**/*", "package.json", "assets/**/*"],
+    "files": ["main.js", "preload.js", "src/**/*", "package.json", "assets/**/*", "dist-ui/**/*"],
     "win": { "target": "portable", "icon": "assets/dashboard.ico", "artifactName": "Network Dashboard.${ext}" }
   },
+  "dependencies": {
+    "d3-array": "^3.2.4",
+    "d3-scale": "^4.0.2",
+    "d3-shape": "^3.2.0",
+    "lucide-react": ">=0.460.0 <2",
+    "motion": "^12.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
     "electron": "^45.7.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0"
   }
 }
