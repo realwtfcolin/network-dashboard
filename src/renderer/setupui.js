@@ -120,16 +120,31 @@ const SetupUI = (() => {
       ["Open Claude in Colin's Dome", ICON.claude, () => window.api.openClaude()], ['Copy startup prompt', ICON.copy, () => window.api.copyPrompt()],
       ['Open vault folder', ICON.folder, () => window.api.openVault()], ['Open in Obsidian', ICON.book, () => window.api.openObsidian()],
     ].map(([t, d, fn]) => { const b = iconBtn(t, d, fn); b.disabled = !ready; return b; });
+    const clean = iconBtn('Clean old reports', ICON.trash, cleanReports); clean.disabled = !ready; acts.push(clean);
     const re = iconBtn('Re-check', ICON.redo, async () => { re.classList.add('spin'); draw(true); await check(); draw(false, true); });
     if (busy) re.classList.add('spin');
     bar.append(...acts, h('span', 'setupDivider'), re, iconBtn('Close', ICON.close, close));
     box.append(bar);
   }
+  // V1.2.62-3: dry-run list first, then a confirm card; only the user's own click runs the real delete.
+  async function cleanReports() {
+    const r = await window.api.cleanReports(false);
+    if (!r || !r.ok) { await RunUI.confirmModal('Clean old reports', [h('div', null, 'Could not check: ' + ((r && r.error) || 'unknown error'))], 'OK'); return; }
+    const list = r.result.list || [];
+    if (!list.length) { await RunUI.confirmModal('Clean old reports', [h('div', null, 'Nothing to clean: no old archived Round Reports qualify.')], 'OK'); return; }
+    const total = Math.round(list.reduce((s, x) => s + (x.size || 0), 0) / 1024);
+    const ul = h('div', 'muted'); for (const x of list.slice(0, 15)) ul.append(h('div', null, `${x.rel} (${x.ageDays} d)`));
+    if (list.length > 15) ul.append(h('div', null, `…and ${list.length - 15} more`));
+    const ok = await RunUI.confirmModal('Delete old reports?', [h('div', null, `${list.length} old archived Round Reports, ${total} KB, will be deleted for good. Each is logged in Deleted Log.`), ul], 'Delete');
+    if (!ok) return;
+    const d = await window.api.cleanReports(true);
+    await RunUI.confirmModal('Clean old reports', [h('div', null, d && d.ok ? `Deleted ${d.result.deleted} old reports. Log: Deleted Log.` : 'Delete failed: ' + ((d && d.error) || 'unknown error'))], 'OK');
+  }
   const folded = new Set();
   const ICON = {
     wrench: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6z',
     folder: 'M3 6h6l2 2h10v11H3z', copy: 'M8 8h12v12H8zM4 4h12v2M4 4v12h2', book: 'M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 20v-3',
-    claude: 'M4 5h16v11H9l-5 4z', redo: 'M20 5v5h-5M20 10a8 8 0 1 0 1 5', close: 'M6 6l12 12M18 6L6 18',
+    trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', claude: 'M4 5h16v11H9l-5 4z', redo: 'M20 5v5h-5M20 10a8 8 0 1 0 1 5', close: 'M6 6l12 12M18 6L6 18',
   };
   function iconBtn(tip, d, fn) {
     const b = h('button', 'iconBtn');

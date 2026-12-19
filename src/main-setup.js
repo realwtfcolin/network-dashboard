@@ -111,7 +111,17 @@ function register(getWin, getVault) {
     return { ok: true };
   }));
 
-  ipcMain.handle('setup:copyPrompt', () => { clipboard.writeText(CONFIG.STARTUP_PROMPT); return { ok: true }; });
+  // V1.2.62-3: "Clean old reports" button. Runs the one allowed delete script from the vault root (dry run unless yes === true).
+  ipcMain.handle('vault:cleanReports', (_e, yes) => new Promise((resolve) => {
+    const vault = getVault();
+    const args = ['Claude/Automation/delete-old.mjs', '--json', yes === true ? '--yes' : '--dry'];
+    execFile('node', args, { cwd: vault, timeout: 60000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }, (err, out, errOut) => {
+      try { resolve({ ok: true, result: JSON.parse(String(out).trim().split('\n').pop()), yes: yes === true }); }
+      catch { resolve({ ok: false, error: String((err && err.message) || errOut || 'No result from delete-old.mjs').slice(0, 300) }); }
+    });
+  }));
+
+  ipcMain.handle('setup:copyPrompt',() => { clipboard.writeText(CONFIG.STARTUP_PROMPT); return { ok: true }; });
 
   ipcMain.handle('open:vault', async () => safe(() => { shell.openPath(getVault()); return { ok: true }; }));
 

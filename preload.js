@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   openProjectClaude: (dir) => ipcRenderer.invoke('project:openClaude', dir),
   openClaude: () => ipcRenderer.invoke('setup:openClaude'),
   copyPrompt: () => ipcRenderer.invoke('setup:copyPrompt'),
+  cleanReports: (yes) => ipcRenderer.invoke('vault:cleanReports', yes === true),
   openVault: () => ipcRenderer.invoke('open:vault'),
   obsidianStatus: () => ipcRenderer.invoke('obsidian:status'),
   openObsidian: () => ipcRenderer.invoke('open:obsidian'),
