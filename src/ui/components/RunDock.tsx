@@ -20,7 +20,7 @@ interface Res { ok?: boolean; error?: string; graceful?: boolean }
 type PProject = Project & { pauseText?: string | null; slug?: string; waiting?: number };
 
 interface Ask { title: string; body: ReactNode; ok: string; done: (v: boolean) => void; from: Origin | null }
-function useConfirm() {
+export function useConfirm() {
   const [ask, setAsk] = useState<Ask | null>(null);
   // V1.3.13-3: the confirm grows out of the button that was just pressed (the focused element).
   const confirm = (title: string, body: ReactNode, ok: string) => new Promise<boolean>((done) => setAsk({ title, body, ok, done, from: originOf(document.activeElement) }));

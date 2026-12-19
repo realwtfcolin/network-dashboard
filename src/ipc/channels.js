@@ -75,6 +75,8 @@ const CHANNELS = {
   'reports:read': { kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (local window only).' },
   'brain:data': { kind: 'invoke', owner: 'src/main-brain.js', does: 'Roles, vault and plugin skills, and usage estimates for the new Roles & Skills tab (local window only).' },
   'brain:suggest': { kind: 'invoke', owner: 'src/main-brain.js', does: 'Suggest a change to a role or skill: one Open line in Handoffs.md for the Project Manager (local window only).' },
+  'admin:history': { kind: 'invoke', owner: 'src/main-admin.js', does: 'Run timeline and the WARN, FAILED, parked and needs-you lines of the reports, grouped by cause, for the new Admin History tab (local window only).' },
+  'admin:state': { kind: 'invoke', owner: 'src/main-admin.js', does: 'Per project: running, stale lock or none, and paused, for the new Admin Controls tab (read-only, local window only).' },
   // V1.3.9 parallel workers (Fan Out): local window only, never remote: true
   'fanout:plan': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
   'fanout:start': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },

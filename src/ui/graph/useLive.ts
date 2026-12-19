@@ -25,6 +25,10 @@ function join<T>(set: Set<T>, f: T) { wire(); set.add(f); return () => { set.del
 /** V1.3.2: listen to `vault:changed` (shared listener); returns the unsubscribe. */
 export const onVaultChange = (f: () => void) => join(bus.vault, f);
 
+/** V1.3.15: listen to `run:line` / `run:exit` (shared listeners); return the unsubscribe. */
+export const onRunLineEvent = (f: (m: RunLine) => void) => join(bus.line, f);
+export const onRunExitEvent = (f: (r: RunExit) => void) => join(bus.exit, f);
+
 let feedId = 0;
 const DEBOUNCE_MS = 300;
 

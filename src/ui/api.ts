@@ -57,7 +57,17 @@ export interface FanoutWorkerState { n: number; name: string; status: 'running' 
 export interface FanoutStatus { pid: number; task: string; state: 'running' | 'merging' | 'done' | 'failed' | 'stopped'; startedAt: number; endedAt?: number; workers: FanoutWorkerState[]; merge: { status: 'waiting' | 'running' | 'done' | 'failed'; startedAt?: number; endedAt?: number; line?: string; result?: string | null }; usageAfter?: string }
 export type FanoutStatusResult = { ok: true; status: FanoutStatus | null } | { ok: false; error: string } | null;
 
+/** V1.3.15 `admin:history` (src/main-admin.js). */
+export interface AdminRun { project: string; stamp: string; version: string; result: string; minutes: string; cost: string; file: string; usage: number | null }
+export interface AdminGroup { key: string; severity: 'failed' | 'warn' | 'parked' | 'needs'; cause: string; count: number; latest: string; reports: { project: string; file: string; archived: boolean; stamp: string }[] }
+export type AdminHistoryResult = { ok: true; runs: AdminRun[]; groups: AdminGroup[]; reportsScanned: number } | { ok: false; error: string } | null;
+
+export interface AdminProject { name: string; slug: string; general: boolean; dir: string; paused: boolean; pauseText: string | null; lock: 'none' | 'running' | 'stale' }
+export type AdminStateResult = { ok: true; projects: AdminProject[] } | { ok: false; error: string } | null;
+
 export interface DashboardApi {
+  adminHistory(): Promise<AdminHistoryResult>;
+  adminState(): Promise<AdminStateResult>;
   fanoutPlan(input: { task: string; pieces?: unknown[]; mergeRole?: string }): Promise<FanoutPlanResult>;
   fanoutStart(input: { task: string; pieces?: unknown[]; mergeRole?: string }): Promise<FanoutPlanResult>;
   fanoutStop(): Promise<ApiResult>;

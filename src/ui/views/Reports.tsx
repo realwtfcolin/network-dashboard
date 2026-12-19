@@ -7,6 +7,7 @@ import { Glass } from '../components/Glass';
 import { Segmented } from '../components/Segmented';
 import { onVaultChange } from '../graph/useLive';
 import { projectColor } from '../tokens';
+import { takeJump } from '../admin/jump';
 import { ReportReader } from '../reports/ReportReader';
 import { ResultIcon } from '../reports/ResultIcon';
 import '../reports/reports.css';
@@ -18,7 +19,7 @@ const dayOf = (stamp: string) => stamp.slice(0, 10);
 export function Reports() {
   const [items, setItems] = useState<ReportItem[] | null>(null);
   const [error, setError] = useState('');
-  const [sel, setSel] = useState('');
+  const [sel, setSel] = useState(takeJump);   // V1.3.15: Admin > History can open a report here
   const [project, setProject] = useState('All');
   const [result, setResult] = useState<Result>('all');
   const [q, setQ] = useState('');

@@ -1,0 +1,38 @@
+/* V1.3.15: Admin tab. Fits one screen; the console, lists and cards scroll inside their own panels. */
+.ad-root { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
+.ad-tabs { flex: none; }
+.ad-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ad-body > * { flex: 1; min-height: 0; }
+.ad-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.ad-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; }
+.ad-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.ad-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ad-count { font-size: 12px; color: var(--faint); }
+.ad-note { font-size: 12.5px; color: var(--muted); }
+.ad-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; }
+.ad-head h2 { font-size: 15px; font-weight: 600; }
+.ad-console { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; line-height: 1.5; }
+.ad-line { display: flex; gap: 9px; align-items: baseline; }
+.ad-line .rp-dot { align-self: center; }
+.ad-time { color: var(--faint); flex: none; }
+.ad-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.ad-line.bad .ad-text { color: var(--error); }
+.ad-line.warn .ad-text { color: var(--warn); }
+.ad-line.ok .ad-text { color: var(--ok); }
+.ad-link { font-size: 12px; color: var(--muted); text-decoration: underline; padding: 0 2px; }
+.ad-link:hover { color: var(--text); }
+.ad-sev { flex: none; width: 74px; font-size: 12px; font-weight: 600; margin-top: 1px; }
+.ad-sub { list-style: none; margin: 2px 0 8px 84px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.ad-sub li { display: flex; align-items: center; gap: 8px; }
+.ad-controls { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.ad-card { padding: 18px 20px; flex: none; }
+.ad-card h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.ad-status { margin: 6px 0; font-size: 13.5px; }
+.ad-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.ad-proj { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ad-proj li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 4px; }
+.ad-pname { font-size: 13.5px; font-weight: 500; min-width: 140px; }
+.ad-pstate { font-size: 12.5px; color: var(--muted); flex: 1; min-width: 80px; }
+.ad-pbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ad-bad { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-size: 12.5px; color: var(--warn); }
+@media (max-width: 900px) { .ad-two { grid-template-columns: 1fr; overflow-y: auto; } .ad-two > * { min-height: 360px; } }

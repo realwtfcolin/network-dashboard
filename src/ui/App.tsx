@@ -4,7 +4,8 @@ import { useEffect, useState, type ComponentType, type CSSProperties, type React
 import { api, isRemote } from './api';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
-import { Brain, FileText, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings, Waves, type LucideProps } from 'lucide-react';
+import { Admin } from './views/Admin';
+import { Brain, FileText, TerminalSquare, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings, Waves, type LucideProps } from 'lucide-react';
 import { Roles } from './views/Roles';
 import { useMotionPrefs } from './motionPrefs';
 import { Placeholder } from './Placeholder';
@@ -19,13 +20,14 @@ import { Chip } from './components/Chip';
 import { springs } from './tokens';
 import './phone.css';
 
-type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Setup';
+type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
   { view: 'Overview', Icon: LayoutDashboard },
   { view: 'Projects', Icon: FolderKanban },
   { view: 'Graph', Icon: Network },
   { view: 'Roles & Skills', Icon: Brain },   // V1.3.14
   { view: 'Reports', Icon: FileText },
+  { view: 'Admin', Icon: TerminalSquare },   // V1.3.15: Console, History, Controls
 ];
 const ICON = { size: 21, strokeWidth: 1.7 };
 
@@ -112,7 +114,7 @@ export default function App() {
               transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
             >
               <ViewBoundary name={view} needsCore={view === 'Graph' || view === 'Projects'}>
-                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Reports' ? <Reports /> : view === 'Roles & Skills' ? <Roles /> : <Placeholder view={view} />}
+                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Reports' ? <Reports /> : view === 'Roles & Skills' ? <Roles /> : view === 'Admin' ? <Admin onOpenReport={() => setView('Reports')} /> : <Placeholder view={view} />}
               </ViewBoundary>
             </motion.section>
           </AnimatePresence>
