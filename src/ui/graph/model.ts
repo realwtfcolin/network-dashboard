@@ -16,6 +16,7 @@ export interface VaultData {
   nodes: VaultNode[]; edges: VaultEdge[]; projects: Project[]; handoffs?: Handoff[];
   priorities?: Record<string, string>; config?: { GRAPH?: unknown; CAPS?: { builderUsd?: number; pmUsd?: number } };
   usagePoints?: unknown[];
+  autoRuns?: string[];   // V1.3.18: projects with an Auto run (Run until done) on, from the main process
 }
 
 export interface GNode {

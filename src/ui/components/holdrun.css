@@ -1,0 +1,11 @@
+/* V1.3.18: press-and-hold Run button. The ring sits just outside the button border, in the dock color (--dc). */
+.hold-run { position: relative; overflow: visible; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold-ring { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); pointer-events: none; overflow: visible; }
+.hold-ring rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: 15px; ry: 15px; fill: none; stroke: var(--dc, #cfd6e4); stroke-width: 3; }
+.hold-fill { stroke-dasharray: 100 100; stroke-dashoffset: 100; filter: drop-shadow(0 0 4px var(--dg, rgba(255, 255, 255, .35))); }
+/* Auto on: a slowly turning ring segment; Reduce motion: a static full ring. */
+.hold-spin rect { stroke-dasharray: 28 72; stroke-linecap: round; opacity: .9; animation: hold-spin 3s linear infinite; }
+.hold-reduce .hold-spin rect { animation: none; stroke-dasharray: none; stroke-linecap: butt; }
+@keyframes hold-spin { to { stroke-dashoffset: -100; } }
+.hold-tag { margin-left: 7px; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(11, 13, 18, .28); }
+.g-dock-caption { font-size: 12px; color: var(--dx, var(--muted)); padding: 0 4px; }

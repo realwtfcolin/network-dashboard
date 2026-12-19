@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Avatars } from '../core';
 import { springs, type ProjectColor } from '../tokens';
+import { SplitButton } from '../fanout/SplitButton';
 import { stepWord, type GNode, type LiveStep, type VaultData } from './model';
 
 /** Box of a node relative to the stage (taken when it was hovered or clicked). */
@@ -88,6 +89,9 @@ export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onC
           {hs.slice(0, 6).map((h, i) => <li key={i} title={h.text}>{h.from} → {h.to}: {h.type}{h.needsColin ? ' (needs you)' : ''}</li>)}
         </ul>
       )}
+      {p && p.general && ((p as { tasks?: { text: string; role: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 3).map((t, i) => (
+        <div className="g-row" key={'split-' + i} title={t.text}><SplitButton task={t.text} /></div>
+      ))}
       {p && !p.general && (
         <div className="g-row">
           <button type="button" className="btn" onClick={() => onFocus(focus === p.name ? null : p.name)}>{focus === p.name ? 'Show all' : 'Focus'}</button>

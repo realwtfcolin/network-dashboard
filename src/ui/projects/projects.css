@@ -1,0 +1,42 @@
+/* V1.3.8: Projects view. Values from notes/mockup/R7 Mockup.html (.pcard, .padd, the Add a project pop-up). */
+.pj-view { position: relative; height: 100%; min-height: 0; }
+.pj-scroll { position: absolute; inset: 0 0 86px 0; overflow-y: auto; padding: 4px 4px 12px; }
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+
+.pcard { padding: 20px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
+  transition: transform .3s cubic-bezier(.34,1.4,.64,1), box-shadow .3s, border-color .3s; animation: pj-in .5s both; }
+.pcard.still { animation: none; transition: none; }
+.pcard:hover { transform: translateY(-4px); box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 40px var(--g); }
+.pcard.still:hover { transform: none; }
+.pcard.sel { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 40px var(--g), 0 14px 44px rgba(0,0,0,.38); }
+.pcard:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.pcard::before { content: ""; position: absolute; inset: 0; background: radial-gradient(260px 160px at 0% 0%, var(--t), transparent 70%); pointer-events: none; }
+@keyframes pj-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.pcard-hd { display: flex; align-items: center; gap: 12px; position: relative; margin-bottom: 14px; padding-right: 70px; }
+.pcard-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 2px solid var(--c); box-shadow: 0 0 18px var(--g); background: rgba(255,255,255,.06); }
+.pcard-ver { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--text); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--c); box-shadow: 0 0 12px var(--g); z-index: 1; }
+.pcard h3 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard-st { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard-st.st-paused, .pcard-st.st-needs-you { color: var(--warn); }
+.pcard-st.st-running { color: var(--c); }
+.pcard dl { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; align-items: center; }
+.pcard dt { color: var(--faint); }
+.pcard dd { text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard-bar { position: relative; margin-top: 14px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pcard-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); box-shadow: 0 0 10px var(--g); transition: width .6s ease; }
+.pcard-bar.run i { opacity: .55; animation: pj-pulse 1.6s ease-in-out infinite; }
+.pcard.still .pcard-bar i { transition: none; animation: none; }
+@keyframes pj-pulse { 50% { opacity: 1; } }
+
+.padd { min-height: 200px; border-radius: var(--r-panel, 18px); border: 1.5px dashed rgba(255,255,255,.22); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+.padd:hover { border-color: rgba(255,255,255,.45); color: var(--text); background: rgba(255,255,255,.03); }
+.padd div { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
+.padd span { font-size: 26px; line-height: 1; }
+
+.pj-add { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; font-size: 13px; }
+.pj-add label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); }
+.pj-add input { padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--text); outline: none; }
+.pj-add input:focus { border-color: rgba(255,255,255,.35); }
+.pj-swatch { display: flex; align-items: center; gap: 8px; color: var(--muted); text-transform: none; }
+.pj-swatch i { width: 14px; height: 14px; border-radius: 50%; }

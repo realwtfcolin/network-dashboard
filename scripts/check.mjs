@@ -79,5 +79,28 @@ for (const f of [...walk(join(ROOT, 'src')), ...walk(AUTO)]) {
     if (!/windowsHide|visible-window/.test(near)) failures.push(`windowsHide missing: ${f}:${i + 1}`);
   });
 }
+// V1.3.x: the new UI must compile. A round's Builder cannot run `npm run ui:build` itself, so this build check does it into a
+// temporary folder (never dist-ui): a TypeScript or Vite error in src/ui now fails the round's build check instead of piling up.
+import { tmpdir } from 'node:os';
+const VITE_JS = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+if (existsSync(join(ROOT, 'src', 'ui', 'vite.config.ts')) && existsSync(VITE_JS)) {
+  try {
+    execFileSync(process.execPath, [VITE_JS, 'build', '--config', 'src/ui/vite.config.ts', '--outDir', join(tmpdir(), 'nd-ui-check'), '--emptyOutDir'],
+      { cwd: ROOT, windowsHide: true, stdio: 'pipe', timeout: 180000 });
+  } catch (e) {
+    const out = String((e && (e.stderr || e.stdout)) || (e && e.message) || e).replace(/\x1b\[[0-9;]*m/g, '').trim().split(/\r?\n/).slice(-14).join('\n');
+    failures.push('new UI does not compile (src/ui):\n' + out);
+  }
+}
+// Vite only strips types; the TypeScript compiler is what finds type errors in src/ui.
+const TSC_JS = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+if (existsSync(join(ROOT, 'src', 'ui', 'tsconfig.json')) && existsSync(TSC_JS)) {
+  try {
+    execFileSync(process.execPath, [TSC_JS, '-p', 'src/ui/tsconfig.json', '--noEmit'], { cwd: ROOT, windowsHide: true, stdio: 'pipe', timeout: 180000 });
+  } catch (e) {
+    const out = String((e && (e.stdout || e.stderr)) || (e && e.message) || e).trim().split(/\r?\n/).slice(0, 14).join('\n');
+    failures.push('new UI has type errors (src/ui):\n' + out);
+  }
+}
 if (failures.length) { console.error(failures.join('\n\n')); process.exit(1); }
 console.log(`OK: ${files.length} file(s) checked.${files.length ? '' : ' (nothing to check yet)'}`);

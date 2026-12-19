@@ -53,6 +53,7 @@ export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, re
       <div ref={face} className="gnode-face" style={box} />
       {ripple && !reduce && <span key={ripple} className="gnode-ripple" style={box} />}
       <span className="gnode-lab" style={{ top: n.r + 9 }}>{n.label}</span>
+      {n.project && n.project.paused && !n.project.running && <span className="gnode-paused" style={{ bottom: n.r + 6 }} title="Paused: Resume from the run dock">Paused</span>}
     </div>
   );
 });

@@ -10,7 +10,9 @@ import { buildGraph, colorOf, shapeKey, type GNode } from '../graph/model';
 import { useGate, useLive } from '../graph/useLive';
 import { Stage } from '../graph/Stage';
 import { Legend, RightNow } from '../graph/Panels';
-import { Dock } from '../graph/Dock';
+import { RunDock } from '../components/RunDock';
+import { WorkerList } from '../fanout/WorkerList';
+import { useSelection } from '../selection';
 import { Detail, HoverCard, type Spot } from '../graph/Detail';
 import '../graph/graph.css';
 
@@ -35,7 +37,11 @@ export function Graph() {
   const dataRef = useRef(data); dataRef.current = data;
   const colorFor = useCallback((name: string) => colorOf(dataRef.current, name), []);
 
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocusRaw] = useState<string | null>(null);
+  const { selected, setSelected } = useSelection();
+  // V1.3.8: a Focus button also picks the dock's target (shared with the Projects view).
+  const setFocus = useCallback((name: string | null) => { setFocusRaw(name); if (name) setSelected(name); }, [setSelected]);
+  const byIdRef = useRef(byId); byIdRef.current = byId;
   const [sel, setSel] = useState<{ id: string; spot: Spot | null } | null>(null);
   const [hover, setHover] = useState<{ id: string; spot: Spot } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -49,7 +55,9 @@ export function Graph() {
   const onSelect = useCallback((id: string | null, el: HTMLElement | null) => {
     setHover(null);
     setSel(id ? { id, spot: spotOf(el) } : null);
-  }, []);
+    const p = id ? byIdRef.current.get(id)?.project : undefined;
+    if (p) setSelected(p.name);
+  }, [setSelected]);
   const onHover = useCallback((id: string | null, el: HTMLElement | null) => {
     const spot = id ? spotOf(el) : null;
     setHover(id && spot ? { id, spot } : null);
@@ -63,13 +71,12 @@ export function Graph() {
   }, [sel]);
 
   const projects = useMemo(() => (data ? data.projects.filter((p) => !p.general).map((p) => ({ name: p.name, color: projectColor(p.name) })) : []), [data]);
-  // The dock acts on the selected project node, else the focused project, else the first project with work.
+  // The dock acts on the selected project (shared with Projects), else the focused project, else the first project with work.
   const target = useMemo(() => {
     if (!data) return undefined;
     const real = data.projects.filter((p) => !p.general);
-    const selP = sel ? byId.get(sel.id)?.project : undefined;
-    return (selP && !selP.general ? selP : undefined) || real.find((p) => p.name === focus) || real.find((p) => p.running) || real.find((p) => p.hasWork) || real[0];
-  }, [data, sel, focus, byId]);
+    return data.projects.find((p) => p.name === selected) || real.find((p) => p.name === focus) || real.find((p) => p.running) || real.find((p) => p.hasWork) || real[0];
+  }, [data, selected, focus]);
 
   const workOf = (id: string) => {
     const st = steps.find((s) => s.to === id);
@@ -89,8 +96,9 @@ export function Graph() {
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
       <RightNow data={data} steps={steps} feed={live.feed} colorFor={colorFor} />
       <Legend projects={projects} focus={focus} onFocus={setFocus} />
-      <Dock data={data} target={target} targetColor={target ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
-        toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} />
+      <WorkerList />
+      <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
+        toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} />
       <AnimatePresence>
         {hovNode && hover && <HoverCard key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)} />}
       </AnimatePresence>

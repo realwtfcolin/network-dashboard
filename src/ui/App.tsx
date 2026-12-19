@@ -9,9 +9,12 @@ import { useMotionPrefs } from './motionPrefs';
 import { Placeholder } from './Placeholder';
 import { Graph } from './views/Graph';
 import { Overview } from './views/Overview';
+import { Projects } from './views/Projects';
+import { SelectionProvider } from './selection';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
 import { springs } from './tokens';
+import './phone.css';
 
 type View = 'Overview' | 'Projects' | 'Graph' | 'Reports' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
@@ -66,8 +69,8 @@ export default function App() {
   const { reduce, setReduce } = useMotionPrefs();
   const isFull = useIsFull();
   return (
-    <div className="relative z-[1] grid h-full grid-cols-[72px_1fr]">
-      <nav className="nav glass">
+    <div className="app-shell relative z-[1] grid h-full grid-cols-[72px_1fr]">
+      <nav className="nav glass" aria-label="Main">
         <div className="logo">ND</div>
         {MAIN.map(({ view: v, Icon }) => (
           <NavButton key={v} on={view === v} tip={v} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
@@ -79,21 +82,22 @@ export default function App() {
         <NavButton on={view === 'Setup'} tip="Setup" onClick={() => setView('Setup')}><Settings {...ICON} /></NavButton>
       </nav>
 
-      <main className="relative flex min-w-0 flex-col gap-3 pt-[14px] pr-[18px] pb-[18px] pl-[14px]">
-        <header className="flex h-11 items-center gap-[14px]" style={{ ...DRAG, paddingRight: isFull ? 0 : 132 }}>
+      <main className="app-main relative flex min-w-0 flex-col gap-3 pt-[14px] pr-[18px] pb-[18px] pl-[14px]">
+        <header className="app-head flex h-11 items-center gap-[14px]" style={{ ...DRAG, paddingRight: isFull ? 0 : 132 }}>
           <h1 className="text-[17px] font-semibold tracking-[.2px]">{view}</h1>
-          <span className="live"><i className="live-dot" />Live</span>
+          <span className="live hide-phone"><i className="live-dot" />Live</span>
           <div className="flex-1" />
-          <div style={NO_DRAG}>
+          <div className="hide-phone" style={NO_DRAG}>
             <Chip title="Shows what Claude Code is doing in the vault (coming in a later round)">
               <i className="chip-dot" style={{ background: 'var(--faint)' }} />Claude idle
             </Chip>
           </div>
-          <div style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
-          {!isRemote && <FullscreenButton />}
+          <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
+          {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}
         </header>
 
         <div className="relative min-h-0 flex-1">
+          <SelectionProvider>
           <AnimatePresence mode="wait">
             <motion.section
               key={view}
@@ -103,11 +107,12 @@ export default function App() {
               exit={{ opacity: 0, scale: 0.995 }}
               transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
             >
-              <ViewBoundary name={view} needsCore={view === 'Graph'}>
-                {view === 'Graph' ? <Graph /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : <Placeholder view={view} />}
+              <ViewBoundary name={view} needsCore={view === 'Graph' || view === 'Projects'}>
+                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : <Placeholder view={view} />}
               </ViewBoundary>
             </motion.section>
           </AnimatePresence>
+          </SelectionProvider>
         </div>
       </main>
     </div>

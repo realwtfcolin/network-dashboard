@@ -11,6 +11,7 @@ const priority = require('./core/priority');
 const { parseLine } = require('./core/logparse');
 const Lanes = require('./core/lanes');
 const { CONFIG } = require('./core/config');
+const AutoRuns = require('./core/autoruns');   // V1.3.18: Auto run state shared by every window and the remote link
 
 function register(getWin, getVault) {
   const send = (ch, msg) => { bus.emit(ch, msg); const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
@@ -46,7 +47,12 @@ function register(getWin, getVault) {
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
       ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
     const project = lane ? Lanes.laneKey(lane) : opts.project;   // events of a lane carry its own key, so lanes never mix with the General tasks card
-    const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => send('run:exit', { ...r, project, dryRun: !!opts.dryRun }));
+    const auto = untilDone && !opts.dryRun;
+    const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => {
+      if (auto) AutoRuns.remove(project);
+      send('run:exit', { ...r, project, dryRun: !!opts.dryRun });
+    });
+    if (auto) { AutoRuns.add(project); send('vault:changed'); }
     return { ok: true, pid };
   }));
   // Deploy: fixed script, only a discovered project name; the confirm happens in the renderer.
@@ -90,12 +96,12 @@ function register(getWin, getVault) {
   // V1.2.36: the first Stop asks the run to stop at its next safe point (graceful); force (Stop now, or ~60 s) kills it as before.
   ipcMain.handle('run:stop', (_e, project, force) => safe(() => {
     if (typeof project !== 'string' || !stopNames().includes(project)) throw new Error('Unknown project.');
-    if (!force && runner.requestStop(project, stopNames(), A())) return { ok: true, graceful: true };
+    if (!force && runner.requestStop(project, stopNames(), A())) { if (AutoRuns.remove(project)) send('vault:changed'); return { ok: true, graceful: true }; }
     return { ok: runner.stopRun(project, (l) => toConsole(l, project), () => send('vault:changed')) };
   }));
   // Run started outside the dashboard: pid from the lock file, only node.exe is stopped.
   ipcMain.handle('run:stopExternal', (_e, project, force) => safe(() => {
-    if (!force && runner.requestStop(project, names(), A())) return { ok: true, graceful: true };
+    if (!force && runner.requestStop(project, names(), A())) { if (AutoRuns.remove(project)) send('vault:changed'); return { ok: true, graceful: true }; }
     runner.stopExternal(project, names(), A(), (l) => toConsole(l, project), () => send('vault:changed'));
     return { ok: true };
   }));

@@ -38,7 +38,19 @@ export interface RemoteStatus {
 }
 export type RemoteResult = RemoteStatus | { ok: false; error: string } | null;
 
+/** V1.3.9 parallel workers (`fanout:*`, src/main-fanout.js); local window only. */
+export interface FanoutWorkerPlan { n: number; name: string; brief: string[]; reads: string[]; writes: string; role: string; model: string; effort: string; budgetUsd: number; minutes: number }
+export interface FanoutPlan { task: string; count: number; workers: FanoutWorkerPlan[]; mergeRole: string; estFivePct: number | null; estWeekPct: number | null; maxCostUsd: number; gate: { five: number | null; weekly: number | null; maxFive: number; maxWeek: number } }
+export type FanoutPlanResult = { ok: true; plan: FanoutPlan } | { ok: false; reasons?: string[]; error?: string } | null;
+export interface FanoutWorkerState { n: number; name: string; status: 'running' | 'done' | 'failed'; startedAt: number; endedAt?: number; line?: string }
+export interface FanoutStatus { pid: number; task: string; state: 'running' | 'merging' | 'done' | 'failed' | 'stopped'; startedAt: number; endedAt?: number; workers: FanoutWorkerState[]; merge: { status: 'waiting' | 'running' | 'done' | 'failed'; startedAt?: number; endedAt?: number; line?: string; result?: string | null }; usageAfter?: string }
+export type FanoutStatusResult = { ok: true; status: FanoutStatus | null } | { ok: false; error: string } | null;
+
 export interface DashboardApi {
+  fanoutPlan(input: { task: string; pieces?: unknown[]; mergeRole?: string }): Promise<FanoutPlanResult>;
+  fanoutStart(input: { task: string; pieces?: unknown[]; mergeRole?: string }): Promise<FanoutPlanResult>;
+  fanoutStop(): Promise<ApiResult>;
+  fanoutStatus(): Promise<FanoutStatusResult>;
   loadVault(): Promise<unknown>;
   onVaultChanged(cb: () => void): void;
   onLive(cb: (msg: unknown) => void): void;

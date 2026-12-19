@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('api', {
   usageEstRun:(name) => ipcRenderer.invoke('usage:estRun', name),
   usagePreview: (name) => ipcRenderer.invoke('usage:preview', name),
   usageOverview: () => ipcRenderer.invoke('usage:overview'),
+  fanoutPlan: (input) => ipcRenderer.invoke('fanout:plan', input),               // V1.3.9: parallel workers
+  fanoutStart: (input) => ipcRenderer.invoke('fanout:start', input),
+  fanoutStop: () => ipcRenderer.invoke('fanout:stop'),
+  fanoutStatus: () => ipcRenderer.invoke('fanout:status'),
   overviewUpdates: () => ipcRenderer.invoke('overview:updates'),                 // V1.3.5: finished-round notices
   clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),

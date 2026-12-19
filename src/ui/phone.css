@@ -1,0 +1,51 @@
+/* V1.3.7: phone layout for the new UI (layout only). Below 760 px wide the sidebar is a bottom tab bar, Overview is one
+   scrolling column, the Graph gets touch controls and a compact dock. Desktop (760 px and up) is untouched. */
+@media (max-width: 759px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) auto; }
+  .app-main { order: 1; padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left)) !important; }
+  .app-head { padding-right: 0 !important; height: 36px; }
+  .hide-phone { display: none !important; }
+
+  .nav { order: 2; flex-direction: row; justify-content: space-around; width: auto; gap: 2px; padding: 6px 8px; border-radius: 20px;
+    margin: 0 calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+  .nav .logo, .nav .flex-1 { display: none; }
+  .nav-btn { width: 48px; height: 48px; }
+  .nav-btn .nav-bar { left: 14px; right: 14px; top: -6px; bottom: auto; width: auto; height: 3px; }
+  .nav-btn[data-tip]:hover::after { display: none; }
+
+  /* touch targets and text size */
+  .btn, .seg button, .g-legend button, .g-x, .chip-btn, .ov-ibf .seg button, .mx .acts .btn, .g-row .btn, .ov-dr-x { min-height: 44px; }
+  .g-x { min-width: 44px; right: 4px; top: 4px; }
+  .mhead { min-height: 44px; }
+  .ov-gname, .ov-est, .ov-count, .mt, .mp, .ov-route, .ov-msg, .ov-note-in, .mx p, .mx .acts .btn, .tline, .tline .r, .ov-dr-row, .ov-dr-row .r,
+  .ov-va, .ov-gpct small, .ov-faint, .g-now-chip, .g-feed li, .g-dock-target, .g-dock-why, .g-legend button, .g-role, .g-detail dl, .g-hlist,
+  .g-row .btn, .gnode-paused, .ov-empty code, .ov-note code, .ms b, .ov-ibf .seg button { font-size: 13px; }
+
+  /* Overview: one column, panels keep a height cap and scroll inside */
+  .ov-root { height: auto; display: flex; flex-direction: column; overflow: visible; padding-bottom: 8px; }
+  .ov-top, .ov-usage { grid-template-columns: minmax(0, 1fr); }
+  .ov-top > .ov-frame, .ov-top > .glass { max-height: 52vh; min-height: 220px; }
+  .ov-activity { min-height: 190px; }
+  .ov-gauges { flex-direction: row; }
+  .ov-gauge { min-height: 150px; }
+  .ov-usage .glass { min-height: 230px; }
+  .ov-rounds { display: block !important; }
+  .ov-drawer { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
+
+  /* Graph: touch pan and pinch (no hover cards); Right now is one line until tapped; compact dock */
+  .g-stage { touch-action: none; }
+  .g-tip { display: none; }
+  .g-now { left: 10px; right: 10px; top: 10px; width: auto; max-height: 46px; padding: 10px 14px; overflow: hidden; cursor: pointer; transition: max-height .25s; }
+  .g-now.open { max-height: min(60%, 420px); overflow-y: auto; }
+  .g-now header { margin-bottom: 0; }
+  .g-now.open header { margin-bottom: 10px; }
+  .g-now-head { display: none; }
+  .g-now.open .g-now-head { display: -webkit-box; }
+  .g-now:not(.open) .g-now-sub, .g-now:not(.open) .g-bar, .g-now:not(.open) .g-feed, .g-now:not(.open) .g-now-sub { display: none; }
+  .g-dock { left: 10px; right: 10px; bottom: 10px; transform: none; padding: 6px; gap: 6px; overflow-x: auto; }
+  .g-dock-target { max-width: 110px; }
+  .g-legend { left: 10px; right: 10px; bottom: 74px; max-width: none; min-width: 0; padding: 4px; }
+  .g-detail { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; max-height: 55%; }
+  .modal-box { max-width: calc(100vw - 24px); }
+  .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+}

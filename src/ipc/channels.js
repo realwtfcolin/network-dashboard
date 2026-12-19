@@ -71,6 +71,11 @@ const CHANNELS = {
   'usage:overview': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Usage numbers for the new Overview page: gauges, live chart and per-round bars.' },
   'overview:updates': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Finished-round notices for the new Overview inbox (minus the cleared ones).' },
   'overview:clearUpdate': { kind: 'invoke', owner: 'src/main-overview.js', does: 'Remember one finished-round notice as cleared ("Got it").' },
+  // V1.3.9 parallel workers (Fan Out): local window only, never remote: true
+  'fanout:plan': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
+  'fanout:start': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },
+  'fanout:stop': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Stop all parallel workers and the merge.' },
+  'fanout:status': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Workers, merge step and times of the current or last fan-out.' },
   'handoff:approve': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Approve a needs-Colin handoff.' },
   'handoff:decline': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Decline a needs-Colin handoff.' },
   // V1.3.6 remote access: local window only (never remote: true; src/core/remote.js refuses the whole remote: area)

@@ -14,6 +14,7 @@ const PROGRESS: Record<string, number> = { 'pm-plan': 0.22, builder: 0.58, 'pm-r
 
 export function RightNow({ data, steps, feed, colorFor }: { data: VaultData | null; steps: LiveStep[]; feed: FeedItem[]; colorFor: (p: string) => ProjectColor }) {
   const [now, setNow] = useState<NowRes>({ status: [], history: [] });
+  const [open, setOpen] = useState(false);   // V1.3.7-3: on a phone the panel is one line until tapped (desktop ignores it)
   useEffect(() => {
     if (!data) return;
     let live = true;
@@ -38,7 +39,7 @@ export function RightNow({ data, steps, feed, colorFor }: { data: VaultData | nu
     ...now.history.slice(0, 8).map((h, i) => ({ key: 'h' + i + h.text, text: h.text, dot: 'rgba(255,255,255,.35)' })),
   ];
   return (
-    <section className="glass g-now" aria-label="Right now">
+    <section className={`glass g-now${open ? ' open' : ''}`} aria-label="Right now" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <header>
         <h2>Right now</h2>
         <span className="chip g-now-chip" title={`${running} run(s) in progress`}>{load.label}</span>

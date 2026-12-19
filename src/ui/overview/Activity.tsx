@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine } from '../api';
+import { api, isRemote, LOCAL_ONLY_NOTE, type FanoutStatus, type HandoffLine } from '../api';
+import '../fanout/fanout.css';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import { StatusIcon } from './StatusIcon';
 import { handoffStatus, newestHandoffs, projectIn, runKey, runStatus, stampWhen, type RunRow } from './model';
@@ -15,21 +16,36 @@ const pctText = (p: number | null) => (p == null ? '' : `${p < 10 ? p.toFixed(1)
 const colorFor = (project: string) => (project && !/^General/i.test(project) ? projectColor(project).base : NEUTRAL_COLOR.base);
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
-interface Props { handoffs: HandoffLine[] | undefined; runs: RunRow[]; projects: string[]; reduce: boolean }
+interface Props { handoffs: HandoffLine[] | undefined; runs: RunRow[]; projects: string[]; reduce: boolean; fanout?: FanoutStatus | null }
 
-export function Activity({ handoffs, runs, projects, reduce }: Props) {
+/** V1.3.10-4: the ticker line of a parallel run: "3 workers on: <task>" while running, "Merged: <result>" with the pass icon after. */
+function fanoutTick(f: FanoutStatus | null | undefined): { key: string; text: string; kind: 'pass' | 'fail' | null } | null {
+  if (!f) return null;
+  if (f.state === 'running' || f.state === 'merging') return { key: `fo:${f.startedAt}:${f.state}`, text: `${f.workers.length} workers on: ${f.task}`, kind: null };
+  if (f.state === 'done' && Date.now() - (f.endedAt || 0) < 10 * 60000) return { key: `fo:${f.startedAt}:done`, text: `Merged: ${f.merge.result || f.merge.line || f.task}`, kind: 'pass' };
+  return null;
+}
+
+export function Activity({ handoffs, runs, projects, reduce, fanout }: Props) {
   const [open, setOpen] = useState<Which>(null);
   const hs = newestHandoffs(handoffs);
   const h0 = hs[0], r0 = runs[0];
   const hKey = h0 ? [h0.date, h0.from, h0.to, h0.text].join('|') : 'none';
+  const ft = fanoutTick(fanout);
   return (
     <div className="glass ov-frame ov-activity">
       <h2 className="ov-h2">Activity</h2>
       <Ticker title="Handoffs" count={hs.length} onOpen={() => setOpen('handoffs')} itemKey={hKey} reduce={reduce}>
         {h0 ? <HandoffLineView x={h0} projects={projects} /> : <span className="tx">No handoffs yet.</span>}
       </Ticker>
-      <Ticker title="Recent runs" count={runs.length} onOpen={() => setOpen('runs')} itemKey={r0 ? runKey(r0) : 'none'} reduce={reduce}>
-        {r0 ? <RunLineView r={r0} reduce={reduce} /> : <span className="tx">No finished runs yet.</span>}
+      <Ticker title="Recent runs" count={runs.length} onOpen={() => setOpen('runs')} itemKey={ft ? ft.key : r0 ? runKey(r0) : 'none'} reduce={reduce}>
+        {ft ? (
+          <>
+            <i style={{ background: '#FF9F43' }} />
+            <span className="tx">{short(ft.text, 110)}</span>
+            {ft.kind ? <StatusIcon kind={ft.kind} label="Merged" reduce={reduce} /> : <span className="fo-spin" role="img" aria-label="Running" />}
+          </>
+        ) : r0 ? <RunLineView r={r0} reduce={reduce} /> : <span className="tx">No finished runs yet.</span>}
       </Ticker>
       <Drawer open={open} onClose={() => setOpen(null)} reduce={reduce}
         title={open === 'handoffs' ? `Handoffs (${hs.length})` : `Recent runs (${runs.length})`}>

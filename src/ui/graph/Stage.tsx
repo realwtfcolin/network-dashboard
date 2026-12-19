@@ -37,6 +37,9 @@ export function Stage(p: StageProps) {
   const cam = useRef({ tx: 0, ty: 0, k: 1 });
   const drag = useRef<{ id: string; sx: number; sy: number; moved: boolean } | null>(null);
   const pan = useRef<{ sx: number; sy: number; tx: number; ty: number; moved: boolean } | null>(null);
+  // V1.3.7-3: two-finger pinch zoom (touch pointers on the stage background).
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; k: number; tx: number; ty: number; cx: number; cy: number } | null>(null);
   const latest = useRef(p); latest.current = p;
   const radius = useMemo(() => new Map(p.nodes.map((n) => [n.id, n.r])), [p.nodes]);
   const radiusRef = useRef(radius); radiusRef.current = radius;
@@ -186,6 +189,16 @@ export function Stage(p: StageProps) {
   const onPick = useCallback((id: string) => latest.current.onSelect(id, nodeEls.current.get(id) || null), []);
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pc = pinch.current;
+    if (pc && pts.current.size >= 2) {
+      const [a, b] = [...pts.current.values()], r = stage.current!.getBoundingClientRect();
+      const k = Math.max(0.25, Math.min(3, pc.k * Math.hypot(a.x - b.x, a.y - b.y) / pc.d));
+      const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+      cam.current = { k, tx: mx - (pc.cx - pc.tx) * (k / pc.k), ty: my - (pc.cy - pc.ty) * (k / pc.k) };
+      applyCam();
+      return;
+    }
     const d = drag.current, s = sim.current;
     if (d && s) {
       if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
@@ -202,7 +215,9 @@ export function Stage(p: StageProps) {
       applyCam();
     }
   };
-  const onUp = () => {
+  const onUp = (e: PointerEvent<HTMLDivElement>) => {
+    pts.current.delete(e.pointerId);
+    if (pinch.current) { if (pts.current.size < 2) { pinch.current = null; pan.current = null; } return; }
     const d = drag.current, s = sim.current;
     drag.current = null;
     if (d) {
@@ -221,6 +236,13 @@ export function Stage(p: StageProps) {
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || drag.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 2) {
+      const [a, b] = [...pts.current.values()], r = e.currentTarget.getBoundingClientRect(), c = cam.current;
+      pan.current = null;
+      pinch.current = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), k: c.k, tx: c.tx, ty: c.ty, cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top };
+      return;
+    }
     pan.current = { sx: e.clientX, sy: e.clientY, tx: cam.current.tx, ty: cam.current.ty, moved: false };
   };
 

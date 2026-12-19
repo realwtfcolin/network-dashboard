@@ -110,7 +110,8 @@ ipcMain.handle('vault:load', async () => {
     data.panels = saved.panels || {};
     data.layout = require('./src/core/layout').cleanSaved(saved.layout);
     data.alert = saved.alert || { sound: true, volume: 60 };
-    const pr = saved.priorities || {}, role = (t) => data.agents.find((a) => a.title === t);
+    data.autoRuns = require('./src/core/autoruns').list();   // V1.3.18: projects with an Auto run on (hold the Run button)
+    const pr =saved.priorities || {}, role = (t) => data.agents.find((a) => a.title === t);
     data.priorities = {};
     for (const p of data.projects) data.priorities[p.name] = priority.migrate(pr[p.name]);
     data.priorityLevels = Object.entries(priority.LEVELS).map(([id, l]) => ({ id, ...l, describe: priority.describe(id, data.priorityTable, role('Project Manager'), role('Builder')) }));
@@ -259,6 +260,7 @@ require('./src/main-tasks').register(() => win, currentVault);
 require('./src/main-runlog').register(() => win, currentVault);
 require('./src/main-usage').register(() => win, currentVault);
 mainWindow.register(() => win);   // V1.3.4
+require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status

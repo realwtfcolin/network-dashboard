@@ -72,7 +72,17 @@ body.reduce .gnode-ripple { display: none; }
 /* dock */
 .g-dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; z-index: 5; white-space: nowrap; }
 .g-dock-target { display: flex; align-items: center; gap: 7px; padding: 0 8px; font-size: 12.5px; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-.g-dock-target i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.g-dock-target i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, #fff); box-shadow: 0 0 8px var(--dg, rgba(255,255,255,.4)); }
+/* V1.3.8: the dock takes the target project's color (dot, glow, border, primary button); about 300 ms, instant with Reduce motion. */
+.g-dock, .g-dock-target, .g-dock-target i, .g-dock .btn-primary { transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease, color .3s ease; }
+.g-dock.instant, .g-dock.instant .g-dock-target, .g-dock.instant .g-dock-target i, .g-dock.instant .btn-primary { transition: none; }
+.g-dock.tinted { border-color: var(--dc); box-shadow: 0 14px 44px rgba(0,0,0,.38), 0 0 22px var(--dg), inset 0 1px 0 rgba(255,255,255,.08); }
+.g-dock.tinted .g-dock-target { color: var(--dx); }
+.g-dock.tinted .btn-primary { background: var(--dc); color: #0B0D12; box-shadow: 0 6px 24px var(--dg); }
+.g-dock.tinted .btn-primary:hover:not(:disabled) { background: var(--dc); box-shadow: 0 8px 30px var(--dg); filter: brightness(1.08); }
+.g-dock-why { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--warn); padding: 0 4px; }
+.gnode-paused { position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; font-size: 10.5px; white-space: nowrap;
+  background: rgba(11,13,18,.82); border: 1px solid var(--line); color: var(--warn); pointer-events: none; }
 .g-running { position: relative; overflow: hidden; }
 .g-running::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55), transparent 70%); transform: translateX(-100%); animation: g-sheen 1.8s infinite; }
 @keyframes g-sheen { to { transform: translateX(100%); } }

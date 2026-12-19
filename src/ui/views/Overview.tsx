@@ -9,7 +9,8 @@ import type { LiveStep, VaultData } from '../graph/model';
 import { useLive } from '../graph/useLive';
 import { useNow, useUsage } from '../usage/hooks';
 import { buildView, fmtDur, OTHER, roundBars, visible, type StackPoint } from '../usage/model';
-import type { HandoffLine } from '../api';
+import type { HandoffLine, UpdateItem } from '../api';
+import { useFanout } from '../fanout/useFanout';
 import { Inbox } from '../overview/Inbox';
 import { Activity } from '../overview/Activity';
 import { useRuns, useUpdates } from '../overview/hooks';
@@ -67,7 +68,15 @@ export function Overview() {
   // V1.3.5: inbox (Decisions + Updates) and Activity tickers; reloads ride on vault:changed (no polling).
   const handoffs = live.data?.handoffs as HandoffLine[] | undefined;
   const projNames = useMemo(() => (live.data ? live.data.projects.filter((p) => !p.general).map((p) => p.name) : []), [live.data]);
-  const { items: updates, clear: clearUpdate } = useUpdates();
+  const { items: realUpdates, clear: clearUpdate } = useUpdates();
+  // V1.3.10-4: a finished parallel run shows as one Update (never an approval); clearing saves it like any other.
+  const { status: fo } = useFanout();
+  const updates = useMemo(() => {
+    if (!fo || fo.state !== 'done') return realUpdates;
+    const line = fo.merge.result || fo.merge.line || fo.task;
+    const item: UpdateItem = { key: `fanout:${fo.startedAt}`, project: 'Parallel workers', file: '', stamp: new Date(fo.endedAt || fo.startedAt).toISOString(), round: `${fo.workers.length} workers`, result: `Merged: ${line}`, ok: true, problem: false, plain: `${fo.workers.length} workers finished and were merged: ${line}` };
+    return [item, ...realUpdates.filter((u) => u.key !== item.key)];
+  }, [fo, realUpdates]);
   const rawRuns = useRuns(live.data?.projects);
   const pctOf = useMemo(() => {
     const m = new Map<string, number>();
@@ -91,7 +100,7 @@ export function Overview() {
       <Greeting five={hasReading && f.current ? f.current.total : null} resetIn={fiveIn} needs={needs} step={step} reduce={reduce} />
       <div className="ov-top">
         <Inbox handoffs={handoffs} projects={projNames} updates={updates} clearUpdate={clearUpdate} reduce={reduce} />
-        <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} />
+        <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
       </div>
       <div className="ov-usage">
         <div className="ov-gauges">
