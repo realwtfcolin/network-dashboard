@@ -73,6 +73,8 @@ const CHANNELS = {
   'overview:clearUpdate': { kind: 'invoke', owner: 'src/main-overview.js', does: 'Remember one finished-round notice as cleared ("Got it").' },
   'reports:all': { kind: 'invoke', owner: 'src/main-reports.js', does: 'Round Reports and Archive reports across projects for the new Reports tab (local window only).' },
   'reports:read': { kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (local window only).' },
+  'brain:data': { kind: 'invoke', owner: 'src/main-brain.js', does: 'Roles, vault and plugin skills, and usage estimates for the new Roles & Skills tab (local window only).' },
+  'brain:suggest': { kind: 'invoke', owner: 'src/main-brain.js', does: 'Suggest a change to a role or skill: one Open line in Handoffs.md for the Project Manager (local window only).' },
   // V1.3.9 parallel workers (Fan Out): local window only, never remote: true
   'fanout:plan': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Ask the safe splitter for a plan (or the plain refusal) for a task split into parallel workers.' },
   'fanout:start': { kind: 'invoke', owner: 'src/main-fanout.js', does: 'Start the parallel workers after the planner accepts (plans again first).' },

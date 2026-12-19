@@ -62,6 +62,8 @@ contextBridge.exposeInMainWorld('api', {
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
   reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list
   reportsRead: (name, file, archived) => ipcRenderer.invoke('reports:read', String(name), String(file), archived === true),
+  brainData: () => ipcRenderer.invoke('brain:data'),                              // V1.3.14: Roles & Skills tab
+  brainSuggest: (target, kind, text) => ipcRenderer.invoke('brain:suggest', String(target), kind === 'skill' ? 'skill' : 'role', String(text)),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35

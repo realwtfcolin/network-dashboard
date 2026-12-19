@@ -32,6 +32,15 @@ export interface RunLogEntry { date: string; stamp: string; version: string; res
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
 export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
 export type ApiResult = { ok: true; [k: string]: unknown } | { ok: false; error?: string } | null;
+/** V1.3.14 `brain:data` (src/main-brain.js): roles, skills and usage estimates for the Roles & Skills tab. */
+export interface BrainRole { n: string; kind: 'Mode' | 'Specialist'; d: string; me: string; sk: string; rules: string[]; hands: string[] }
+export interface BrainSkill { n: string; src: 'Vault' | 'Plugin'; d: string; by: string; steps: string[] }
+export interface BrainUsage {
+  roles: Record<string, { pct: number; usd: number; split: Record<string, number> }>;
+  skills: Record<string, { runs: number; by: Record<string, number> }>;
+  totalUsd: number; reports: number; weekly: number | null;
+}
+export type BrainDataResult = { ok: true; roles: BrainRole[]; skills: BrainSkill[]; usage: BrainUsage; projects: string[] } | { ok: false; error: string } | null;
 /** V1.3.6 `remote:status` (src/main-remote.js); links carry the token and exist only in the session that made it. */
 export interface RemoteStatus {
   ok: true; on: boolean; port: number; address: string; localLink: string | null; phoneLink: string | null; linkShown: boolean;
@@ -108,6 +117,8 @@ export interface DashboardApi {
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
   reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string } | { ok: false; error: string } | null>;
+  brainData(): Promise<BrainDataResult>;
+  brainSuggest(target: string, kind: 'role' | 'skill', text: string): Promise<ApiResult>;
   approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   declineHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   autoAllSummary(st: unknown): Promise<unknown>;
