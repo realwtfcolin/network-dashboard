@@ -2,7 +2,7 @@
 // V1.2.60: count badges on the three sidebar tabs and the Subagent slots (rules in ../core/slots.js).
 // A slot is off and grayed until Colin enables it (after a confirm card). An enabled slot starts one assistant on the next
 // independent waiting task, then the next, and switches itself off when no task is left. Each start goes through
-// LanesUI.start, so the startup gate, the 70% 5-hour usage rule and the role / lane limits all apply; writes to shared
+// LanesUI.start, so the startup gate, the 5-hour usage rule (UsageLimit.MAX_FIVE) and the role / lane limits all apply; writes to shared
 // notes stay in run-task.mjs (safe-write.mjs). All vault text goes in via textContent (never innerHTML).
 const SlotsUI = (() => {
   const $ = (id) => document.getElementById(id);
@@ -91,7 +91,7 @@ const SlotsUI = (() => {
     }
     const ok = await RunUI.confirmModal('Turn on this subagent slot?', [
       h('div', null, 'This starts a new Claude session for each task it takes, and uses more of your tokens than working on one task at a time.'),
-      h('div', 'muted', 'It works on the next independent task (not the same role or project as a task another assistant has open), then the next, until none are left, then it switches itself off. It will not start while your 5-hour usage is at about 70% or higher. Stop ends it after its current step.')], 'Turn on');
+      h('div', 'muted', `It works on the next independent task (not the same role or project as a task another assistant has open), then the next, until none are left, then it switches itself off. It will not start while your 5-hour usage is at about ${UsageLimit.MAX_FIVE}% or higher. Stop ends it after its current step.`)], 'Turn on');
     if (!ok) return;
     slots = Slots.setSlot(slots, n, true); msgs.delete(n);
     paint(); tick().then(paint);

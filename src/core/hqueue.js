@@ -13,13 +13,17 @@
   // V1.2.56-1: THE one rule for "open": under ## Open, text not starting DONE/APPROVED, addressed to a role (not Colin: that is the Owner Inbox).
   const closedText = (h) => /^\s*(DONE|APPROVED)\b/.test(String((h && h.text) || ''));
   const open = (h) => !!(h && h.status === 'open' && !closedText(h) && !h.needsColin && one(h.to) && !/^colin$/i.test(one(h.to)) && one(h.summary || h.text));
-  const queueable = open;
+  // V1.2.61-6: a parked-item chain line carries "hop n/2"; past hop 2 it belongs to Colin, so it is never queued for a role.
+  const HOPS = 2;
+  const hopOf = (h) => { const m = /\bhop (\d+)\/\d+\b/.exec(String((h && h.text) || '')); return m ? +m[1] : 0; };
+  const queueable = (h) => open(h) && hopOf(h) <= HOPS;
 
-  // Lessons go to the Vault Librarian, changes to the Project Manager, findings to their role (research -> Researcher).
+  // Lessons go to the Vault Librarian, changes to the Project Manager (V1.2.61: or the Debugger when addressed to it),
+  // findings to their role (research -> Researcher).
   function roleFor(h) {
     const k = kindOf(h);
     if (k === 'lesson') return 'Vault Librarian';
-    if (k === 'change') return 'Project Manager';
+    if (k === 'change') return /^debugger$/i.test(one(h.to)) ? 'Debugger' : 'Project Manager';
     return /\b(research|look up|web search|search the web)\b/i.test(h.text || '') ? 'Researcher' : one(h.to);
   }
   function taskFor(h) {
@@ -123,6 +127,14 @@
     if (nt.note !== 1 || nt.finding !== 1 || nt.all !== 2) f.push('note counted / unknown falls back to finding');
     if (countOpen(hs).all !== 4 || countOpen(hs).all !== groupDupes(hs.filter(open)).length) f.push('badge differs from Overview count');
     if (countKinds([{ text: 'x [hq note abc]' }]).note !== 1 || kindOfTask('x [hq note abc]') !== 'note') f.push('note marker');
+    // V1.2.61-2/6: a parked line `to Debugger` + `change` is open, queued once for the Debugger; the PM hop and the hand-back route by `to`.
+    const pk = H({ from: 'Builder', to: 'Debugger', text: 'In short: V9-1 parked; hop 1/2. Title: Parked item needs you (V9) Details: denied' });
+    if (!open(pk) || countOpen([pk]).change !== 1) f.push('to Debugger not open');
+    const pq = toQueue([pk, pk], '');
+    if (pq.length !== 1 || pq[0].role !== 'Debugger' || pq[0].kind !== 'change') f.push('parked line not queued once for the Debugger');
+    if (toQueue([pk], `## New\n- ${pq[0].text} | role: Debugger\n`).length) f.push('parked line queued twice');
+    if (roleFor(H({ from: 'Debugger', text: 'x hop 2/2' })) !== 'Project Manager' || roleFor(H({ from: 'Project Manager', to: 'Debugger', text: 'y hop 2/2' })) !== 'Debugger') f.push('hop routing');
+    if (toQueue([H({ to: 'Debugger', text: 'z hop 3/2' })], '').length) f.push('hop past 2 queued');
     return f;
   }
 

@@ -54,6 +54,12 @@ function selfTest() {
   if (P.moved !== 0 || !P.text.split('## Done')[0].includes(PK)) f.push('parked or to-Colin line closed without Colin');
   const ph = { status: 'open', from: 'Builder', to: 'Colin', tag: 'finding', text: 'In short: V9-1 is parked. needs Colin', needsColin: true };
   if (HQ.toQueue([ph, { ...ph, to: 'Project Manager' }], '').length) f.push('needs-Colin line queued for a role');
+  // V1.2.61-5/7: a Debugger hop closes when its task finished OK; the hop-3 line for Colin never closes on its own, never APPROVED.
+  const DT = 'In short: V9-1 parked; hop 1/2. Title: Parked item needs you (V9) Details: denied';
+  const dk = HQ.keyOf({ from: 'Builder', to: 'Debugger', text: DT });
+  const CL = '- 2026-12-18 | from Debugger | to Colin | change | In short: V9-1 is still parked. Hand step: sign in. needs Colin';
+  const C = closeHandled(`## Open\n- 2026-12-18 | from Builder | to Debugger | change | ${DT}\n${CL}\n\n## Done\n`, `## Done\n- x [hq change ${dk}] | role: Debugger | OK. fixed\n`, '2026-12-18');
+  if (C.moved !== 1 || !C.text.split('## Done')[1].includes(DT) || !C.text.split('## Done')[0].includes(CL) || /APPROVED/.test(C.text)) f.push('chain hop close');
   return f;
 }
 

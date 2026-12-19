@@ -371,7 +371,7 @@ const RunUI = (() => {
     const ok = await confirmModal('Run until done: ' + p.name + '?', [
       h('div', null, 'The Project Manager plans a round, the Builder builds and checks it, and the Project Manager compares the result with the definition of done, round after round.'),
       h('div', 'muted', 'Before each round the run script makes a local git checkpoint (commit and tag, never a push).'),
-      h('div', 'muted', 'It stops and asks you when the definition of done is met, after 8 rounds, above about 70% 5-hour usage, after 2 failed rounds in a row, or before any push, deploy or delete. A summary goes to your Owner Inbox.'),
+      h('div', 'muted', `It stops and asks you when the definition of done is met, after 8 rounds, above about ${UsageLimit.MAX_FIVE}% 5-hour usage, after 2 failed rounds in a row, or before any push, deploy or delete. A summary goes to your Owner Inbox.`),
       chipsFor(levelOf(p), p)], 'Run until done');
     if (ok && await highOk(p, false)) runOne({ ...optsFor(p, false), untilDone: true });
   }

@@ -2,11 +2,12 @@
 // Card button cycle (R5z61). Pure. window.Cardbuttons in the renderer, required by Node for selfTest.
 // States: idle, running, stopped, nothing. Each button: { id, label, icon, cls, disabled, tip }.
 (() => {
+  const MAX_FIVE = (typeof module !== 'undefined' && module.exports ? require('./usagelimit') : window.UsageLimit).MAX_FIVE;
   function cardButtons(state, pauseText) {
     const reason = String(pauseText || '').trim().slice(0, 200);
     const test = (disabled) => ({ id: 'test', label: 'Test run', icon: '◌', cls: 'testGo', disabled, tip: 'Test run: shows what would happen. Uses no usage and changes nothing.' });
     // V1.2.8: Run until done loops plan, build and review until the definition of done is met or a stop rule hits.
-    const until = (disabled) => ({ id: 'until', label: 'Run until done', icon: '⏩', cls: 'runGo', disabled, tip: 'Plan, build and check rounds until the definition of done is met. Stops and asks you after 8 rounds, above about 70% 5-hour usage, after 2 failed rounds in a row, or before any push, deploy or delete.' });
+    const until = (disabled) => ({ id: 'until', label: 'Run until done', icon: '⏩', cls: 'runGo', disabled, tip: `Plan, build and check rounds until the definition of done is met. Stops and asks you after 8 rounds, above about ${MAX_FIVE}% 5-hour usage, after 2 failed rounds in a row, or before any push, deploy or delete.` });
     switch (state) {
       case 'running': return [{ id: 'stop', label: 'Stop', icon: '■', cls: 'danger', disabled: false, tip: 'Stop this run' }, test(false)];
       case 'stopped': return [{ id: 'resume', label: 'Resume', icon: '▶', cls: 'resume', disabled: false, tip: reason || 'Continue where it stopped' }, test(false)];

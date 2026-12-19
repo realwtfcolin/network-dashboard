@@ -24,7 +24,7 @@ const GtAutoUI = (() => {
     return RunUI.confirmModal('Auto run the General tasks?', [
       h('div', null, `Works through the ${waitingOf(d)} waiting task${waitingOf(d) === 1 ? '' : 's'} one after another, until none are left. The Lessons / Changes / Findings toggles pick which kind goes first, then the rest, oldest first.`),
       h('div', 'muted', 'Stop rules:'),
-      h('ul', null, ...[`no tasks left`, `${maxTasks(d)} tasks per run`, 'two failed tasks in a row', 'about 70% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'].map((s) => h('li', null, s))),
+      h('ul', null, ...[`no tasks left`, `${maxTasks(d)} tasks per run`, 'two failed tasks in a row', 'about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'].map((s) => h('li', null, s))),
       h('div', 'muted', 'A stuck task is parked in your Owner Inbox and the task run ends. One summary goes to your Owner Inbox.'),
       ...(gt ? [RunUI.chipsFor(r.levelOf(gt), gt)] : [])], 'Auto run');
   }

@@ -5,7 +5,8 @@
 // "General tasks lane<N>" (slug General_tasks_lane<N>), so lanes never share a lock. The first lane (and Auto run) keep
 // using the plain "General tasks" key as before.
 (() => {
-  const DEFAULT_CAP = 3, MAX_FIVE = 70, STALE_MS = 2 * 3600e3;
+  const MAX_FIVE = (typeof module !== 'undefined' && module.exports ? require('./usagelimit') : window.UsageLimit).MAX_FIVE;
+  const DEFAULT_CAP = 3, STALE_MS = 2 * 3600e3;
   const cap = (c) => Math.max(1, Math.min(9, Math.floor(Number(c)) || DEFAULT_CAP));
   const laneKey = (n) => `General tasks lane${n}`;
   const isLaneKey = (k) => /^General tasks lane[1-9]$/.test(String(k || ''));
@@ -22,7 +23,7 @@
     const hit = Array.from(lanes || []).map((l) => (Array.isArray(l) ? l[1] : l)).find((l) => l.role === role);
     return hit ? `${laneName(hit.n)} is already working as ${role}. Wait for it to finish, or pick another role.` : '';
   }
-  // The usage rule before each Deploy: needs a real or recently calibrated reading, and stops at about 70% of the 5-hour window.
+  // The usage rule before each Deploy: needs a real or recently calibrated reading, and stops at about MAX_FIVE% of the 5-hour window.
   // latest: the last usage point { fiveHour, t, hasTime } (or null). Returns '' when a lane may start, else the reason.
   function usageGate(latest, nowMs) {
     if (!latest) return 'No usage number has been logged yet. Log a reading first, then Deploy again.';
@@ -45,8 +46,8 @@
     if (!usageGate(null, now)) f.push('gate: no reading must refuse');
     if (!usageGate({ fiveHour: 10, t: now - 3 * 3600e3, hasTime: true }, now)) f.push('gate: old reading must refuse');
     if (!usageGate({ fiveHour: 10, t: now, hasTime: false }, now)) f.push('gate: reading without a time must refuse');
-    if (!/70%/.test(usageGate({ fiveHour: 70, t: now - 600e3, hasTime: true }, now))) f.push('gate: 70% must refuse');
-    if (usageGate({ fiveHour: 69, t: now - 600e3, hasTime: true }, now) !== '') f.push('gate: 69% fresh must allow');
+    if (!new RegExp(MAX_FIVE + '%').test(usageGate({ fiveHour: MAX_FIVE, t: now - 600e3, hasTime: true }, now))) f.push('gate: the limit must refuse');
+    if (usageGate({ fiveHour: MAX_FIVE - 1, t: now - 600e3, hasTime: true }, now) !== '') f.push('gate: just under the limit, fresh, must allow');
     if (!/Assistant 2/.test(conflict([{ n: 2, role: 'Builder' }], 'Builder')) || conflict([{ n: 2, role: 'Builder' }], 'Art Director') !== '') f.push('same-role conflict');
     if (!/next Deploy starts another/.test(startedLine(1, 'Builder', 1, 3)) || /next Deploy/.test(startedLine(3, 'Builder', 3, 3))) f.push('started line');
     // Same-file conflict at the lock level: the second claim of one role lock (the "wx" flag run-task.mjs uses) must fail.

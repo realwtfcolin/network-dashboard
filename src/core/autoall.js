@@ -3,7 +3,7 @@
 // run-round.mjs --until-done (definition of done, 8 rounds, 2 failed rounds, usage, git checkpoint, ask before push/deploy/delete).
 // Works in Node (selfTest) and the renderer (window.AutoAll).
 (() => {
-  const STOPS = ['the definition of done is met (per project)', '8 rounds per project', 'two failed rounds in a row', 'about 70% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'];
+  const STOPS = ['the definition of done is met (per project)', '8 rounds per project', 'two failed rounds in a row', 'about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'];
   const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)/i;
   const one = (s) => String(s || '').replace(/[|\r\n]+/g, ' ').trim();
 

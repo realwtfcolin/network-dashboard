@@ -1,10 +1,10 @@
 'use strict';
 // V1.2.26-4: usage graph (plain SVG, colours from the theme tokens in style.css). Two series (5-hour, weekly):
-// real readings are solid points, estimates are lighter dashed segments with hollow points; a labelled 70% limit line;
+// real readings are solid points, estimates are lighter dashed segments with hollow points; a labelled limit line (UsageLimit.MAX_FIVE);
 // reset times as dotted lines; hover crosshair and tooltip; ranges 5h / 24h / week. window.UsageGraph.
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
-  const W = 520, H = 220, L = 38, R = 66, T = 14, B = 28, GAP = 8 * 3600e3, LIMIT = 70;
+  const W = 520, H = 220, L = 38, R = 66, T = 14, B = 28, GAP = 8 * 3600e3, LIMIT = UsageLimit.MAX_FIVE;
   const RANGES = { '5h': 5 * 3600e3, '24h': 24 * 3600e3, week: 7 * 24 * 3600e3 };
   const RANGE_NAMES = { '5h': 'Last 5h', '24h': '24h', week: 'Week' };
   const SERIES = [{ key: 'fiveHour', name: '5-hour', short: '5h', cls: 'five' }, { key: 'weekly', name: 'Weekly', short: 'Wk', cls: 'week' }];

@@ -34,7 +34,7 @@ function buildBannerLines(kind, roundName, models, summary, info) {
     : `Job finished: ${name ? name + ' ' : ''}${failed ? 'FAILED' : warn ? 'WARN' : 'OK'}${extra ? ` (${extra})` : ''}`;
   const out = [{ text: RULE, tone }, { text: head, tone }, { text: RULE, tone }];
   const know = [];
-  if (parked) know.push(inf.parked ? `Parked (needs you, see the Owner Inbox): ${String(inf.parked).slice(0, 80)}. Nothing was paused; the queue moved on.` : 'The round is not finished: see the report.');
+  if (parked) know.push(inf.parked ? `Parked (handed to the Debugger, see Tasks): ${String(inf.parked).slice(0, 80)}. Nothing was paused; the queue moved on.` : 'The round is not finished: see the report.');
   if (inf.left) know.push(`Left: ${String(inf.left).slice(0, 80)}.`);
   const bc = (totals.match(/Build check: (\w+)/) || [, ''])[1];
   if (bc) know.push(`Build ${bc === 'OK' ? 'passed' : 'did not pass'}.`);
@@ -72,7 +72,7 @@ function selfTest() {
   const pk = buildBannerLines('parked', 'V1.2.18', m, tbl, { parked: 'V1.2.18-1', left: '4 rounds, 9 items still pending' });
   if (pk[1].text !== 'Stopped: needs you (V1.2.18) (1m 2s, $0.50)' || /\bOK\b|Job finished/.test(pk[1].text) || pk[1].tone !== 'warn') f.push('parked head: ' + pk[1].text);
   const pt = pk.map((l) => l.text).join('\n');
-  if (!pt.includes('Parked (needs you, see the Owner Inbox): V1.2.18-1') || !pt.includes('Left: 4 rounds, 9 items still pending.')) f.push('parked know');
+  if (!pt.includes('Parked (handed to the Debugger, see Tasks): V1.2.18-1') || !pt.includes('Left: 4 rounds, 9 items still pending.')) f.push('parked know');
   if (!buildBanner('parked', 'R1', m, 0).includes('The round is not finished')) f.push('not finished');
   if (!buildBanner('ok', 'R1', m, 0, [], { left: '0 rounds, 0 items still pending' }).includes('Left: 0 rounds')) f.push('left on ok');
   if (buildBanner('stopped', 'R1', m, 0) !== '' || buildBanner('nothing', 'R1', m, 0) !== '') f.push('stopped/nothing must be empty');

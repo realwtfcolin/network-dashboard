@@ -56,6 +56,10 @@
     return ['vault librarian', 'project manager'].includes(r) ? BASE_TOOLS + ',' + NARROW_SHELL : BASE_TOOLS;
   };
 
+  // V1.2.62: delete-old.mjs (the only real delete) is for the Vault Librarian and Debugger only; the Project Manager is denied it (mirrors run-task.mjs denyFor()).
+  const DELETE_OLD = 'Bash(node Claude/Automation/delete-old.mjs*)';
+  const denyFor = (role) => (String(role || '').toLowerCase() === 'project manager' ? DELETE_OLD : '');
+
   // V1.2.23: pure state of the Run now button from the project list.
   const runNowView = (projects) => {
     const p = (projects || []).find((x) => x && x.running);
@@ -91,10 +95,14 @@
     const dt = toolsFor('Debugger');
     if (dt !== BASE_TOOLS + ',' + NARROW_SHELL + ',Bash(npm run build)') f.push('debugger tools');
     if (/git|push|deploy|rm |del |Bash\(\*\)|Bash\(node \*\)/i.test(dt)) f.push('debugger shell too wide');
+    // V1.2.62: delete-old.mjs reaches only the Librarian and Debugger (through the narrow shell); the PM is denied; nothing else widens.
+    if (denyFor('Project Manager') !== DELETE_OLD || denyFor('Vault Librarian') || denyFor('Debugger') || denyFor('Builder')) f.push('delete-old deny rule');
+    for (const r of ['Vault Librarian', 'Debugger']) if (!/Bash\(node Claude\/Automation\/\*\)/.test(toolsFor(r))) f.push('delete-old not reachable for ' + r);
+    for (const r of ['Builder', 'QA Reviewer', 'Project Manager']) if (/rm |del |Remove-Item/i.test(toolsFor(r))) f.push('delete path for ' + r);
     return f;
   }
 
-  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, runNowView, selfTest };
+  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, denyFor, runNowView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   else if (typeof window !== 'undefined') window.Nightly = U;
 })();
