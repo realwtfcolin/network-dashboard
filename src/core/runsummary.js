@@ -53,7 +53,7 @@ function buildSummary(reportText, logLines, startMs, endMs, reportFile) {
   const out = [], said = {};
   const rows = secs.map((s) => {
     const { step, role } = stepOf(s.title);
-    const mark = !s.ok ? 'FAILED' : (s.warn || /\bwarn(ing)?\b/i.test(s.title + ' ' + s.body.join(' '))) ? 'WARN' : 'OK';
+    const mark = s.ok && /^parked\b/i.test(s.title) ? 'NEEDS YOU' : !s.ok ? 'FAILED' : (s.warn || /\bwarn(ing)?\b/i.test(s.title + ' ' + s.body.join(' '))) ? 'WARN' : 'OK';
     if (s.ok && role && step !== 'Build check' && !said[role]) { const t = cap(firstSentence(bodyText(s)).replace(/\.$/, ''), 70); if (t) said[role] = t; }
     return { s, step, role, mark };
   });
@@ -64,7 +64,7 @@ function buildSummary(reportText, logLines, startMs, endMs, reportFile) {
     for (const r of rows) {
       const l = left(r);
       const why = r.mark === 'OK' ? '' : '  ' + reasonOf(r.s, r.mark);
-      out.push({ text: l + r.mark + why, tone: r.mark === 'OK' ? 'ok' : r.mark === 'WARN' ? 'warn' : 'bad', from: l.length });
+      out.push({ text: l + r.mark + why, tone: r.mark === 'OK' ? 'ok' : r.mark === 'WARN' ? 'warn' : r.mark === 'NEEDS YOU' ? 'info' : 'bad', from: l.length });
     }
   }
   const parts = [];
@@ -113,6 +113,9 @@ function selfTest() {
   const fr = bad.find((l) => /\| FAILED {2}/.test(l.text));
   if (!fr || fr.tone !== 'bad' || !fr.text.endsWith('FAILED  boom happened')) f.push('failed row: ' + JSON.stringify(bad));
   if (!buildSummary('### FAILED: Builder R2\n', [], 0, 1000).some((l) => l.text.endsWith('FAILED  failed, see the report'))) f.push('failed fallback');
+  // V1.2.65-1: a parked-for-decision step is NEEDS YOU, never WARN or red
+  const pk = buildSummary('### WARN: Parked V1.2.62\nParked: V1.2.62-1\n', [], 0, 1000).find((l) => /\| NEEDS YOU/.test(l.text));
+  if (!pk || pk.tone !== 'info') f.push('parked needs you row');
   // WARN step
   const w = buildSummary('### WARN: Builder R3\nDone but slow.\n', [], 0, 1000);
   if (!w.some((l) => l.tone === 'warn' && /WARN {2}Done but slow\.$/.test(l.text))) f.push('warn row');

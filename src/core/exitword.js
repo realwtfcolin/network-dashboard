@@ -35,6 +35,7 @@ function selfTest() {
   eq(finishLine('X', fromResult('OK. Finished 1 round(s).')), 'Run finished: X (OK)', 'report OK');
   eq(finishLine('X', fromResult('NEEDS YOU. Stopped: needs you. Finished with 2 items parked.')), 'Run finished: X (needs you: see Owner Inbox)', 'report needs you');
   for (const t of ['Needs you. x', 'NEEDS YOU: V1.2.62 parked', 'Stopped: needs you', 'Run until done stopped: needs you']) eq(fromResult(t), 'needs', 'needs variant ' + t);
+  eq(fromResult('NEEDS YOU. Stopped: needs you. 6 items parked (V1.2.62-1 to -6), build OK.'), 'needs', 'V1.2.62 replay');
   eq(fromResult('FAILED. build failed'), 'failed', 'real error');
   eq(finishLine('X', fromResult('Stopped by you. x')), 'Run finished: X (Stopped by you)', 'report stopped');
   eq(finishLine('X', fromResult('FAILED. x')), 'Run finished: X (failed)', 'report failed');
