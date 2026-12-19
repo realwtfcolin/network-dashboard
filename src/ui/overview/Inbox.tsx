@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine, type UpdateItem } from '../api';
 import { Segmented } from '../components/Segmented';
-import { Modal } from '../components/Modal';
+import { Modal, originOf, type Origin } from '../components/Modal';
 import { decisionRows, updateRows, type InboxRow } from './model';
 
 type Filter = 'all' | 'decision' | 'update';
@@ -90,6 +90,7 @@ function DecisionBody({ r, onGone }: { r: InboxRow; onGone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
   const [ask, setAsk] = useState(false);
+  const [from, setFrom] = useState<Origin | null>(null);   // V1.3.13-3: the confirm grows out of its button
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const act = async (fn: typeof api.approveHandoff, word: string) => {
@@ -117,12 +118,12 @@ function DecisionBody({ r, onGone }: { r: InboxRow; onGone: () => void }) {
       {msg && <div className={`ov-msg${msg.err ? ' err' : ''}`} role="status">{msg.text}</div>}
       <div className="acts">
         {r.report && <button type="button" className="btn" disabled={isRemote} title={isRemote ? LOCAL_ONLY_NOTE : undefined} onClick={() => void api.openReport(r.report!.project, r.report!.file)}>Open report</button>}
-        {r.report && <button type="button" className="btn" disabled={busy || isRemote} title={isRemote ? 'Only on the PC' : 'Queue a General task for the Debugger to fix this report (costs usage)'} onClick={() => setAsk(true)}>Fix with Debugger</button>}
+        {r.report && <button type="button" className="btn" disabled={busy || isRemote} title={isRemote ? 'Only on the PC' : 'Queue a General task for the Debugger to fix this report (costs usage)'} onClick={(e) => { setFrom(originOf(e.currentTarget)); setAsk(true); }}>Fix with Debugger</button>}
         <span className="ov-sp" />
         <button type="button" className="btn ov-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}>Decline</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}>Approve</button>
       </div>
-      {createPortal(<Modal open={ask} onClose={() => setAsk(false)} title="Fix this report with the Debugger?" width={440}>
+      {createPortal(<Modal open={ask} onClose={() => setAsk(false)} title="Fix this report with the Debugger?" width={440} from={from}>
         <div className="g-confirm">
           <div>{r.report?.project}: {r.report?.file.replace(/\.md$/, '')}</div>
           <div className="ov-faint">Queues one General task for the Debugger (skill Fix a Report). It costs usage when it runs, and the usage rule applies: it does not start while the 5-hour usage is too high.</div>

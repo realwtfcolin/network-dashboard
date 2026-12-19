@@ -1,0 +1,15 @@
+/* V1.3.13: run-end toasts and the Fix this issue pop-up. Needs-you is calm (neutral), only a real failure uses the error colour. */
+.nt-stack { position: fixed; right: 18px; bottom: 18px; z-index: 45; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 36px)); pointer-events: none; }
+.nt-toast { pointer-events: auto; display: flex; gap: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.4; border-left: 3px solid var(--ok); }
+.nt-toast.nt-needs, .nt-toast.nt-stopped { border-left-color: var(--line); }
+.nt-toast.nt-failed { border-left-color: var(--error); }
+.nt-ico { flex: none; margin-top: 1px; color: var(--ok); }
+.nt-needs .nt-ico, .nt-stopped .nt-ico { color: var(--muted); }
+.nt-failed .nt-ico { color: var(--error); }
+.nt-body { min-width: 0; flex: 1; }
+.nt-acts { display: flex; gap: 12px; margin-top: 4px; }
+.nt-link { font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.nt-quiet { font-weight: 400; color: var(--muted); }
+.nt-where { font-weight: 600; }
+.nt-list { margin: 6px 0 0 18px; padding: 0; list-style: disc; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 700px) { .nt-stack { bottom: calc(90px + env(safe-area-inset-bottom)); } }

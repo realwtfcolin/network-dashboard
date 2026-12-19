@@ -12,6 +12,7 @@ import { Overview } from './views/Overview';
 import { Projects } from './views/Projects';
 import { Reports } from './views/Reports';
 import { SelectionProvider } from './selection';
+import { RunNotices } from './notices/RunNotices';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
 import { springs } from './tokens';
@@ -116,6 +117,7 @@ export default function App() {
           </SelectionProvider>
         </div>
       </main>
+      <RunNotices />
     </div>
   );
 }

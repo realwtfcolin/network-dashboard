@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { UsageLog } from '../core';
 import { Button } from '../components/Button';
-import { Modal } from '../components/Modal';
+import { Modal, originOf, type Origin } from '../components/Modal';
 import { Segmented } from '../components/Segmented';
 import type { ProjectColor } from '../tokens';
 import type { Project, VaultData } from './model';
@@ -15,13 +15,14 @@ const LV_LABEL: Record<string, string> = { low: 'Low', medium: 'Medium', high: '
 const STOP_WAIT_MS = 60000;
 interface Res { ok?: boolean; error?: string; graceful?: boolean }
 
-interface Ask { title: string; body: ReactNode; ok: string; done: (v: boolean) => void }
+interface Ask { title: string; body: ReactNode; ok: string; done: (v: boolean) => void; from: Origin | null }
 function useConfirm() {
   const [ask, setAsk] = useState<Ask | null>(null);
-  const confirm = (title: string, body: ReactNode, ok: string) => new Promise<boolean>((done) => setAsk({ title, body, ok, done }));
+  // V1.3.13-3: the confirm grows out of the button that was just pressed (the focused element).
+  const confirm = (title: string, body: ReactNode, ok: string) => new Promise<boolean>((done) => setAsk({ title, body, ok, done, from: originOf(document.activeElement) }));
   const close = (v: boolean) => { if (ask) ask.done(v); setAsk(null); };
   const el = (
-    <Modal open={!!ask} onClose={() => close(false)} title={ask?.title} width={440}>
+    <Modal open={!!ask} onClose={() => close(false)} title={ask?.title} width={440} from={ask?.from}>
       <div className="g-confirm">{ask?.body}</div>
       <div className="flex justify-end gap-2">
         <Button onClick={() => close(false)}>Cancel</Button>
