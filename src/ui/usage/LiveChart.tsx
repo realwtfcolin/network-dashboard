@@ -88,7 +88,7 @@ export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onTogg
       )}
       <div ref={box} className="ov-chartbox">
         {!last ? (
-          <div className="ov-empty">No usage reading yet. Readings come from the status line capture (<code>notes/usage-live.json</code>) or a line in <code>Usage Log.md</code>.</div>
+          <div className="ov-empty"><p>No usage reading yet. Readings come from the status line capture (<code>notes/usage-live.json</code>) or a line in <code>Usage Log.md</code>.</p></div>
         ) : ok && (
           <svg width={w} height={h} className="ov-svg" onPointerMove={onMove} onPointerLeave={() => setHov(null)} role="img"
             aria-label={`Usage over the ${week ? 'week' : '5-hour window'}: ${vis.toFixed(1)}% used now`}>

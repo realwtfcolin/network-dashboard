@@ -15,7 +15,7 @@ export function RoundBars({ rounds, avg, colorOf, reduce }: Props) {
         <span className="ov-va">{rounds.length ? `Average ${avg.toFixed(1)}%` : ''}</span>
       </h2>
       {rounds.length === 0 ? (
-        <div className="ov-empty">No round has a usage line yet. Each finished round adds one to Usage Log.md.</div>
+        <div className="ov-empty"><p>No round has a usage line yet. Each finished round adds one to <code>Usage Log.md</code>.</p></div>
       ) : (
         <>
           <div className="ov-bars">
