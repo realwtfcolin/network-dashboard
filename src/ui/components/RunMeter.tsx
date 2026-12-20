@@ -5,7 +5,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { PHASE_LABELS, clock, estimate, useActivity, usualMinutes } from '../runprogress';
 import './runmeter.css';
 
-export function RunMeter({ project, accent, reduce, auto }: { project: string | undefined; accent: CSSProperties; reduce: boolean; auto: boolean }) {
+export function RunMeter({ project, accent, reduce, auto, stopping }: { project: string | undefined; accent: CSSProperties; reduce: boolean; auto: boolean; stopping?: boolean }) {
   const { progress } = useActivity();
   const p = project ? progress.get(project) : undefined;
   const [usual, setUsual] = useState<number | null>(null);
@@ -15,14 +15,14 @@ export function RunMeter({ project, accent, reduce, auto }: { project: string | 
   if (!p || !project) return null;
   const e = estimate(p, usual, now);
   const pct = Math.round(e.frac * 100);
-  const where = p.approx ? 'Running' : PHASE_LABELS[e.phase];
+  const where = stopping ? 'Stopping' : p.approx ? 'Running' : PHASE_LABELS[e.phase];   // V1.4.5: a stop in progress replaces the phase
   const text = e.over ? `${clock(e.elapsedMs)} so far, ${clock(e.elapsedMs - e.usualMs)} over the usual ${Math.round(e.usualMs / 60000)}m` : `${clock(e.elapsedMs)} of about ${Math.round(e.usualMs / 60000)}m${e.known ? '' : ' (no history yet)'}`;
   return (
     <div className={`run-meter glass${reduce ? ' instant' : ''}`} style={accent} role="progressbar" aria-label={`${project} progress (estimate)`}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${pct} percent, ${text}`}>
       <div className="rm-top">
         <span className="rm-name">{auto ? 'Auto · ' : ''}{p.round ? p.round : project}</span>
-        <span className="rm-phases">{PHASE_LABELS.map((l, i) => <i key={l} className={p.approx ? '' : i < e.phase ? 'done' : i === e.phase ? 'cur' : ''}>{l}</i>)}</span>
+        <span className="rm-phases">{PHASE_LABELS.map((l, i) => <i key={l} className={p.approx || stopping ? '' : i < e.phase ? 'done' : i === e.phase ? 'cur' : ''}>{l}</i>)}</span>
         <span className="rm-time">{where} · {text}</span>
         <b className="rm-pct">{pct}%</b>
       </div>

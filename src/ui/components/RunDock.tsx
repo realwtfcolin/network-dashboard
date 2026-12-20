@@ -144,6 +144,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     const name = target.name;
     const r = (await (mine.has(name) ? api.runStop(name) : api.runStopExternal(name))) as Res | null;
     if (!r || !r.ok) { toast(`Could not turn off Auto run for ${name}: ${(r && r.error) || 'not running'}`); return; }
+    if (r.graceful) setStopping((s) => new Set(s).add(name));   // V1.4.5: the meter reads Stopping until the run ends
     setAutoOffLocal((s) => new Set(s).add(name));
     setAutoOnLocal((s) => { if (!s.has(name)) return s; const n = new Set(s); n.delete(name); return n; });
     toast(r.graceful ? `Auto run off: ${name} finishes the step in progress, then stops` : `Auto run off: stop requested for ${name}. A partial round may exist; check the project before running again.`);
@@ -213,7 +214,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   // The confirm pop-up sits outside the dock: the dock's transform and blur would trap a fixed overlay.
   return (
     <>
-    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} />}
+    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} />}
     <div className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
       <span className="g-dock-target" title={target ? `The buttons act on ${target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
         <i />{target ? target.name : 'No project'}
@@ -236,7 +237,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
           title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? 'Running…' : next.can ? `Click to run one round. Hold to turn on Auto run.` : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : 'Click to run one round. Hold to turn on Auto run.'}
           onRun={() => void run(false)} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
-          {tAuto ? (target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? next.label : next.why}
+          {tAuto ? (target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && !target!.general && <small className="hr-hint"> (hold for auto)</small>}</> : next.why}
         </HoldRun>
       )}
       {tAuto && <span className="g-dock-caption">Auto run: runs rounds until none are left</span>}

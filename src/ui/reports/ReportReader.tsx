@@ -1,4 +1,4 @@
-// V1.3.11: the Reports reader panel: header with the local-only open buttons, the "Your turn" checklist, then the report.
+// V1.3.11: the Reports reader panel: header with the local-only open buttons, the report. The "Your turn" checklist now lives on the Overview (V1.4.8).
 import { useEffect, useMemo, useState } from 'react';
 import { api, isRemote, LOCAL_ONLY_NOTE, type ReportItem } from '../api';
 import { Button } from '../components/Button';
@@ -11,11 +11,10 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
-  const [ticked, setTicked] = useState<Record<number, boolean>>({});
   const key = item ? item.key : '';
 
   useEffect(() => {
-    setText(null); setErr(''); setNote(''); setTicked({});
+    setText(null); setErr(''); setNote('');
     if (!item) return;
     let live = true;
     api.reportsRead(item.project, item.file, item.archived).then((r) => {
@@ -53,17 +52,6 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
         {note && <p className="rp-p" style={{ color: 'var(--warn)' }}>{note}</p>}
         {err && <p className="rp-p" style={{ color: 'var(--error)' }}>{err}</p>}
         {!err && text == null && <p className="rp-p text-muted">Reading…</p>}
-        {parts && parts.turn.length > 0 && (
-          <div className="rp-turn">
-            <div className="mb-1 text-[13px] font-semibold">Your turn</div>
-            {parts.turn.map((t, i) => (
-              <label key={i}>
-                <input type="checkbox" checked={!!ticked[i]} onChange={() => setTicked((s) => ({ ...s, [i]: !s[i] }))} />
-                <span className={ticked[i] ? 'done' : ''}>{t.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, a, b) => b || a).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '')}</span>
-              </label>
-            ))}
-          </div>
-        )}
         {body}
       </div>
     </Glass>

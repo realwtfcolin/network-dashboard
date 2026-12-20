@@ -16,10 +16,6 @@
 .rp-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--glass2); color: var(--faint); }
 .rp-reader { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; font-size: 13.5px; line-height: 1.55; }
 .rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.rp-turn { margin-bottom: 16px; padding: 12px 14px; border-radius: 14px; background: var(--glass2); border: 1px solid var(--line); }
-.rp-turn label { display: flex; gap: 9px; align-items: flex-start; padding: 3px 0; cursor: pointer; }
-.rp-turn input { margin-top: 4px; accent-color: #B5A57E; }
-.rp-turn .done { color: var(--faint); text-decoration: line-through; }
 .rp-h { font-weight: 600; margin: 16px 0 6px; }
 .rp-h1 { font-size: 19px; } .rp-h2 { font-size: 16px; } .rp-h3 { font-size: 14.5px; } .rp-h4 { font-size: 13.5px; color: var(--muted); }
 .rp-p { margin: 6px 0; overflow-wrap: anywhere; }

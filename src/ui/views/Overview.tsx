@@ -13,6 +13,7 @@ import type { HandoffLine, UpdateItem } from '../api';
 import { useFanout } from '../fanout/useFanout';
 import { Inbox } from '../overview/Inbox';
 import { Activity } from '../overview/Activity';
+import { YourTurn } from '../overview/YourTurn';
 import { useRuns, useUpdates } from '../overview/hooks';
 import { decisionRows } from '../overview/model';
 import { OwnerInbox } from '../core';
@@ -100,7 +101,10 @@ export function Overview() {
       <Greeting five={hasReading && f.current ? f.current.total : null} resetIn={fiveIn} needs={needs} step={step} reduce={reduce} />
       <div className="ov-top">
         <Inbox handoffs={handoffs} projects={projNames} updates={updates} clearUpdate={clearUpdate} reduce={reduce} />
-        <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
+        <div className="ov-side">
+          <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
+          <YourTurn />
+        </div>
       </div>
       <div className="ov-usage">
         <div className="ov-gauges">
