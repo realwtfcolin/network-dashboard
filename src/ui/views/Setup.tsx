@@ -4,6 +4,7 @@ import { isRemote } from '../api';
 import { RemotePanel } from '../remote/RemotePanel';
 import { DeviceHelp } from '../setup/DeviceHelp';
 import { SetupChecks } from '../setup/SetupChecks';
+import { SoundSetup } from '../soundUi';
 
 export function Setup() {
   if (isRemote) {
@@ -19,6 +20,7 @@ export function Setup() {
   return (
     <div className="flex max-w-[760px] flex-col gap-4">
       <SetupChecks />
+      <SoundSetup />
       <RemotePanel />
       <DeviceHelp />
     </div>

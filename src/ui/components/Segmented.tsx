@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { springs } from '../tokens';
+import { play } from '../sound';
 
 export interface SegOption<T extends string> { value: T; label: ReactNode; title?: string; ariaLabel?: string; className?: string }
 
@@ -43,7 +44,8 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
             aria-pressed={on}
             disabled={disabled}
             className={[on ? 'on' : '', o.className ?? ''].filter(Boolean).join(' ')}
-            onClick={() => !on && onChange(o.value)}
+            data-sound="none"
+            onClick={() => { if (!on) { play('toggle-on'); onChange(o.value); } }}
           >
             {on && <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={springs.slide} />}
             {live === o.value && !on && <motion.span layoutId={`seg-live-${id}`} className="seg-pill seg-live" transition={springs.slide}><i className="seg-livedot" /></motion.span>}

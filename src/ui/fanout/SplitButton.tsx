@@ -3,6 +3,7 @@
 // Cancel has focus and Esc closes. A task names its pieces in its own text: "Split: name :: question :: files || ...".
 import { useState } from 'react';
 import { api, armConfirmed, isRemote, LOCAL_ONLY_NOTE, type FanoutPlan } from '../api';
+import { Bolts } from '../components/Bolts';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 
@@ -43,7 +44,7 @@ export function SplitButton({ task, onStarted }: { task: string; onStarted?: () 
           {refusal.length > 0 && (<><p><b>Not now.</b></p><ul>{refusal.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
           {plan && (
             <>
-              <p><b>{plan.count} workers</b> on “{plan.task}” ({plan.workers[0]?.model}, {plan.workers[0]?.effort}); merged by the {plan.mergeRole}.</p>
+              <p><b>{plan.count} workers</b> on “{plan.task}” ({plan.workers[0]?.model} <Bolts level={plan.workers[0]?.effort} />); merged by the {plan.mergeRole}.</p>
               <ol>{plan.workers.map((w) => <li key={w.n}><b>{w.name}</b><span className="fo-q"> {w.brief[0].replace(/^Question:\s*/, '')}</span></li>)}</ol>
               <p>Estimated usage: {plan.estFivePct == null ? 'not enough readings yet' : `about ${plan.estFivePct}% of the 5-hour window and ${plan.estWeekPct}% of the week`} (spend cap ${plan.maxCostUsd}).</p>
               <p>Gate: 5-hour {plan.gate.five ?? '?'}% (limit {plan.gate.maxFive}%), week {plan.gate.weekly ?? '?'}% (limit {plan.gate.maxWeek}%). Passed.</p>

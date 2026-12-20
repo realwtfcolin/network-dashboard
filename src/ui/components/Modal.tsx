@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { springs } from '../tokens';
 import { useMotionPrefs } from '../motionPrefs';
+import { play } from '../sound';
 
 /** A screen point a pop-up grows out of and shrinks back into (V1.3.13-3). */
 export interface Origin { x: number; y: number }
@@ -38,7 +39,9 @@ export function Modal({ open, onClose, title, children, width = 400, from }: Mod
     const opener = document.activeElement as HTMLElement | null;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    play('open');   // V1.5.26
     return () => {
+      play('close');
       window.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = prev;
       if (opener && opener.isConnected) opener.focus();

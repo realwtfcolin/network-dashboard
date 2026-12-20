@@ -13,7 +13,7 @@ function syncHandoffs(vault, data) {
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
   const date = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, tasksFile = path.join(paths(vault).BRAIN, 'notes', 'Tasks.md');
   // V1.2.56-2: handled handoffs (DONE / APPROVED text, or their General task finished OK) move from Open to Done first.
-  const closed = require('./core/handoffclose').closeHandledFile(path.join(paths(vault).AGENTS, 'Handoffs.md'), tasksFile, date);
+  const closed = require('./core/handoffclose').closeHandledFile(path.join(paths(vault).AGENTS, 'Handoffs.md'), tasksFile, date, data.projects || []);
   const vc = require('./core/vaultcheck').syncDaily(tasksFile, date);   // V1.5.4: one daily "Vault check" task, added once per day
   const q = syncQueue(tasksFile, data.handoffs || [], { dropStale: !(gt && gt.running), date });
   return (closed.ok && closed.moved) || (vc.ok && vc.added) ? { ...q, ok: true, changed: true } : q;

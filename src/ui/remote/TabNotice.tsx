@@ -4,6 +4,7 @@
 // Nothing happens in the Electron window.
 import { useState } from 'react';
 import { isRemote } from '../api';
+import { play } from '../sound';
 
 const KEY = 'nd-web-beep';
 const BASE = 'Network Dashboard';
@@ -26,20 +27,10 @@ export function tabNotice(project: string, needs: boolean) {
 
 export const beepOn = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
-let ctx: AudioContext | null = null;
-/** One short soft beep, only when the web toggle is on. */
+/** V1.5.26: one short soft sound (shared sound.ts, same Sounds switch), only when the web toggle is on. */
 export function beepIfOn() {
   if (!isRemote || !beepOn()) return;
-  try {
-    ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
-    o.type = 'sine'; o.frequency.value = 523.25;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
-    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.45);
-  } catch { /* no audio available */ }
+  play('attention');
 }
 
 /** Header toggle for the beep (web only). Turning it on plays the beep once so the browser allows sound. */

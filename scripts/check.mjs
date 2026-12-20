@@ -72,6 +72,13 @@ try {
   const ub = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'uibuild.mjs')).href);
   for (const msg of ub.selfTest()) failures.push(`selfTest uibuild: ${msg}`);
 } catch (e) { failures.push(`load: uibuild: ${e.message}`); }
+// V1.5.30-5: "V1.x.x R<n>" report titles (round number resets at a minor or major bump) and no old R-name on the card.
+try {
+  const rt = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'roundtag.mjs')).href);
+  for (const msg of rt.selfTest()) failures.push(`selfTest roundtag: ${msg}`);
+  const cardSrc = readFileSync(join(ROOT, 'src', 'ui', 'projects', 'model.ts'), 'utf8');
+  if (/p\.currentRound\s*\}|\$\{\s*r\s*\}|lastReportInfo\.round\s*\}/.test(cardSrc) || /info\.round/.test(cardSrc)) failures.push('card: an old round id is shown on the card (use roundTag / lastRoundTag)');
+} catch (e) { failures.push(`load: roundtag: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

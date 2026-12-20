@@ -10,6 +10,7 @@ import gateMod from '../core/gate.js';
 import usageLogMod from '../core/usagelog.js';
 import avatarsMod from '../renderer/art/avatars.js';
 import ownerInboxMod from '../core/ownerinbox.js';
+import soundRulesMod from '../core/soundrules.js';
 
 export interface SimNode { id: string; hx: number; hy: number; x: number; y: number; vx: number; vy: number; pinned: boolean }
 export interface Sim { list: SimNode[]; byId: Map<string, SimNode>; o: Record<string, unknown> }
@@ -36,6 +37,8 @@ export interface OwnerInboxApi {
   ownerItems<H>(handoffs: H[] | null | undefined): { items: OwnerItem<H>[]; count: number };
   keyOf(x: unknown): string;
   ageText(date: string, now?: number): string;
+  /** V1.5.28-3: open needs-Colin follow-ups (not decisions) that name a project. */
+  checksFor<H>(handoffs: H[] | null | undefined, name: string): H[];
 }
 export interface AvatarsApi { get(roleId: string, size: number, opts?: { running?: boolean; color?: string } | null): SVGSVGElement }
 
@@ -56,6 +59,16 @@ const G = pick<GateApi>(gateMod, 'Gate', 'gate');
 const U = pick<UsageLogApi>(usageLogMod, 'UsageLog', 'highWarning');
 const A = pick<AvatarsApi>(avatarsMod, 'Avatars', 'get');
 const OI = pick<OwnerInboxApi>(ownerInboxMod, 'OwnerInbox', 'keyOf');
+/** V1.5.26: src/core/soundrules.js (pure sound rules). */
+export interface SoundSpec { f: number; to: number; d: number; g: number; t: OscillatorType; f2?: number; at?: number }
+export interface SoundSettings { on: boolean; volume: number; hover: boolean; hoverVolume: number }
+export interface SoundRulesApi {
+  SPEC: Record<string, SoundSpec>; NAMES: string[]; SELECTOR: string;
+  soundFor(el: Element | null, fallback: string): string | null;
+  hoverGate(): (key: unknown, now: number, blocked: boolean) => boolean;
+  gainFor(name: string, s: SoundSettings, focused: boolean): number;
+}
+export const SoundRules = pick<SoundRulesApi>(soundRulesMod, 'SoundRules', 'gainFor') as SoundRulesApi;
 
 /** Names of the core modules that did not load (empty when all is well); shown by the view error card. */
 export const missingCore: string[] = Object.entries({ Physics: P, Density: D, Load: Lo, Layout: La, Tidy: T, Gate: G, UsageLog: U })
@@ -74,4 +87,5 @@ export const OwnerInbox: OwnerInboxApi = OI || {
   ownerItems: () => ({ items: [], count: 0 }),
   keyOf: (x) => { const h = x as Record<string, string>; return [h.date, h.from, h.to, h.type, h.text].join('|'); },
   ageText: () => '',
+  checksFor: () => [],
 };

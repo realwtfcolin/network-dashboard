@@ -22,6 +22,7 @@ import { jumpToReport } from '../admin/jump';
 import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
 import { QueueList, useQueues } from '../projects/QueueList';
+import { ChecksLine } from '../projects/ChecksLine';
 import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, usageTip, versionOf, type PProject } from '../projects/model';
 import '../graph/graph.css';
 import '../overview/overview.css';
@@ -98,9 +99,9 @@ export function Projects() {
           <dt>{p.general ? 'Tasks' : 'Current round'}</dt><dd title={roundLine(p)}>{roundLine(p)}</dd>
           {!p.general && <><dt>Latest report</dt><dd title={rep ? rep.label : undefined}>{rep ? (
             <span className="pcard-rep" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              {rep.title && <span className="pcard-rw">{rep.title}</span>}
               {rep.round && <b className="pcard-rn">{rep.round}</b>}
               <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} />
-              <span className="pcard-rw">{rep.word}</span>
               {attn && <i className={`pcard-dot ${rep.kind}`} aria-hidden="true" />}
               <button type="button" data-qa="safe" className={`pcard-open ${rep.kind}`} disabled={!rep.file}
                 title={rep.kind === 'needs' || rep.kind === 'fail' ? 'This report needs you: open it' : 'Open the latest report'}
@@ -111,6 +112,7 @@ export function Projects() {
           <dt>Usage this week</dt><dd title="Estimated share of the weekly limit">{pct(u?.week)}</dd>
           <dt>Avg per 5-hour window</dt><dd title={usageTip(u)}>{pct(u?.avgFive)}</dd>
         </dl>
+        {!p.general && <ChecksLine handoffs={data?.handoffs} name={p.name} />}
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
@@ -129,7 +131,7 @@ export function Projects() {
           <b className="pcard-bl">5h</b>
         </div>
         {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
-        {!p.general && <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />}
+        <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />
       </div>
     );
   };

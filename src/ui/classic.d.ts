@@ -11,11 +11,14 @@ declare module '*/core/livelevel.js' {
     liveLevel(selected: string, running: boolean, effort?: string): 'low' | 'medium' | 'high' | null;
     liveTip(selected: string, level: string | null, step?: string, round?: string): string;
     liveText(level: string | null, step?: string, round?: string): string;
+    boltsOf(level?: string | null): number;
+    stepRole(step?: string, round?: string): string;
   };
   export default m;
 }
 declare module '*/core/usagelog.js' { const m: unknown; export default m; }
 declare module '*/art/avatars.js' { const m: unknown; export default m; }
 declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }
+declare module '*/core/soundrules.js' { const m: unknown; export default m; }
 declare module '*/core/gtauto.js' { const m: unknown; export default m; }
 declare module '*/core/colinnotice.js' { const m: unknown; export default m; }

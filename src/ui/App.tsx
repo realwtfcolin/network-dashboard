@@ -23,6 +23,7 @@ import { ClaudeChip } from './components/ClaudeChip';
 import { springs } from './tokens';
 import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/ConnectionStatus';
 import { BeepToggle } from './remote/TabNotice';
+import { SoundMute } from './soundUi';
 import { useLive } from './graph/useLive';
 import { OwnerInbox } from './core';
 import { registerNav } from './nav';
@@ -124,6 +125,7 @@ export default function App() {
             <ClaudeChip />
           </div>
           <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
+          <SoundMute />
           {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}
           {isRemote && <div style={NO_DRAG} className="flex items-center gap-2"><ConnectionChip /><BeepToggle /><SignOutButton /></div>}
         </header>

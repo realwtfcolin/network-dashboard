@@ -12,6 +12,7 @@ import { originOf, type Origin } from '../components/Modal';
 import { useMotionPrefs } from '../motionPrefs';
 import { springs } from '../tokens';
 import { beepIfOn, tabNotice } from '../remote/TabNotice';
+import { play } from '../sound';
 import { FixIssue, type IssueRef } from './FixIssue';
 import { finishLine, kindOf, plainSentence, type RunKind } from './report';
 import { needsRestart, RESTART_TEXT } from './restartRule';
@@ -26,24 +27,8 @@ let seq = 0;
 const STARTED = performance.timeOrigin || Date.now();   // V1.5.11-3: when this window (page) started
 let restartShown = 0;                                    // dist-ui build time already shown, so the note shows once per build
 
-// Same soft two-note chime as alert.js (lower for a real failure); one shared audio context.
-let ctx: AudioContext | null = null;
-function chime(ok: boolean, volume: number) {
-  try {
-    ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-    if (ctx.state === 'suspended') void ctx.resume();
-    const c = ctx, v = Math.max(0, Math.min(100, volume)) / 100;
-    const tone = (f: number, start: number, dur: number) => {
-      const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + start;
-      o.type = 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.14 * v, 0.0002), t + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
-    };
-    if (ok) { tone(392, 0, 0.7); tone(523.25, 0.22, 0.9); } else { tone(247, 0, 0.6); tone(185, 0.3, 0.8); }
-  } catch { /* no audio available */ }
-}
+// V1.5.26: the finish sound goes through the shared sound layer (sound.ts): run-end, error (or attention when the window is not focused).
+const finishSound = (kind: RunKind) => play(kind === 'failed' ? (document.hasFocus() ? 'error' : 'attention') : kind === 'needs' ? 'attention' : 'run-end');
 
 type PData = VaultData & { alert?: { sound?: boolean; volume?: number } };
 const newest = (items: ReportItem[], project: string) => items.find((r) => r.project === project && !r.archived) || null;
@@ -81,7 +66,7 @@ export function RunNotices() {
       const ms = autoMs(kind);
       if (ms) setTimeout(() => setNotes((xs) => goneNote(xs, n.id)), ms);   // needs-you and failed stay until dismissed or opened
       const a = d.alert || {};
-      if (a.sound !== false) chime(kind !== 'failed', Number.isFinite(a.volume) ? (a.volume as number) : 60);
+      if (a.sound !== false) finishSound(kind);
       api.flash();
       tabNotice(name, kind === 'needs'); beepIfOn();   // V1.4.3-1: web mode only
       if (needsRestart(d.uiBuiltAt, STARTED, restartShown)) {   // V1.5.11-3: calm note, stays until "Got it"
@@ -99,6 +84,7 @@ export function RunNotices() {
       if (!last) return;
       for (const p of d.projects) {
         const was = !!last.get(p.name);
+        if (!was && p.running) play('run-start');
         if (!was && p.running && !p.general) { const items = await reports(); const r = newest(items, p.name); before.current.set(p.name, r ? r.key : ''); }
         if (was && !p.running) await ended(d as PData, p.name, !!p.general, !!p.paused);
       }

@@ -123,6 +123,13 @@ function selfTest() {
     if (L.liveLevel('low', true, 'high') !== 'low') f.push('a manual level marks the chosen one');
     if (L.liveTip('auto', 'medium', 'builder') !== 'Auto is using Medium for the Builder step') f.push('live tooltip text');
     if (L.liveText('medium', 'builder') !== 'Builder, Medium' || L.liveText(null, 'builder') !== '') f.push('live meter text');
+    if (L.boltsOf('low') !== 1 || L.boltsOf('medium') !== 2 || L.boltsOf('high') !== 3 || L.boltsOf('x') !== 0 || L.boltsOf() !== 0) f.push('boltsOf must give 1, 2, 3 and 0 for unknown');
+    const fs2 = require('fs'), path2 = require('path');
+    for (const d of ['components', 'graph', 'notices']) for (const n of fs2.readdirSync(path2.join(__dirname, '..', 'ui', d))) {
+      if (!/\.tsx$/.test(n)) continue;
+      const src = fs2.readFileSync(path2.join(__dirname, '..', 'ui', d, n), 'utf8');
+      if (/>\s*\{[^}]*effort\}\s*</.test(src) || />\s*\{LV_LABEL\[[^}]*\}\s*</.test(src.replace(/<p[^>]*>[\s\S]*?<\/p>|<li[^>]*>[\s\S]*?<\/li>/g, ''))) f.push('effort shown as a word in ' + d + '/' + n);
+    }
   } catch (e) { f.push('V1.5.16 look check failed: ' + e.message); }
   try { // V1.5.18-3: no clickable control rule sets cursor: default unless it is disabled
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
@@ -142,6 +149,9 @@ function selfTest() {
     }
     const inbox = fs.readFileSync(path.join(ui, 'overview', 'Inbox.tsx'), 'utf8');
     if (/localStorage/.test(inbox)) f.push('Inbox must not write localStorage');
+    // V1.5.28-5: decisions only; no Earlier folder or approved / declined history in the Overview inbox.
+    if (/\bEarlier\b|\bhandled\b|groupInbox/.test(inbox)) f.push('Inbox.tsx: Earlier or handled history rendering is back');
+    if (!/<ChecksLine\b/.test(fs.readFileSync(path.join(ui, 'views', 'Projects.tsx'), 'utf8'))) f.push('Projects.tsx: the quiet Checklist (needs checks) line is missing');
     if (!/api\.approveHandoff/.test(inbox) || !/api\.declineHandoff/.test(inbox) || !/api\.openReport/.test(inbox) || !/Nothing needs you right now\./.test(inbox)) f.push('decision actions or empty state missing');
   } catch (e) { f.push('inbox check failed: ' + e.message); }
   try { // V1.5.20: the run meter sits in the dock column, --dock-gap above the dock; never a fixed numeric bottom
@@ -164,11 +174,21 @@ function selfTest() {
     const tail = at < 0 ? '' : row.slice(at, row.indexOf('<ConnectGithub', at));
     if (!tail) f.push('GitRow: "Not connected to GitHub" chip missing');
     else {
-      const dis = (tail.match(/, true, 'Connect GitHub first'\)/g) || []).length;
+      const dis = (tail.match(/, true, why\)/g) || []).length;
       if (dis !== 4) f.push('GitRow: the four GitHub buttons must be disabled with the tooltip (found ' + dis + ')');
-      if (!/icon\('Open in Claude Code',[^\n]*\)\)\}/.test(tail) || /Open in Claude Code[^\n]*true/.test(tail)) f.push('GitRow: Open in Claude Code must stay enabled');
+      if (!/icon\('Open in Claude Code',[^\n]*\)\}/.test(tail) || /Open in Claude Code[^\n]*true/.test(tail)) f.push('GitRow: Open in Claude Code must stay enabled');
     }
     if (!/Connect GitHub/.test(row) || !/Create repository/.test(row)) f.push('GitRow: Connect GitHub / Create repository buttons missing');
+    // V1.5.32: one uniform GitHub block (three rows in both states), equal-height cards
+    if (!/why = na \? [^\n]*: 'Connect GitHub first'/.test(row)) f.push('GitRow: the disabled tooltip must be "Connect GitHub first"');
+    const body = row.slice(row.indexOf('<div className="gh-row"'), row.indexOf('<ConnectGithub')), parts = body.split(') : (');
+    for (const cls of ['gh-r1', 'gh-r2', 'gh-r3']) if ((body.match(new RegExp('className="' + cls + '[ "]', 'g')) || []).length !== 2) f.push('GitRow: ' + cls + ' must appear once in the connected and once in the not-connected state');
+    if (parts.length < 2 || !/'Not connected to GitHub'/.test(body) || !/'No commits on GitHub'/.test(body)) f.push('GitRow: the not-connected chips need the exact texts "Not connected to GitHub" and "No commits on GitHub"');
+    if (!/<X size=\{12\} aria-label="No"/.test(row) || !/<Check size=\{12\} aria-label="Yes"/.test(row)) f.push('GitRow: chips need the X and Check icons with aria-labels');
+    const css = fs.readFileSync(path.join(pj, 'projects.css'), 'utf8');
+    if (!/\.pj-grid\s*\{[^}]*grid-auto-rows:\s*1fr/.test(css)) f.push('projects.css: .pj-grid must use grid-auto-rows: 1fr');
+    if (/\.gh-(row|r1|r2|r3)\s*\{[^}]*flex-wrap:\s*wrap/.test(css) || /\.gh-r[123][^{]*\{[^}]*flex-wrap:\s*wrap/.test(css)) f.push('projects.css: the .gh-row rows must not wrap');
+    if (!/\.gh-row\s*\{[^}]*margin-top:\s*auto/.test(css)) f.push('projects.css: .gh-row must be pinned to the card bottom (margin-top: auto)');
     const mg = fs.readFileSync(path.join(__dirname, '..', 'main-gitconnect.js'), 'utf8');
     if (/--push|shell:\s*true/.test(mg)) f.push('main-gitconnect must never push or use a shell');
   } catch (e) { f.push('connect github check failed: ' + e.message); }

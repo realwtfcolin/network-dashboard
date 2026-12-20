@@ -31,4 +31,9 @@ function liveText(level, step, round) {
   return level ? `${stepRole(step, round)}, ${cap(level)}` : '';
 }
 
-module.exports = { liveLevel, liveTip, liveText, stepRole };
+/** V1.5.31: number of bolts for an effort level: 1, 2, 3, or 0 when unknown. */
+function boltsOf(level) {
+  return LEVELS.indexOf(String(level || '').toLowerCase()) + 1;
+}
+
+module.exports = { liveLevel, liveTip, liveText, stepRole, boltsOf };

@@ -1,7 +1,8 @@
 /* V1.3.8: Projects view. Values from notes/mockup/R7 Mockup.html (.pcard, .padd, the Add a project pop-up). */
 .pj-view { position: relative; height: 100%; min-height: 0; }
 .pj-scroll { position: absolute; inset: 0 0 calc(var(--dock-bottom, 18px) + var(--dock-stack, 68px)) 0; /* V1.5.20: room for the real run column */ overflow-y: auto; padding: 4px 4px 12px; }
-.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: 1fr; gap: 16px; }
+.pj-grid > .pcard { display: flex; flex-direction: column; }
 
 .pcard { padding: 20px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
   transition: transform .3s cubic-bezier(.34,1.4,.64,1), box-shadow .3s, border-color .3s; animation: pj-in .5s both; }
@@ -66,12 +67,26 @@
 @media (prefers-reduced-motion: reduce) { .pj-sec-body, .pj-sec-hd svg { transition: none; } }
 
 /* V1.3.20: GitHub controls on a project card */
-.gh-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); cursor: default; }
-.gh-chip { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.gh-row { position: relative; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); cursor: default; }
+.pcard > .gh-row { margin-top: auto; }
+.gh-r1, .gh-r2, .gh-r3 { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; }
+.gh-r1 { height: 32px; }
+.gh-r1 .gh-connect { width: 100%; height: 32px; }
+.gh-r2 { height: 24px; gap: 8px; }
+.gh-r3 { height: 28px; }
+.gh-chip { flex: 1 1 0; min-width: 0; height: 24px; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 0 9px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.gh-chip svg { flex: none; }
+.gh-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-ic { position: relative; }
+.gh-badge { position: absolute; top: -5px; right: -5px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; display: grid; place-items: center; font-size: 9px; line-height: 1; font-weight: 700; background: var(--c); color: #0b0b0d; }
+.gh-badge.warn { background: var(--warn); }
+.gh-badge.bad { background: var(--error); }
+.pcard-line { font-size: 12px; margin-top: 6px; height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-chip.ok { color: var(--ok); }
 .gh-chip.warn { color: var(--warn); border-color: rgba(181,165,126,.4); }
 .gh-chip.bad { color: var(--error); border-color: rgba(184,131,128,.45); }
-.gh-ctl { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.gh-ctl { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.gh-ctl .gh-ic { flex: 1 1 0; min-width: 0; max-width: 40px; width: auto; }
 .gh-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--muted); cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
 .gh-ic:hover:not(:disabled) { background: rgba(255,255,255,.1); color: var(--text); border-color: var(--c); }
 .gh-ic:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }

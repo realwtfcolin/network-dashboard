@@ -12,6 +12,8 @@ export type PProject = Project & {
   gitVer?: { version?: string; changed?: number; dirty?: boolean } | null;
   gh?: { hasRemote: boolean; ahead: number; repoUrl: string } | null; dir?: string;
   lastReportInfo?: { result?: string; round?: string; time?: string; name?: string } | null;
+  /** V1.5.30: "V1.3.4 R5" labels from src/core/roundlabel.js ('' for old R-names) and the last round's title */
+  roundTag?: string; lastRoundTag?: string; lastRoundTitle?: string;
 };
 
 export interface UsageNums {
@@ -50,22 +52,23 @@ export function versionOf(p: PProject): string {
   return v && v !== 'N/A' ? v : '';
 }
 
-/** "V1.3.8: title", or "V1.3.7 (finished)" when no round is queued. */
+/** V1.5.30: "V1.3.8 R5: title", or "V1.3.7 R4 (finished)" when no round is queued. Old R-names are never shown. */
 export function roundLine(p: PProject): string {
   if (p.general) return p.waiting ? `${p.waiting} task${p.waiting === 1 ? '' : 's'} waiting` : 'No task waiting';
-  const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '';
-  if (r) return p.roundTitle ? `${r}: ${p.roundTitle}` : r;
-  const last = p.lastReportInfo && p.lastReportInfo.round;
-  return last ? `${last} (finished)` : 'None queued';
+  const queued = !!p.currentRound && !/^none$/i.test(p.currentRound);
+  if (queued) return [p.roundTag, p.roundTitle].filter(Boolean).join(': ') || 'Round queued';
+  return p.lastRoundTag ? `${p.lastRoundTag} (finished)` : 'None queued';
 }
 
-/** The latest report of a project: icon kind, tooltip, short word, round number and file name (for the Open button). */
-export function reportOf(p: PProject): { kind: StatusKind; label: string; word: string; round: string; file: string } | null {
+/** The latest report of a project: icon kind, tooltip, status word, title, "V1.x.x R<n>" and file name (for the Open button).
+ *  V1.5.30: no description; old R-names are dropped. */
+export function reportOf(p: PProject): { kind: StatusKind; label: string; word: string; title: string; round: string; file: string } | null {
   const info = p.lastReportInfo;
   if (!info || !info.result) return null;
   const m = /^(OK|WARN|FAILED|NEEDS YOU|STOPPED)/i.exec(String(info.result).trim());
   const s = runStatus({ result: m ? m[1].toUpperCase() : '', summary: info.result });
-  return { kind: s.kind, label: `${info.round ? info.round + ': ' : ''}${s.label} · ${info.result}`, word: s.label, round: info.round || '', file: info.name || '' };
+  const round = p.lastRoundTag || '', title = p.lastRoundTitle || '';
+  return { kind: s.kind, label: [round, title].filter(Boolean).join(': ') + (round || title ? ' · ' : '') + s.label, word: s.label, title, round, file: info.name || '' };
 }
 
 export type StatusWord = 'Idle' | 'Running' | 'Paused' | 'Needs you';

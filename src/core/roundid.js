@@ -2,7 +2,7 @@
 // Round ids: old names (R5z68) and version names (V1.0.5), each with optional "-fix" parts. Pure. window.Roundid / Node.
 (() => {
   const OLD = /^R\d+[a-z]*\d*(?:-\d+)?(?:-fix)*$/i;
-  const VER = /^V(\d+)\.(\d+)\.(\d+)(?:-fix)*$/i;
+  const VER = /^V(\d+)\.(\d+)\.(\d+)(?:-fix)*(?:\s+R\d+)?$/i;   // V1.5.30: "V1.3.4 R5" labels (Run Log) parse too
   const isOld = (id) => OLD.test(String(id || '').trim());
   const isVersion = (id) => VER.test(String(id || '').trim());
   const isRoundId = (id) => isOld(id) || isVersion(id);
@@ -60,6 +60,7 @@
     const v = parseVersion('V1.2.3-fix');
     if (!v || v.major !== 1 || v.minor !== 2 || v.patch !== 3) f.push('parseVersion');
     if (parseVersion('R5z1') !== null) f.push('old is not a version');
+    if (!isVersion('V1.3.4 R5') || parseVersion('V1.3.4 R5').patch !== 4 || isRoundId('V1.3 R5')) f.push('label with R number');
     if (nextPatch(['R5z68', 'V1.0.5', 'V1.0.9', 'V1.0.10-fix']) !== 'V1.0.11') f.push('nextPatch ' + nextPatch(['V1.0.9', 'V1.0.10-fix']));
     if (nextPatch(['R5z68']) !== 'V1.0.1') f.push('nextPatch none');
     if (stripRound('Builder R5z8') !== 'Builder' || stripRound('Builder V1.0.5') !== 'Builder' || stripRound('PM review V1.0.5-fix') !== 'PM review') f.push('stripRound');

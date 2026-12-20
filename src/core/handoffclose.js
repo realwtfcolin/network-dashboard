@@ -5,6 +5,7 @@
 const fs = require('fs');
 const edit = require('./handoffsEdit');
 const HQ = require('./hqueue');
+const OI = require('./ownerinbox');
 
 // Keys of tasks that finished OK: lines under "## Done" that carry a marker and an "| OK" result.
 function okKeys(tasksText) {
@@ -18,11 +19,29 @@ function okKeys(tasksText) {
   return keys;
 }
 
-// Pure: new Handoffs.md text for the given Tasks.md text. Returns { text, moved }.
-function closeHandled(handoffsText, tasksText, dateStr) {
+const lineRe = /^-\s*(\d{4}-\d{2}-\d{2})\s*\|\s*from\s+(.+?)\s*\|\s*to\s+(.+?)\s*\|\s*([^|]+?)\s*\|\s*(.*)$/;
+// V1.5.28-3: a needs-Colin follow-up (not a decision) resolves itself once every project it names has a passed
+// (OK or WARN) latest report dated on or after the line; a pause-file line resolves once those projects are not paused.
+function selfResolved(line, projects) {
+  const m = String(line || '').trim().match(lineRe);
+  if (!m || !/needs Colin/i.test(m[5])) return false;
+  const t = m[5];
+  const ps = (projects || []).filter((p) => p && !p.general && p.name && t.includes(p.name));
+  if (!ps.length) return false;
+  if (/pause file/i.test(t)) return ps.every((p) => !p.paused);
+  const h = { status: 'open', needsColin: true, text: t, ask: { ask: /Asking you to/i.test(t) ? 'x' : null, title: /Title:/i.test(t) ? 'x' : null } };
+  if (OI.isDecision(h)) return false;
+  return ps.every((p) => {
+    const r = p.lastReportInfo, d = (String((r && r.name) || '').match(/(\d{4}-\d{2}-\d{2})/) || [])[1];
+    return !!r && /^\s*(OK|WARN)\b/i.test(String(r.result || '')) && !!d && d >= m[1];
+  });
+}
+
+// Pure: new Handoffs.md text for the given Tasks.md text. Returns { text, moved }. `projects` (optional) enables selfResolved.
+function closeHandled(handoffsText, tasksText, dateStr, projects) {
   const keys = okKeys(tasksText);
-  const lineRe = /^-\s*(\d{4}-\d{2}-\d{2})\s*\|\s*from\s+(.+?)\s*\|\s*to\s+(.+?)\s*\|\s*([^|]+?)\s*\|\s*(.*)$/;
   const pick = (line) => {
+    if (projects && selfResolved(line, projects)) return true;
     // V1.2.58-2: never close a needs-Colin line, nor a `to Colin` line without Colin's own Approve/Decline words.
     if (/needs Colin/i.test(line)) return false;
     if (/\|\s*to\s+Colin\s*\|/i.test(line) && !/(APPROVED|Declined) by Colin/.test(line)) return false;
@@ -60,16 +79,27 @@ function selfTest() {
   const CL = '- 2026-12-18 | from Debugger | to Colin | change | In short: V9-1 is still parked. Hand step: sign in. needs Colin';
   const C = closeHandled(`## Open\n- 2026-12-18 | from Builder | to Debugger | change | ${DT}\n${CL}\n\n## Done\n`, `## Done\n- x [hq change ${dk}] | role: Debugger | OK. fixed\n`, '2026-12-18');
   if (C.moved !== 1 || !C.text.split('## Done')[1].includes(DT) || !C.text.split('## Done')[0].includes(CL) || /APPROVED/.test(C.text)) f.push('chain hop close');
+  // V1.5.28-3: follow-ups resolve themselves; decisions and other projects' lines stay.
+  const FU = '- 2026-12-20 | from Builder | to Colin | finding | In short: Network Dashboard V9 finished. Asking you to: run `npm run ui:build` and take screenshots. needs Colin';
+  const PZ = '- 2026-12-20 | from Builder | to Colin | finding | Network Dashboard runs stopped: the pause file is set. needs Colin';
+  const DC = '- 2026-12-20 | from Builder | to Colin | change | Network Dashboard: Asking you to: pick an engine. needs Colin';
+  const prj = (result, name, paused) => [{ name: 'Network Dashboard', paused, lastReportInfo: { result, name } }];
+  const SR = `## Open\n${FU}\n${PZ}\n${DC}\n\n## Done\n`;
+  const ok = closeHandled(SR, '', '2026-12-20', prj('OK. fine', 'Round Report 2026-12-20 0300.md', false));
+  if (ok.moved !== 2 || !ok.text.split('## Done')[0].includes(DC)) f.push('follow-up or pause line not resolved, or decision closed');
+  if (closeHandled(SR, '', '2026-12-20', prj('FAILED: x', 'Round Report 2026-12-20 0300.md', true)).moved !== 0) f.push('resolved without a passed report');
+  if (closeHandled(SR, '', '2026-12-20', prj('OK', 'Round Report 2026-12-19 0300.md', true)).moved !== 0) f.push('older report resolved a newer line');
+  if (closeHandled(SR, '', '2026-12-20').moved !== 0) f.push('resolved without projects');
   return f;
 }
 
 // Electron side (main-tasks.js): guarded write of Handoffs.md.
-function closeHandledFile(handoffsFile, tasksFile, dateStr) {
+function closeHandledFile(handoffsFile, tasksFile, dateStr, projects) {
   try {
     const { rewrite } = require('../services/safewrite');
     const tasks = fs.existsSync(tasksFile) ? fs.readFileSync(tasksFile, 'utf8') : '';
     let moved = 0;
-    const w = rewrite(handoffsFile, (raw) => { const r = closeHandled(raw, tasks, dateStr); moved = r.moved; return r.moved ? r.text : null; });
+    const w = rewrite(handoffsFile, (raw) => { const r = closeHandled(raw, tasks, dateStr, projects); moved = r.moved; return r.moved ? r.text : null; });
     return w.ok ? { ok: true, moved } : { ok: false, error: w.error };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
