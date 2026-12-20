@@ -40,8 +40,40 @@ function summarize(tasksText, timelineText, handoffsText) {
   return { date: best, state, summary: state === 'done' ? summary : '', ideas: state === 'done' ? ideas : 0 };
 }
 
+// V1.5.53-2: pure text and button state of the "Nightly vault check" line. vc = summarize() result or null; settings = nightly settings; now in ms.
+// V1.5.59-4: `qa` = the last nightly app check ({ when, text } from notes/Reports/ui-check/last.json) shown as one extra row.
+function view({ vc, settings, now, running, qa }) {
+  const s = Nightly.clean(settings), p = (n) => String(n).padStart(2, '0'), hhmm = (m) => `${p(Math.floor(m / 60))}:${p(m % 60)}`;
+  const today = todayOf(new Date(now)), doneDay = vc && vc.state === 'done' ? vc.date : null;
+  const lastRun = doneDay ? new Date(Number(doneDay.slice(0, 4)), Number(doneDay.slice(5, 7)) - 1, Number(doneDay.slice(8, 10)), 0, s.startMin).getTime() : null;
+  const ranToday = doneDay === today;
+  const last = !vc ? 'Last: none yet' : vc.state === 'done' ? `Last: ${vc.date}, ${vc.summary || 'done'}, ${vc.ideas} idea${vc.ideas === 1 ? '' : 's'} handed off` : `Last: ${vc.date}, waiting in the queue`;
+  const nx = Nightly.nextRun(now, s, lastRun);
+  const next = nx == null ? 'Next: off' : nx <= now ? 'Next: due now' : `Next: ${todayOf(new Date(nx)) === today ? 'today' : 'tonight'} ${hhmm(s.startMin)}`;
+  const runDisabled = !!running || ranToday;
+  const qaText = qa && qa.text ? `${String(qa.when || '').slice(0, 10)}, ${String(qa.text).slice(0, 80)}` : '';
+  return { on: s.enabled, qa: qaText, head: `Nightly vault check: ${s.enabled ? 'on' : 'off'}, starts ${hhmm(s.startMin)}`, last, next, runDisabled,
+    runTitle: running ? 'Disabled: a run is in progress' : ranToday ? 'Disabled: the check already ran today' : 'Queue and start today\'s vault check now' };
+}
+
 function selfTest() {
   const f = [];
+  {
+    const d = '2026-12-20', at = (h, m = 0) => new Date(2026, 11, 20, h, m).getTime(), on = { enabled: true, startMin: 120 };
+    const vd = { date: d, state: 'done', summary: 'tidied 3 notes', ideas: 1 };
+    const a = view({ vc: vd, settings: on, now: at(9), running: false });
+    if (!/on, starts 02:00/.test(a.head) || !/Last: 2026-12-20, tidied 3 notes, 1 idea handed off/.test(a.last) || a.next !== 'Next: tonight 02:00') f.push('view last/next: ' + a.last + ' | ' + a.next);
+    if (!a.runDisabled) f.push('run now enabled after it ran today');
+    const b = view({ vc: { ...vd, date: '2026-12-19', ideas: 0 }, settings: on, now: at(9), running: false });
+    if (b.runDisabled || !/0 ideas handed off/.test(b.last)) f.push('run now should be enabled on a new day');
+    if (!view({ vc: null, settings: on, now: at(9), running: true }).runDisabled) f.push('run now enabled while running');
+    const o = view({ vc: null, settings: { enabled: false, startMin: 90 }, now: at(9), running: false });
+    if (o.on || o.next !== 'Next: off' || !/off, starts 01:30/.test(o.head) || o.last !== 'Last: none yet') f.push('off state');
+    if (view({ vc: null, settings: on, now: at(2, 30), running: false }).next !== 'Next: due now') f.push('due now');
+    if (view({ vc: null, settings: on, now: at(9), running: false, qa: { when: '2026-12-21 02:10', text: '3 issues found' } }).qa !== '2026-12-21, 3 issues found' || view({ vc: null, settings: on, now: at(9), running: false }).qa !== '') f.push('app check result row');
+    const lines = (t) => t.split('[vault-check ' + d + ']').length - 1;
+    if (lines(ensureToday(ensureToday('## New\n\n## Done\n', d).text, d).text) !== 1) f.push('second task the same day');
+  }
   const d = '2026-12-20', base = '## New\n- manual | role: Builder\n\n## Done\n';
   const a = ensureToday(base, d);
   if (!a.added || !a.text.includes(`[vault-check ${d}]`) || !/role: Vault Librarian/.test(a.text) || !/run the skill Nightly Vault Check/.test(a.text)) f.push('daily task not added');
@@ -61,4 +93,4 @@ function selfTest() {
   if (summarize(base, '', '') !== null) f.push('no task should give null');
   return f;
 }
-module.exports = { ROLE, todayOf, lineFor, ensureToday, syncDaily, summarize, selfTest };
+module.exports = { ROLE, todayOf, lineFor, ensureToday, syncDaily, summarize, view, selfTest };

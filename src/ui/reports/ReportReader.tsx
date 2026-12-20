@@ -12,15 +12,16 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [raw, setRaw] = useState(false);   // V1.5.34: Summary (rendered) or Raw (the file text as written)
+  const [rawText, setRawText] = useState<string | null>(null);   // V1.5.38-4: the "(raw)" half when the report is a pair
   const key = item ? item.key : '';
 
   useEffect(() => {
-    setText(null); setErr(''); setNote('');
+    setText(null); setRawText(null); setErr(''); setNote('');
     if (!item) return;
     let live = true;
     api.reportsRead(item.project, item.file, item.archived).then((r) => {
       if (!live) return;
-      if (r && r.ok) setText(r.text); else setErr((r && !r.ok && r.error) || 'Could not read this report.');
+      if (r && r.ok) { setText(r.text); setRawText(r.raw ?? r.text); } else setErr((r && !r.ok && r.error) || 'Could not read this report.');
     }).catch(() => live && setErr('Could not read this report.'));
     return () => { live = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,7 +55,7 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
         {note && <p className="rp-p" style={{ color: 'var(--warn)' }}>{note}</p>}
         {err && <p className="rp-p" style={{ color: 'var(--error)' }}>{err}</p>}
         {!err && text == null && <p className="rp-p text-muted">Reading…</p>}
-        {raw && text != null ? <pre className="rp-pre" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</pre> : body}
+        {raw && rawText != null ? <pre className="rp-pre" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{rawText}</pre> : body}
       </div>
     </Glass>
   );

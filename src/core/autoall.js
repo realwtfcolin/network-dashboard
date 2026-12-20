@@ -45,7 +45,9 @@
     if (x.stopped) { st.halt = 'stopped by you'; return st; }
     if (x.usage) { st.halt = 'usage: ' + (x.usageText || 'the usage rule stopped the run'); if (!st.parked.includes(name)) st.parked.push(name); return st; }
     const ok = !x.error && x.code === 0;
-    if (step.kind === 'task' && (!ok || (x.after != null && x.before != null && x.after >= x.before))) { st.taskStuck = true; if (!st.parked.includes(name)) st.parked.push(name); return st; }
+    // V1.5.39-3: exit 3 = that one task was parked in Tasks.md (the picker skips it): note it and keep the task phase going.
+    if (step.kind === 'task' && !x.error && x.code === 3) { if (!st.parked.includes(name)) st.parked.push(name); return st; }
+    if (step.kind === 'task' && (!ok ||(x.after != null && x.before != null && x.after >= x.before))) { st.taskStuck = true; if (!st.parked.includes(name)) st.parked.push(name); return st; }
     if (ok) { if (!st.done.includes(name)) st.done.push(name); } else if (!x.error && x.code === 3) st.parked.push(name); else st.failed.push(name);
     return st;
   }
@@ -97,6 +99,10 @@
     st = start(pl); tasks = 2;
     let s = next(st, live()); after(st, s, { code: 0, before: 2, after: 2 });
     s = next(st, live()); if (!s || s.kind !== 'project' || s.name !== 'A') f.push('stuck task should move on to projects');
+    // V1.5.39-5: a parked first task (exit 3) does not end the task phase; the second task still runs.
+    st = start(pl); tasks = 2;
+    s = next(st, live()); after(st, s, { code: 3, before: 2, after: 1 }); tasks = 1;
+    s = next(st, live()); if (!s || s.kind !== 'task' || !st.parked.includes('General tasks') || st.taskStuck) f.push('parked task must not end the task phase');
     // Stop rules still enforced: usage halts everything, Stop halts everything.
     st = start(pl); tasks = 0; s = next(st, live()); after(st, s, { code: 3, usage: true });
     if (next(st, live()) !== null || endLine(st) !== 'Stopped: needs you') f.push('usage rule must halt the run');

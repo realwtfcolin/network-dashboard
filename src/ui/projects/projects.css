@@ -20,6 +20,17 @@
 .pcard-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: var(--bw) solid var(--c); background: rgba(255,255,255,.06); }
 .pcard-ver { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--text); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: var(--bw) solid var(--c); z-index: 1; }
 .pcard h3 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vcl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: var(--bw) solid rgba(255,255,255,.12); }
+.vcl-hd { font-size: 12px; font-weight: 600; }
+.vcl-tx { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vcl .pcard-open { margin-top: 4px; }
+.dbc { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: var(--bw) solid rgba(255,255,255,.12); }
+.dbc-hd { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.dbc-n { font-size: 11px; font-weight: 600; min-width: 18px; padding: 0 5px; text-align: center; border-radius: 9px; border: var(--bw) solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); }
+.dbc-tx, .dbc-m, .dbc-t { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dbc-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-top: var(--bw) solid rgba(255,255,255,.06); }
+.dbc-a { display: flex; flex-wrap: wrap; gap: 6px; }
+.dbc-det p { margin: 0 0 8px; font-size: 13px; }
 .pcard-st { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard-st.st-paused, .pcard-st.st-needs-you { color: var(--warn); }
 .pcard-st.st-running { color: var(--c); }
@@ -71,8 +82,9 @@
 .pcard > .gh-row { margin-top: auto; }
 .gh-r1, .gh-r2, .gh-r3 { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; }
 .gh-r1 { height: 32px; }
-.gh-r1 .gh-connect { width: 100%; height: 32px; }
-.gh-r2 { height: 24px; gap: 8px; }
+.gh-r1 .gh-connect { width: 100%; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; line-height: 1; white-space: nowrap; overflow: hidden; }  /* fix: icon and label on ONE centered line (the plain .btn is a block with 10px padding, which pushed the label out of the 32px box) */
+.gh-r1 .gh-connect svg { flex: none; }
+.gh-r2 { height: 24px; gap: 8px; justify-content: stretch; }
 .gh-r3 { height: 28px; }
 .gh-chip { flex: 1 1 0; min-width: 0; height: 24px; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; padding: 0 9px; border-radius: 999px; background: rgba(255,255,255,.06); border: var(--bw) solid var(--line); box-sizing: border-box; color: var(--muted); white-space: nowrap; }
 .gh-chip svg { flex: none; }
@@ -109,8 +121,8 @@ body.reduce .gh-spin { animation: none; }
 .pq-list li em { font-style: normal; font-size: 11.5px; color: var(--faint); }
 .pq-list li.on b, .pq-list li.on em { color: var(--c); }
 .pq-empty { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
-.pq-btns { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px; margin: -3px; }   /* V1.5.12-4: space between the two buttons; the padding keeps focus rings unclipped */
-.pq-btn { min-height: 32px; font-size: 12.5px; cursor: pointer; }
+.pq-btns { display: flex; flex-wrap: nowrap; gap: 9px; padding: 3px; margin: -3px; }   /* V1.5.12-4: space between the two buttons; the padding keeps focus rings unclipped */
+.pq-btn { flex: 1 1 0; min-width: 0; height: 36px; min-height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0 10px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; cursor: pointer; }   /* fix: both queue buttons same size, one row, centered */
 .pq-btn:disabled { cursor: default; }
 /* V1.5.12-6: the Open queue timeline (lives in a portal, so it carries its own --c) */
 .qt { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
@@ -158,3 +170,7 @@ body.reduce .gh-spin { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pcard-dot { animation: none; } }
 .glass.pcard.attn { border: var(--bw-strong) solid var(--warn); }
 .glass.pcard.attn.fail { border: var(--bw-strong) solid var(--error); }
+
+/* V1.5.58: the Debugger pop-ups carry the Debugger accent (a top rule in its colour, readable text tone) */
+.dbc-pop { border-top: var(--bw-strong, 3px) solid var(--accent-debugger); padding-top: 10px; }
+.dbc-pop .dbc-n { background: var(--accent-debugger-tint); color: var(--accent-debugger-text); }

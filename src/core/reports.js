@@ -22,7 +22,7 @@ function listReports(projectDir, limit = 50, sub = '') {
     const m = file.match(NAME_RE);
     if (!m) continue;
     let t = '';
-    try { t = fs.readFileSync(path.join(rd, file), 'utf8'); } catch { continue; }
+    try { t = fs.readFileSync(fullTextPath(path.join(rd, file)), 'utf8'); } catch { continue; }
     const result = (t.match(/\*\*Result:\*\*\s*(.+)/) || [, ''])[1].trim();
     rows.push({
       file, stamp: `${m[1]} ${m[2]}:${m[3]}`, sortKey: `${m[1]} ${m[2]}${m[3]}`,
@@ -35,8 +35,14 @@ function listReports(projectDir, limit = 50, sub = '') {
   }
   rows.sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0));
   const out = rows.slice(0, limit).map(({ sortKey, text, ...r }) => r);
-  if (out[0]) try { out[0].text = fs.readFileSync(path.join(rd, out[0].file), 'utf8'); } catch { /* newest report text, for the run summary */ }
+  if (out[0]) try { out[0].text = fs.readFileSync(fullTextPath(path.join(rd, out[0].file)), 'utf8'); } catch { /* newest report text, for the run summary */ }
   return out;
+}
+
+// V1.5.38: a report with a "(raw)" pair is parsed from the raw half (the main file is the short summary). Old reports read themselves.
+function fullTextPath(p) {
+  const r = path.join(path.dirname(p), require('./reportsummary').rawNameOf(path.basename(p)));
+  return fs.existsSync(r) ? r : p;
 }
 
 // Safe file name check for opening: no path parts, must be a .md file.
@@ -55,7 +61,9 @@ function selfTest() {
     fs.writeFileSync(path.join(rd, 'Round Report 2026-12-16 0143.md'), '### x: Builder R4\n**Result:** OK. Finished 1 round(s).\n**Estimated cost:** $0.48\n');
     fs.writeFileSync(path.join(rd, 'junk.md'), 'nothing');
     fs.writeFileSync(path.join(rd, 'Round Report 2026-12-14 0900.md'), '');
+    fs.writeFileSync(path.join(rd, 'Round Report 2026-12-15 2300 (raw).md'), '**Result:** STOPPED. Failed.\n');   // V1.5.38: the raw half is not listed
     const l = listReports(dir);
+    if (fullTextPath(path.join(rd, 'Round Report 2026-12-15 2300.md')) !== path.join(rd, 'Round Report 2026-12-15 2300 (raw).md')) fails.push('fullTextPath must pick the raw half');
     if (l.length !== 3) fails.push('expected 3 reports, got ' + l.length);
     else {
       if (l[0].stamp !== '2026-12-16 01:43' || l[2].stamp !== '2026-12-14 09:00') fails.push('order wrong');
@@ -69,4 +77,4 @@ function selfTest() {
   return fails;
 }
 
-module.exports = { listReports, isSafeReportName, selfTest };
+module.exports = { listReports, isSafeReportName, fullTextPath, selfTest };

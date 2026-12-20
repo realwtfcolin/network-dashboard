@@ -2,7 +2,7 @@
 // V1.2.44: Auto run for the General tasks card. Pure logic: button state, stop rules, progress text, end line.
 // The loop itself lives in src/renderer/gtautoui.js and runs the existing one-task run (run-task.mjs) again and again.
 // Safeguards: stop when nothing waits; task cap (CONFIG.GT_AUTO_MAX_TASKS); two failed tasks in a row; the usage rule
-// (halts, asks for a reading); a stuck or needs-Colin task is parked and the task phase ends; Stop halts at once;
+// (halts, asks for a reading); a needs-Colin task (exit 3) is parked once and the loop goes on (V1.5.39); Stop halts at once;
 // pushes, deploys and real deletes stay blocked inside run-task.mjs (it asks first).
 // Works in Node (selfTest) and the renderer (window.GtAuto).
 (() => {
@@ -27,7 +27,8 @@
     if (x.stopped) { st.halt = 'stopped by you'; return st; }
     if (x.usage) { st.halt = 'usage: ' + (x.usageText || 'the usage rule stopped the run'); if (!st.parked.includes('General tasks')) st.parked.push('General tasks'); return st; }
     const ok = !x.error && x.code === 0;
-    if (!ok && !x.error && x.code === 3) { st.halt = 'a task needs you'; st.parked.push('General tasks'); return st; }
+    // V1.5.39-3: exit 3 = that task was parked in Tasks.md (the picker skips it); count it and go on with the next task. The end line is still "needs you".
+    if (!ok && !x.error && x.code === 3) { st.parkedTasks = (st.parkedTasks || 0) + 1; if (!st.parked.includes('General tasks')) st.parked.push('General tasks'); return st; }
     if (!ok) { st.fails++; if (st.fails >= MAX_FAILS) { st.halt = `${MAX_FAILS} tasks in a row failed`; st.failed.push('General tasks'); } return st; }
     st.fails = 0;
     // The one-task run exits 0 only after it moved THAT task to Done, so the waiting count is no test: finished tasks and the Auto run summary post new handoff tasks into the queue, which kept the count level and falsely stopped every run.
@@ -61,7 +62,9 @@
     after(st, { code: 1 }); if (next(st, 4) || !/in a row/.test(st.halt) || endLine(st) !== 'Stopped: needs you') f.push('two failures stop');
     // Stuck task, needs-you exit, usage and Stop all end the loop and never read as OK.
     st = start(2, 25); after(st, { code: 0, before: 2, after: 2 }); if (!next(st, 2) || st.done !== 1 || st.parked.length) f.push('new handoffs queued by a finished task must not halt');
-    st = start(2, 25); after(st, { code: 3 }); if (next(st, 2) || !st.parked.length) f.push('needs-you exit parks');
+    // V1.5.39-5: a parked first task never stops the loop; the second still runs; the end is still "needs you".
+    st = start(2, 25); after(st, { code: 3 }); if (!next(st, 1) || !st.parked.length || st.parkedTasks !== 1) f.push('parked task must not halt the loop');
+    after(st, { code: 0 }); if (st.done !== 1 || endLine(st) !== 'Stopped: needs you') f.push('second task after a parked one');
     st = start(2, 25); after(st, { code: 3, usage: true, usageText: 'log a usage reading' }); if (next(st, 2) || !/^usage/.test(st.halt)) f.push('usage halts');
     st = start(2, 25); after(st, { stopped: true }); if (next(st, 2) || st.halt !== 'stopped by you') f.push('stop halts');
     // Order follows the kind toggles (toggled kinds with waiting tasks first, else oldest).

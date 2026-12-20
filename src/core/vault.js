@@ -98,7 +98,7 @@ function loadHandoffs(file) {
 
 // Result line, cost, builder round and time (from the file name "Round Report YYYY-MM-DD HHMM.md") of a Round Report.
 function readReport(rd, n) {
-  const t = read(path.join(rd, n)) || '';
+  const t = read(require('./reports').fullTextPath(path.join(rd, n))) || '';   // V1.5.38: the raw half when there is a pair
   const m = n.match(/(\d{4}-\d{2}-\d{2}) (\d{2})(\d{2})/);
   return {
     name: n, problem: require('./failreport').isRealProblem(t),
@@ -156,7 +156,7 @@ function generalProject(P) {
   const pauseText = read(path.join(P.AUTOMATION, `PAUSED-${slug}.txt`));
   const running = lockRunning(path.join(P.AUTOMATION, `.lock-${slug}`), CONFIG.LOCK_MAX_MS);
   return { id: 'p:General tasks', name: 'General tasks', slug, dir: P.BRAIN, general: true, currentRound: null, suggested: null, inboxNew: 0, queuedNew: 0, paused: pauseText != null, pauseText, running,
-    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last,
+    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, ownWaiting: g.ownWaiting, vaultWaiting: g.vaultWaiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last,
     vaultCheck: require('./vaultcheck').summarize(read(path.join(P.BRAIN, 'notes', 'Tasks.md')), read(path.join(P.BRAIN, 'notes', 'History', 'Project Timeline.md')), read(path.join(P.AGENTS, 'Handoffs.md'))) };   // V1.5.4-4: read only
 }
 

@@ -79,6 +79,18 @@ try {
   const cardSrc = readFileSync(join(ROOT, 'src', 'ui', 'projects', 'model.ts'), 'utf8');
   if (/p\.currentRound\s*\}|\$\{\s*r\s*\}|lastReportInfo\.round\s*\}/.test(cardSrc) || /info\.round/.test(cardSrc)) failures.push('card: an old round id is shown on the card (use roundTag / lastRoundTag)');
 } catch (e) { failures.push(`load: roundtag: ${e.message}`); }
+// V1.5.45-2: a round with only handed-on items is skipped (CURRENT ROUND moves on); a repeat reuses its report.
+try {
+  const rr = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'round-repeat.mjs')).href);
+  for (const msg of rr.selfTest()) failures.push(`selfTest round-repeat: ${msg}`);
+} catch (e) { failures.push(`load: round-repeat: ${e.message}`); }
+// V1.5.38-5: a report is a summary + "(raw)" pair; writing, archiving and deleting keep the pair together.
+for (const n of ['report-pair', 'archive-reports', 'delete-old']) {
+  try {
+    const m = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', n + '.mjs')).href);
+    for (const msg of m.selfTest()) failures.push(`selfTest ${n}: ${msg}`);
+  } catch (e) { failures.push(`load: ${n}: ${e.message}`); }
+}
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

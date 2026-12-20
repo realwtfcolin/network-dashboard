@@ -11,6 +11,7 @@ const { paths } = require('./core/vault');
 const { loadVault } = require('./services/vaultstore');
 const { roundTitle } = require('./core/titles');
 const { detailOf, statusOf } = require('./core/queuedetail');
+const { planRounds } = require('./core/roundplan');
 
 const MAX_ROWS = 3;
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
@@ -26,6 +27,7 @@ const automation = async (v, file) => import(pathToFileURL(path.join(paths(v).AU
 function queueOf(text, tags, pending, full) {
   const current = (CUR_RE.exec(text) || [, ''])[1].trim();
   let all = pending(text, tags);
+  if (!all.length) all = planRounds(text); // V1.5.44-2: Round-plan-only projects (R1, R2...) still list
   if (!isNone(current)) all = all.filter((r) => r.id === current).concat(all.filter((r) => r.id !== current)); // V1.4.9: CURRENT ROUND first (V1.5.7: card too)
   let other = 0;
   const rows = (full ? all : all.slice(0, MAX_ROWS)).map((r) => {

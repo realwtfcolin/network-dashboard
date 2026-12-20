@@ -96,7 +96,7 @@ export function selfTest(): string[] {
   s = GtAuto.start(5, 25); GtAuto.after(s, { code: 1 }); GtAuto.after(s, { code: 1 });
   if (GtAuto.next(s, 5)) f.push('2 failures');
   s = GtAuto.start(5, 25); GtAuto.after(s, { code: 3 });
-  if (GtAuto.next(s, 5) || !s.parked.length) f.push('exit 3');
+  if (!GtAuto.next(s, 4) || !s.parked.length) f.push('exit 3 parks and goes on');
   s = GtAuto.start(5, 25); GtAuto.after(s, { code: 0, usage: true, usageText: 'x' });
   if (GtAuto.next(s, 5) || !/^usage/.test(s.halt)) f.push('usage');
   if (!USAGE.test('Run until done (stopped: 5-hour usage 91%)')) f.push('usage regex');

@@ -7,7 +7,7 @@ const path = require('path');
 const fileFor = (vault) => path.join(vault, 'Claude', 'Automation', 'usage-statusline.json');
 function content(vault) {
   const script = path.join(vault, 'Claude', 'Automation', 'usage-capture.mjs').replace(/\\/g, '/');
-  return JSON.stringify({ statusLine: { type: 'command', command: `node "${script}"`, padding: 0 } }, null, 2) + '\n';
+  return JSON.stringify({ statusLine: { type: 'command', command: `node "${script}"`, padding: 0, refreshInterval: 60 } }, null, 2) + '\n';
 }
 // Writes the file when it is missing or out of date; returns its path.
 function ensure(vault) {

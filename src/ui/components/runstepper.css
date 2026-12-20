@@ -1,4 +1,4 @@
-/* V1.5.35: the run stepper. Borders use --bw; no glow; tabular numbers; the project accent (--dc / --dx) colors the running node. */
+/* V1.5.35: the run stepper. Borders use --bw; flat borders; tabular numbers; the project accent (--dc / --dx) colors the running node. */
 .rs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; align-items: flex-start; }
 .rs-node { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .rs-line { position: absolute; top: 11px; right: 50%; width: 100%; height: var(--bw); margin-top: calc(var(--bw) / -2); background: var(--line); }
@@ -7,8 +7,9 @@
 .rs-ring { fill: var(--bg-2, #0E1117); stroke: var(--line); stroke-width: 2; }
 .rs-arc { fill: none; stroke: var(--dc, #fff); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .rs-mark { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.rs-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-time { color: var(--muted); }
+.rs-lbl { display: inline-flex; flex-direction: row; align-items: baseline; justify-content: center; gap: 4px; max-width: 100%; white-space: nowrap; }   /* name and (time) on ONE line */
+.rs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-time { flex: none; color: var(--muted); font-weight: 400; }
 .rs-node.running { color: var(--dx, var(--text)); font-weight: 600; }
 .rs-node.running .rs-ring { stroke: var(--line); }
 .rs-node.done { color: var(--muted); }
@@ -21,6 +22,6 @@
 .run-meter.instant .rs-arc, body.reduce .rs-arc { transition: none; }
 @media (prefers-reduced-motion: reduce) { .rs-arc { transition: none; } }
 @media (max-width: 759px) {
-  .rs-node:not(.running) .rs-name, .rs-node:not(.running) .rs-time { display: none; }
+  .rs-node:not(.running) .rs-lbl { display: none; }
   .rs-node.running { flex-grow: 2.2; }
 }

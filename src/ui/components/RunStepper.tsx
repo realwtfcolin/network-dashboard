@@ -33,8 +33,10 @@ export function RunStepper({ stages, now, usualMs, stopping }: { stages: RunStag
               {state === 'done' && <path className="rs-mark" d="M7.5 12.5l3 3 6-6.5" />}
               {state === 'failed' && <path className="rs-mark" d="M8.5 8.5l7 7M15.5 8.5l-7 7" />}
             </svg>
-            <span className="rs-name">{s.label}</span>
-            <span className="rs-time">{ms == null || state === 'waiting' || state === 'skipped' ? '—' : clock(ms)}</span>
+            <span className="rs-lbl">
+              <span className="rs-name">{s.label}</span>
+              {ms != null && state !== 'waiting' && state !== 'skipped' && <span className="rs-time">({clock(ms)})</span>}
+            </span>
           </li>
         );
       })}

@@ -105,12 +105,10 @@ function register(getWin, getVault) {
   ipcMain.handle('usage:overview', () => safe(() => {
     const v = loadVault(getVault());
     const pts = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
-    let live = null;
-    try {
-      const j = JSON.parse(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')) || 'null');
-      const n = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
-      if (j && Number.isFinite(Number(j.at)) && (n(j.five) != null || n(j.weekly) != null)) live = { five: n(j.five), weekly: n(j.weekly), fiveResets: n(j.fiveResets), weekResets: n(j.weekResets), at: Number(j.at) };
-    } catch {}
+    // V1.5.40: the reading plus its state (live, stale, none, error) and when it was written.
+    const ls = require('./core/usagelive').liveState(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')), Date.now());
+    const live = ls.live;
+    const realPts = pts.filter((p) => !p.est);
     // V1.5.17-2: a round id listed by more than one project is "Unclear" (the first project no longer wins silently);
     // a log line that names its project (`; project=Name`) overrides this in the UI.
     const roundProject = {};
@@ -120,7 +118,7 @@ function register(getWin, getVault) {
         if (!roundProject[m[1]]) roundProject[m[1]] = p.name; else if (roundProject[m[1]] !== p.name) roundProject[m[1]] = 'Unclear';
       }
     }
-    return { ok: true, points: pts, live, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
+    return { ok: true, points: pts, live, state: ls.state, lastUpdated: ls.lastUpdated, liveError: ls.liveError, lastRealAt: realPts.length ? realPts[realPts.length - 1].t : null, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
   }));
 }
 module.exports = { register, scaledModel };

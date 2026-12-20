@@ -28,12 +28,18 @@ function unsafeMarks(src) {
 }
 
 /** Why the check must not start, or '' when it may. entries: [{ name, mtimeMs }] of the Automation folder. */
-function skipReason(entries, now = Date.now()) {
+function skipReason(entries, now = Date.now(), project = 'Network Dashboard') {
+  // 2026-12-20 (Colin): a PAUSED-<project>.txt or STOP-<project>.txt only skips the check for the project it names (this check tests
+  // the Network Dashboard), so another project's pause no longer blocks the nightly UI check or the smoke test. A fresh .lock-* file (any
+  // active run) and an unnamed PAUSED.txt or STOP.txt (the whole dashboard) still skip. This function only reads names; it never touches them.
+  const slug = String(project).replace(/\s+/g, '_').toLowerCase();
   for (const e of entries || []) {
     const n = String(e && e.name || '');
     if (n.startsWith('.lock-') && now - e.mtimeMs < CONFIG.LOCK_MAX_MS) return 'skipped: a run is in progress';
-    if (/^STOP-.*\.txt$/i.test(n)) return 'skipped: a Stop request exists';
-    if (/^PAUSED/i.test(n)) return 'skipped: a pause file exists';
+    const s = /^STOP(?:-(.+))?\.txt$/i.exec(n);
+    if (s && (!s[1] || /^all$/i.test(s[1]) || s[1].toLowerCase() === slug)) return 'skipped: a Stop request exists';
+    const p = /^PAUSED(?:-(.+?))?(?:\.txt)?$/i.exec(n);
+    if (p && (!p[1] || /^all$/i.test(p[1]) || p[1].toLowerCase() === slug)) return 'skipped: a pause file exists';
   }
   return '';
 }
@@ -67,7 +73,11 @@ function selfTest() {
   if (!/run is in progress/.test(skipReason(ents('.lock-X'), now))) f.push('fresh lock must skip');
   if (skipReason(ents('.lock-X', CONFIG.LOCK_MAX_MS + 1), now)) f.push('stale lock must not skip');
   if (!/Stop/.test(skipReason(ents('STOP-Network_Dashboard.txt'), now))) f.push('stop file must skip');
-  if (!/pause/.test(skipReason(ents('PAUSED-X.txt'), now))) f.push('pause file must skip');
+  if (!/pause/.test(skipReason(ents('PAUSED-Network_Dashboard.txt'), now))) f.push('this project\'s pause file must skip');
+  if (!/pause/.test(skipReason(ents('PAUSED.txt'), now))) f.push('an unnamed pause file (whole dashboard) must skip');
+  if (skipReason(ents('PAUSED-The_Hive.txt'), now) || skipReason(ents('PAUSED-File_and_Folder_Visualizer.txt'), now)) f.push('another project\'s pause file must not skip');
+  if (skipReason(ents('STOP-The_Hive.txt'), now)) f.push('another project\'s stop file must not skip');
+  if (!/Stop/.test(skipReason(ents('STOP-Clip_N_Farm.txt', 0).concat(ents('STOP-Network_Dashboard.txt')), now))) f.push('this project\'s stop file must skip even after another project\'s');
   if (skipReason(ents('run-log.txt'), now)) f.push('plain file must not skip');
   for (const c of ['run:start', 'run:stop', 'handoff:approve', 'priority:set', 'remote:rotate', 'open:folder', 'setup:fix', 'vault:cleanReports', 'task:add', 'gh:push', 'settings:layout'])
     if (mayCall(c)) f.push('changing channel allowed: ' + c);
@@ -188,6 +198,29 @@ function selfTest() {
     if (!/<ChecksLine\b/.test(fs.readFileSync(path.join(ui, 'views', 'Projects.tsx'), 'utf8'))) f.push('Projects.tsx: the quiet Checklist (needs checks) line is missing');
     if (!/api\.approveHandoff/.test(inbox) || !/api\.declineHandoff/.test(inbox) || !/api\.openReport/.test(inbox) || !/Nothing needs you right now\./.test(inbox)) f.push('decision actions or empty state missing');
   } catch (e) { f.push('inbox check failed: ' + e.message); }
+  try { // V1.5.55: Overview = greeting, Inbox and Activity in one row, then the usage row (charts right of the graph); Inbox reading pane default 1.5x; split saved in try/catch; stacked under 900px
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const ov = fs.readFileSync(path.join(ui, 'views', 'Overview.tsx'), 'utf8');
+    const ucss = fs.readFileSync(path.join(ui, 'usage', 'usage.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const ocss = fs.readFileSync(path.join(ui, 'overview', 'overview.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    if (!/\.ov-root\s*\{[^}]*flex-direction:\s*column/.test(ocss)) f.push('Overview root must be a column of rows');
+    if (/useSplit|ov-left|ov-side/.test(ov)) f.push('Overview must not use the two-half split any more');
+    const gi = ov.indexOf('<Greeting'), ti = ov.indexOf('className="ov-top"'), ui2 = ov.indexOf('className="ov-usage"');
+    if (!(gi > 0 && gi < ti && ti < ui2)) f.push('Greeting must come first, then the Inbox and Activity row, then the usage row');
+    if (!/className="ov-top"[^]*<Inbox [^]*<Activity\b/.test(ov.slice(ti, ui2))) f.push('Inbox and Activity must sit side by side in the ov-top row');
+    if (!/<LiveChart[^]*className="ov-right"[^]*<RoundBars[^]*<TokenCard/.test(ov.slice(ui2))) f.push('Usage per round and Tokens used must sit right of Usage over time');
+    if (!/@media \(max-width: 900px\)[\s\S]*\.ov-top\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/.test(ocss)) f.push('Overview must stack (Inbox, Activity, charts) under 900px');
+    // V1.5.42: Overview boxes are separate grid/flex items (no absolute positioning); no fixed gap between Plan usage and Usage over time
+    if (/\.ov-(top|usage|inbox|activity|gauges|right)\b[^{]*\{[^}]*position:\s*absolute/.test(ocss + ucss)) f.push('Overview boxes must not use absolute positioning');
+    const sty = fs.readFileSync(path.join(ui, 'styles.css'), 'utf8'), us = (sty.match(/\.ov-ustatus\s*\{[^}]*\}/) || [''])[0];
+    if (/\b(height|min-height|margin-bottom|padding-bottom):\s*\d/.test(us) || /margin:\s*0\s+0\s+[1-9]/.test(us)) f.push('Plan usage line must not reserve a fixed gap above Usage over time');
+    const ib = fs.readFileSync(path.join(ui, 'inbox', 'InboxView.tsx'), 'utf8'), ibc = fs.readFileSync(path.join(ui, 'inbox', 'inbox.css'), 'utf8');
+    const def = +(ib.match(/useSplit\('nd\.inbox\.split',\s*([\d.]+)/) || [])[1];
+    if (!(def >= 0.62 && def <= 0.66)) f.push('Inbox reading pane default must be 1.5 times the old share (0.426 -> about 0.64)');
+    if (!/minmax\(240px,\s*var\(--ib-l/.test(ibc)) f.push('Inbox list column must keep a 240px minimum');
+    const sp = fs.readFileSync(path.join(ui, 'components', 'useSplit.ts'), 'utf8');
+    if (!/try \{[^}]*localStorage\.getItem[\s\S]*?catch/.test(sp) || !/try \{[^}]*localStorage\.setItem[\s\S]*?catch/.test(sp)) f.push('useSplit must read and write localStorage in try/catch');
+  } catch (e) { f.push('Overview layout check failed: ' + e.message); }
   try { // V1.5.20: the run meter sits in the dock column, --dock-gap above the dock; never a fixed numeric bottom
     const fs = require('fs'), path = require('path'), comp = path.join(__dirname, '..', 'ui', 'components');
     const rm = fs.readFileSync(path.join(comp, 'runmeter.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -203,7 +236,11 @@ function selfTest() {
   } catch (e) { f.push('dock column check failed: ' + e.message); }
   try { // V1.5.21: Connect GitHub: filters, no --push, a disabled row keeps Open in Claude Code enabled
     for (const m of require('./gitconnect').selfTest()) f.push('gitconnect: ' + m);
+    for (const m of require('./ghcli').selfTest()) f.push('ghcli: ' + m);   // V1.5.56
     const fs = require('fs'), path = require('path'), pj = path.join(__dirname, '..', 'ui', 'projects');
+    const cg = fs.readFileSync(path.join(pj, 'ConnectGithub.tsx'), 'utf8');   // V1.5.56: nothing runs without the confirm step
+    if ((cg.match(/confirmed: true/g) || []).length !== 1 || !/Create repository\?/.test(cg)) f.push('ConnectGithub: gh create must only be sent from the confirm pop-up');
+    if (/--force/.test(cg) || /--force/.test(fs.readFileSync(path.join(__dirname, '..', 'main-gitconnect.js'), 'utf8'))) f.push('--force must never appear');
     const row = fs.readFileSync(path.join(pj, 'GitRow.tsx'), 'utf8'), at = row.indexOf('Not connected to GitHub');
     const tail = at < 0 ? '' : row.slice(at, row.indexOf('<ConnectGithub', at));
     if (!tail) f.push('GitRow: "Not connected to GitHub" chip missing');
@@ -214,7 +251,10 @@ function selfTest() {
     }
     if (!/Connect GitHub/.test(row) || !/Create repository/.test(row)) f.push('GitRow: Connect GitHub / Create repository buttons missing');
     // V1.5.32: one uniform GitHub block (three rows in both states), equal-height cards
-    if (!/why = na \? [^\n]*: 'Connect GitHub first'/.test(row)) f.push('GitRow: the disabled tooltip must be "Connect GitHub first"');
+    if (!/why = 'Connect GitHub first'/.test(row)) f.push('GitRow: the disabled tooltip must be "Connect GitHub first"');
+    // V1.5.52: General tasks and folder-less cards render no GitHub element; a project with no remote keeps Connect GitHub
+    if (!/if \(isRemote \|\| !dir \|\| p\.general\) return null;/.test(row)) f.push('GitRow: General tasks / cards without a folder must return null');
+    if (/Not applicable/.test(row) || /\bna\b/.test(row)) f.push('GitRow: the dead "Not applicable" branch must be gone');
     const body = row.slice(row.indexOf('<div className="gh-row"'), row.indexOf('<ConnectGithub')), parts = body.split(') : (');
     for (const cls of ['gh-r1', 'gh-r2', 'gh-r3']) if ((body.match(new RegExp('className="' + cls + '[ "]', 'g')) || []).length !== 2) f.push('GitRow: ' + cls + ' must appear once in the connected and once in the not-connected state');
     if (parts.length < 2 || !/'Not connected to GitHub'/.test(body) || !/'No commits on GitHub'/.test(body)) f.push('GitRow: the not-connected chips need the exact texts "Not connected to GitHub" and "No commits on GitHub"');
@@ -283,9 +323,61 @@ function selfTest() {
     if (/new Audio|AudioContext/.test(list + pane + view)) f.push('inbox: components must use sound.ts names, never their own audio');
     if (!/Round reports/.test(rd('admin', 'History.tsx')) || !/<Reports \/>/.test(rd('admin', 'History.tsx'))) f.push('History: the Round reports part is missing');
     if (!/setRaw/.test(rd('reports', 'ReportReader.tsx'))) f.push('ReportReader: the Raw toggle is missing');
+    // V1.5.38-5: the summary report ("Needs you" first) and its raw pair; the reader's Raw toggle shows the raw half; the notice names what needs him
+    for (const m of require('./reportsummary').selfTest()) f.push('reportsummary: ' + m);
+    if (!/setRawText\(r\.raw/.test(rd('reports', 'ReportReader.tsx'))) f.push('ReportReader: Raw must show the "(raw)" half');
+    if (!/Needs you: \$\{rep\.needs\}/.test(rd('notices', 'RunNotices.tsx'))) f.push('RunNotices: a needs-you finish must name what needs him');
     if (!/export const onJump/.test(rd('admin', 'jump.ts'))) f.push('jump.ts: onJump missing');
     if (!/inbox: true/.test(rd('notices', 'RunNotices.tsx'))) f.push('RunNotices: a new Inbox item must fire one notice');
   } catch (e) { f.push('inbox tab check failed: ' + e.message); }
+  try { // V1.5.44-3: Round-plan-only queue, and an explicit "No rounds yet" line
+    for (const m of require('./roundplan').selfTest()) f.push('roundplan: ' + m);
+    const q = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'QueueList.tsx'), 'utf8');
+    if (!/No rounds yet/.test(q)) f.push('QueueList: the "No rounds yet" line is missing');
+  } catch (e) { f.push('round plan check failed: ' + e.message); }
+  try { // V1.5.54-4: the Debugger card (same `open` rule as the Tasks count; a needs-Colin row never gets a Start that bypasses Colin)
+    for (const m of require('./debugcard').selfTest()) f.push('debugcard: ' + m);
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
+    const card = rd('projects', 'DebuggerCard.tsx');
+    if (!/Nothing to debug/.test(card) || !/n > 0 && <span/.test(card) || !/'99\+'/.test(card)) f.push('DebuggerCard: empty state or the badge (hidden at 0, 99+ cap) missing');
+    if (!/Details/.test(card) || !/Start Debugger/.test(card) || !/Dismiss/.test(card) || !/Answer/.test(card) || !/!you && !isRemote && <button/.test(card)) f.push('DebuggerCard: Details, Start Debugger (not on needs-you rows), Answer or Dismiss missing');
+    { // V1.5.58: the Nightly vault check and the Debugger are their own cards, built on one shared shell, never inside General tasks
+      const pj = rd('views', 'Projects.tsx'), shell = rd('projects', 'CardShell.tsx'), vcl = rd('projects', 'VaultCheckLine.tsx');
+      if (!/<DebuggerCard/.test(pj) || /p\.general && <DebuggerCard/.test(pj)) f.push('Projects: the Debugger must be its own card, not inside the General tasks card');
+      if (!/<VaultCheckLine/.test(pj) || /p\.general && <VaultCheckLine/.test(pj)) f.push('Projects: the Nightly vault check must be its own card, not inside the General tasks card');
+      if (!/pcard-hd/.test(shell) || !/pcard-ic/.test(shell) || !/pcard-st/.test(shell) || !/<dl>/.test(shell) || !/pcard-bar five/.test(shell) || /GitRow|QueueList/.test(shell)) f.push('CardShell: needs the avatar, status line, stat rows and both usage bars, and no GitHub row or queue');
+      if (!/<CardShell/.test(card) || !/<CardShell/.test(vcl)) f.push('The Debugger and Nightly vault check cards must use CardShell');
+      if (!/slice\(0, 3\)/.test(card) || !/and \{n - 3\} more/.test(card) || !/dbc-all/.test(card)) f.push('Debugger card: first three rows, then `and N more` opening the full list in a pop-up');
+      const tk = require('fs').readFileSync(require('path').join(__dirname, 'tasks.js'), 'utf8'), md = rd('projects', 'model.ts');
+      if (!/ownWaiting/.test(tk) || !/p\.ownWaiting \?\? p\.waiting/.test(md)) f.push('General tasks must count only its own tasks (ownWaiting), not the Debugger or vault check tasks');
+    }
+    if (!/debugcard:start/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'main-tasks.js'), 'utf8')) || !/queued/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'main-tasks.js'), 'utf8'))) f.push('main-tasks: debugcard:start must never queue a second task for the same row');
+  } catch (e) { f.push('debugger card check failed: ' + e.message); }
+  try { // V1.5.59-5: the nightly pass runs three steps in order, skips on a run, Stop or pause file, and never edits, commits or deletes
+    for (const m of require('./nightlypass').selfTest()) f.push('nightlypass: ' + m);
+    const fs = require('fs'), path = require('path'), file = path.join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation', 'ui-check.mjs');
+    if (fs.existsSync(file)) {
+      const src = fs.readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+      const a = src.indexOf('skipReason('), b = src.indexOf('N.SIZES'), c = src.indexOf('scripts/check.mjs'), d = src.indexOf('N.handoffLine');
+      if (!(a > 0 && a < b && b < c && c < d)) f.push('ui-check.mjs: skip check, then QA sizes, then the Debugger build check, then the handoff lines');
+      if (!/N\.fresh\(found, existing\)/.test(src)) f.push('ui-check.mjs: a finding already in Handoffs must not be added again');
+      if (/\bgit\b|\bcommit\b|\.push\(\s*['"]|\bdeploy\b|unlinkSync|rmSync|rmdirSync/.test(src) || /writeFileSync\((?!rep\b|path\.join\(reports, 'ui-check', 'last\.json'\))/.test(src)) f.push('ui-check.mjs: no commit, push, delete or write outside the report and handoff lines');
+      if (/\.lock-|STOP-|PAUSED/.test(src)) f.push('ui-check.mjs: must never touch lock, stop or pause files');
+    }
+    if (/Bash|git|push/i.test(require('./nightly').toolsFor('QA Reviewer'))) f.push('QA Reviewer must get no shell');
+  } catch (e) { f.push('nightly pass check failed: ' + e.message); }
+  // V1.5.45-2: round 29 replay. A round with only handed-on items is skipped (CURRENT ROUND moves on), no new report on a repeat.
+  try {
+    const fs = require('fs'), path = require('path'), auto = path.join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation');
+    if (fs.existsSync(path.join(auto, 'run-round.mjs'))) {
+      const rr = fs.readFileSync(path.join(auto, 'round-repeat.mjs'), 'utf8'), run = fs.readFileSync(path.join(auto, 'run-round.mjs'), 'utf8');
+      if (!/openItems\(text, round\)\.length\) return none/.test(rr) || !/id !== skip && openItems\(text, id\)\.length/.test(rr)) f.push('round-repeat: a round with no Builder items must be skipped and the next round must have Builder work');
+      if (!/s\.round === round && s\.stamp \? \{ stamp: s\.stamp, attempt: \(s\.attempt \|\| 1\) \+ 1/.test(rr)) f.push('round-repeat: a repeat must reuse the last report with attempt + 1');
+      const at = run.indexOf('skipPlan(fs.readFileSync(TWEAKS'), b = run.indexOf('await runClaude(`Builder: round');
+      if (at < 0 || b < 0 || at > b || !/if \(sp\.skip\)[\s\S]{0,2000}?continue;/.test(run)) f.push('run-round: the handed-on skip must run before the Builder step');
+      if (!/writeReportPair\(REPORTS, slot\.stamp/.test(run) || !/saveSlot\(SLOT_FILE/.test(run)) f.push('run-round: the report must be written to the reused slot (no new report on a repeat)');
+    }
+  } catch (e) { f.push('round repeat check failed: ' + e.message); }
   return f;
 }
 

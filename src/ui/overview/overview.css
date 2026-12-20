@@ -1,9 +1,19 @@
 /* V1.3.5 (R7d): Overview inbox, Activity tickers, drawer and pass/fail icons. Values follow notes/mockup/R7 Mockup.html.
    Both boxes keep their share of the height (.ov-top row); lists scroll inside. */
-/* V1.5.34: the compact Inbox card sits as one row above Activity. */
-.ov-top:has(.ov-inbox-card) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-.ov-top > .ov-frame.ov-inbox-card { flex-direction: row; align-items: center; gap: 12px; min-height: 0; max-height: none; height: 56px; text-align: left; cursor: pointer; color: var(--text); border: var(--bw) solid var(--line); }
-.ov-inbox-card:hover { background: var(--glass2); }
+/* V1.5.55: the Overview is one column of rows: greeting, then Inbox and Activity side by side (a sensible share of the height,
+   each list scrolls inside), then the usage row (gauges, Usage over time, Usage per round and Tokens used on the right of the chart). */
+.ov-root { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.ov-root > * { flex-shrink: 0; min-width: 0; }
+.ov-root > .ov-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); flex: 1 1 0; min-height: 230px; flex-shrink: 1; }
+.ov-root > .ov-usage { flex: 1.25 1 0; min-height: 300px; flex-shrink: 1; }
+.ov-top > .ov-frame { min-height: 0; }
+@media (max-width: 900px) {
+  .ov-root { overflow-y: auto; }
+  .ov-root > .ov-top { grid-template-columns: minmax(0, 1fr); flex: none; }
+  .ov-root > .ov-top > .ov-inbox { height: 320px; }
+  .ov-root > .ov-top > .ov-activity { height: 360px; }
+  .ov-root > .ov-usage { flex: none; height: 560px; }
+}
 .ov-ic-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-ic-sub { font-size: 12.5px; color: var(--muted); }
 .ov-count { font-size: 11.5px; font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
@@ -93,20 +103,3 @@
 /* V1.4.8: "Waiting on you" under Activity (right column of the top row) */
 .ov-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 .ov-side > * { min-height: 0; }
-.ov-turn { flex: 1 1 0; min-height: 90px; }
-/* V1.5.12-3: inside the Inbox box, above the list; the Inbox keeps its size, this part is capped and scrolls, one quiet line when empty */
-.ov-turn.ov-turn-in { flex: none; min-height: 0; max-height: 38%; display: flex; flex-direction: column; margin-top: 8px; padding-bottom: 8px; border-bottom: var(--bw-hair) solid var(--line); }
-.ov-turn-h { margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; }
-.ov-turn-h .ov-turn-empty { margin: 0; font-weight: 400; font-size: 12px; color: var(--faint); }
-.ov-turn.ov-turn-in.quiet { padding-bottom: 6px; }
-.ov-turn.ov-turn-in .ov-turn-list { flex: 1; min-height: 0; }
-.ov-turn-n { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--muted); }
-.ov-turn-empty { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
-.ov-turn-list { margin-top: 8px; overflow-y: auto; min-height: 0; font-size: 12.5px; }
-.ov-turn-pj { display: flex; align-items: center; gap: 7px; margin: 6px 0 2px; font-size: 11.5px; color: var(--faint); }
-.ov-turn-pj i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.ov-turn-pj span { margin-left: auto; }
-.ov-turn label { display: flex; gap: 9px; align-items: flex-start; padding: 3px 0; cursor: pointer; color: var(--muted); }
-.ov-turn input { margin-top: 3px; accent-color: #B5A57E; }
-.ov-turn .done { color: var(--faint); text-decoration: line-through; }
-.ov-turn input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

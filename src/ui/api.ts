@@ -12,6 +12,8 @@ export interface UsagePoint { t: number; est: boolean; five: number; weekly: num
 export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number }
 export interface UsageOverview {
   ok: true; points: UsagePoint[]; live: UsageLive | null;
+  /** V1.5.40: live = fresh status-line reading, stale = older than 10 min, none = no reading yet, error = file unreadable */
+  state?: 'live' | 'stale' | 'none' | 'error'; lastUpdated?: number | null; liveError?: string; lastRealAt?: number | null;
   resets: { five: number | null; week: number | null };
   /** round id (V1.2.63, R24) -> project name */
   roundProject: Record<string, string>;
@@ -34,7 +36,7 @@ export interface QueueRow { id: string; title: string; open: number; summary?: s
 export interface QueueInfo { current: string; total?: number; rows: QueueRow[] }
 
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
-export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
+export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string; needs?: string }
 export type ApiResult = { ok: true; [k: string]: unknown } | { ok: false; error?: string } | null;
 /** V1.3.14 `brain:data` (src/main-brain.js): roles, skills and usage estimates for the Roles & Skills tab. */
 export interface BrainRole { n: string; kind: 'Mode' | 'Specialist'; d: string; me: string; sk: string; rules: string[]; hands: string[] }
@@ -91,7 +93,8 @@ export interface DashboardApi {
   ghChanged(dir: string): Promise<unknown>;
   ghInit(dir: string): Promise<unknown>;
   ghCliStatus(): Promise<unknown>;
-  ghCreate(dir: string, name: string, isPublic: boolean): Promise<unknown>;
+  ghInspect(dir: string): Promise<unknown>;
+  ghCreate(dir: string, name: string, isPublic: boolean, opts?: { description?: string; confirmed?: boolean }): Promise<unknown>;
   ghAddRemote(dir: string, url: string): Promise<unknown>;
   openLive(url: string): Promise<unknown>;
   deployStart(project: string): Promise<unknown>;
@@ -122,6 +125,14 @@ export interface DashboardApi {
   sendReport(name: string, file: string): Promise<unknown>;
   debugReport(name: string, file: string): Promise<unknown>;
   taskAdd(text: string, role: string): Promise<unknown>;
+  vaultCheckView(): Promise<unknown>;
+  vaultCheckQueue(): Promise<unknown>;
+  debugCardList(): Promise<unknown>;
+  debugCardStart(id: string): Promise<unknown>;
+  blockersList(): Promise<unknown>;   // V1.5.60: needs-Colin blockers (local window only)
+  blockersResolve(id: string, confirmed: boolean): Promise<unknown>;
+  blockersDebug(id: string): Promise<unknown>;
+  blockersDismiss(id: string, note?: string): Promise<unknown>;
   usageLog(five: number, weekly: number): Promise<unknown>;
   usageModel(): Promise<unknown>;
   usageSetResets(five: unknown, week: unknown): Promise<unknown>;
@@ -133,7 +144,7 @@ export interface DashboardApi {
   queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
-  reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string } | { ok: false; error: string } | null>;
+  reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string; raw?: string; paired?: boolean } | { ok: false; error: string } | null>;
   brainData(): Promise<BrainDataResult>;
   brainSuggest(target: string, kind: 'role' | 'skill', text: string): Promise<ApiResult>;
   approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;

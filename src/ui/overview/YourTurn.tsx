@@ -20,7 +20,7 @@ function useTurns(): Turn[] {
     for (const it of r.items) if (!it.archived && !newest.has(it.project)) newest.set(it.project, it);   // items come newest first
     const got = await Promise.all([...newest.values()].map(async (it) => {
       const t = await api.reportsRead(it.project, it.file, false).catch(() => null);
-      return t && t.ok ? { project: it.project, file: it.file, stamp: it.stamp, items: splitYourTurn(t.text).turn.map(plain) } : null;
+      return t && t.ok ? { project: it.project, file: it.file, stamp: it.stamp, items: splitYourTurn(t.raw || t.text).turn.map(plain) } : null;
     }));
     setTurns(got.filter((x): x is Turn => !!x && x.items.length > 0));
   }, []);

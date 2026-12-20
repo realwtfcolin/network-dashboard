@@ -2,7 +2,7 @@
 // usage-live.json and Usage Log.md live), debounced 300 ms. The one timer is the 1 s clock for "last reading" and countdowns.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, type UsageOverview } from '../api';
-import { onVaultChange } from '../graph/useLive';
+import { onVaultChange, onRunExitEvent } from '../graph/useLive';
 
 export function useUsage() {
   const [res, setRes] = useState<UsageOverview | null>(null);
@@ -18,7 +18,10 @@ export function useUsage() {
     void load();
     let t: ReturnType<typeof setTimeout> | undefined;
     const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), 300); });
-    return () => { clearTimeout(t); off(); };
+    // V1.5.40: also every 30 s and when a run ends, so a changed usage-live.json never waits for a vault event.
+    const tick = setInterval(() => void load(), 30000);
+    const offExit = onRunExitEvent(() => void load());
+    return () => { clearTimeout(t); clearInterval(tick); off(); offExit(); };
   }, [load]);
   return { res, error };
 }

@@ -60,7 +60,7 @@ export function QueueList({ name, info, busy, toast, reload }: Props) {
             );
           })}
         </ol>
-      ) : <div className="pq-empty">Nothing waiting.</div>}
+      ) : <div className="pq-empty">{queued ? 'Nothing waiting.' : 'No rounds yet.'}</div>}
       {(info.total ?? rows.length) > rows.length && <div className="pq-empty">{(info.total ?? rows.length) - rows.length} more</div>}
       <div className="pq-btns">
         <button type="button" className="btn pq-btn" disabled={!!why || working} title={why || `Set CURRENT ROUND to ${rows[0]?.id}. No run starts.`} onClick={() => void queueNext()}>

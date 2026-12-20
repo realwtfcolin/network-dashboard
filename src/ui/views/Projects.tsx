@@ -1,7 +1,7 @@
 // V1.3.8: the Projects view (mockup notes/mockup/R7 Mockup.html, Projects tab). One glass card per project in its fixed
 // color; clicking a card makes it the run dock's target (shared with the Graph). The cards scroll inside; the dock
 // stays on screen. Live by events only (vault:changed, run:line, run:exit), like the Graph.
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useMotionPrefs } from '../motionPrefs';
 import { api, isRemote, LOCAL_ONLY_NOTE } from '../api';
@@ -23,6 +23,8 @@ import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
 import { QueueList, useQueues } from '../projects/QueueList';
 import { ChecksLine } from '../projects/ChecksLine';
+import { VaultCheckLine } from '../projects/VaultCheckLine';
+import { DebuggerCard } from '../projects/DebuggerCard';
 import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, usageTip, versionOf, type PProject } from '../projects/model';
 import '../graph/graph.css';
 import '../overview/overview.css';
@@ -122,12 +124,6 @@ export function Projects() {
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
-        {p.general && (() => {
-          const vc = (p as { vaultCheck?: { date: string; state: string; summary: string; ideas: number } | null }).vaultCheck;
-          if (!vc) return null;
-          const line = vc.state === 'done' ? `Vault check ${vc.date}: ${vc.summary || 'done'}. ${vc.ideas} optimization idea${vc.ideas === 1 ? '' : 's'} handed off.` : `Vault check ${vc.date}: waiting in the queue.`;
-          return <div className="muted" style={{ fontSize: 12, marginTop: 6 }} title={line}>{line}</div>;
-        })()}
         <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : usageTip(u)}>
           <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.week || 0))}%` }} />
           <b className="pcard-bl">wk</b>
@@ -177,7 +173,16 @@ export function Projects() {
         </Section>
         {taskCards.length > 0 && (
           <Section id="tasks" title="Tasks" count={taskCards.length} reduce={reduce}>
-            <div className="pj-grid">{taskCards.map((p, i) => renderCard(p, i))}</div>
+            <div className="pj-grid">
+              {taskCards.map((p, i) => renderCard(p, i))}
+              {/* V1.5.58: the Nightly vault check and the Debugger are their own cards next to General tasks (same shell, no GitHub row) */}
+              {taskCards.map((p, i) => (
+                <Fragment key={'aux-' + p.name}>
+                  <VaultCheckLine tick={`${p.running ? 1 : 0}|${JSON.stringify((p as { vaultCheck?: unknown }).vaultCheck ?? null)}`} toast={setToast} count={p.vaultWaiting || 0} index={taskCards.length + i} reduce={reduce} />
+                  <DebuggerCard tick={`${p.running ? 1 : 0}|${(data?.handoffs || []).length}|${((p as { tasks?: unknown[] }).tasks || []).length}`} toast={setToast} index={taskCards.length + i + 1} reduce={reduce} />
+                </Fragment>
+              ))}
+            </div>
           </Section>
         )}
       </div>

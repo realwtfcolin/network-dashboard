@@ -48,7 +48,7 @@ export function alpha(hex: string, a: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-export interface ProjectColor { key: PaletteKey | 'neutral'; base: string; tint: string; text: string }
+export interface ProjectColor { key: PaletteKey | 'neutral' | 'vault' | 'debugger'; base: string; tint: string; text: string }
 const make = (key: PaletteKey): ProjectColor => ({
   key, base: BASE[key], tint: alpha(BASE[key], 0.12), text: TEXT[key] ?? BASE[key],
 });
@@ -57,6 +57,13 @@ export const palette: Record<PaletteKey, ProjectColor> = Object.fromEntries(
 ) as Record<PaletteKey, ProjectColor>;
 
 // Shared roles and project-less items stay white.
+/** V1.5.58: accents of the two task cards (colour-coded like projects, but not part of the project palette). General tasks stays NEUTRAL_COLOR.
+ *  Also used for their role nodes in the Graph and Roles & Skills and for the Debugger pop-up. `text` is the readable tone on the dark surfaces,
+ *  `hover` the lighter step. Mirrored as --accent-vault* and --accent-debugger* in styles.css. No halo: borders stay halo-free. */
+export interface TaskAccent extends ProjectColor { hover: string; rgb: [number, number, number] }
+export const VAULT_COLOR: TaskAccent = { key: 'vault', base: '#8B5CF6', tint: alpha('#8B5CF6', 0.14), text: '#BBA3FF', hover: '#A07CFA', rgb: [139, 92, 246] };
+export const DEBUGGER_COLOR: TaskAccent = { key: 'debugger', base: '#0F8FA3', tint: alpha('#0F8FA3', 0.16), text: '#5CC8D6', hover: '#18A9BF', rgb: [15, 143, 163] };
+export const ROLE_ACCENT: Record<string, TaskAccent> = { 'Vault Librarian': VAULT_COLOR, Debugger: DEBUGGER_COLOR };
 export const NEUTRAL_COLOR: ProjectColor = { key: 'neutral', base: '#FFFFFF', tint: 'rgba(255,255,255,0.12)', text: neutrals.text };
 
 // Assignments: seeded from projectColors.json; a new project takes the next unused color.

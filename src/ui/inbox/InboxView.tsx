@@ -2,7 +2,8 @@
 // list. Right: the reading pane (full screen on the phone). Keys: j/k move, Enter open, e archive, s star, u back, / search, ? help.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Clock, Inbox as InboxIcon, Star, type LucideProps } from 'lucide-react';
-import type { ComponentType } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
+import { useSplit } from '../components/useSplit';
 import { FOLDERS, folderRows, matches, patchState, snapOf, snoozeUntil, type Folder } from './inboxModel';
 import { useInbox } from './useInbox';
 import { InboxList } from './InboxList';
@@ -21,6 +22,8 @@ export function InboxView() {
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  // V1.5.47-2: the reading pane's default share is 1.5 times the old one (old 1 of 2.35 = 0.426; new 0.64), draggable, saved.
+  const split = useSplit('nd.inbox.split', 0.64, 0.3, 0.75);
 
   const rows = useMemo(() => folderRows(items, state, folder, now).filter((r) => matches(r, q)), [items, state, folder, now, q]);
   const open = rows.find((r) => r.key === openKey) || null;
@@ -62,7 +65,7 @@ export function InboxView() {
   });
 
   return (
-    <div className={`ib-root${openKey ? ' has-open' : ''}`}>
+    <div ref={split.box} className={`ib-root${openKey ? ' has-open' : ''}`} style={{ '--ib-l': `${(1 - split.frac).toFixed(3)}fr`, '--ib-r': `${split.frac.toFixed(3)}fr` } as CSSProperties}>
       <nav className="ib-folders glass" aria-label="Inbox folders">
         {FOLDERS.map((f) => {
           const Icon = ICONS[f], n = folderCount(f);
@@ -78,6 +81,7 @@ export function InboxView() {
         <InboxList folder={folder} rows={rows} now={now} openKey={openKey} cursor={cursor} picked={picked} q={q} setQ={setQ} searchRef={searchRef}
           onPick={pick} onOpen={openItem} onArchive={archiveKeys} onRead={markRead} onSnooze={snooze} onStar={star} />
       </div>
+      <div className="ib-split" aria-label="Resize the reading pane" {...split.grip}><i /></div>
       <div className="ib-side glass">
         <ReadingPane row={open} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])} />
       </div>

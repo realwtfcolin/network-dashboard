@@ -19,7 +19,49 @@ function syncHandoffs(vault, data) {
   return (closed.ok && closed.moved) || (vc.ok && vc.added) ? { ...q, ok: true, changed: true } : q;
 }
 
-function register(getWin, getVault) {
+function register(getWin, getVault, readSettings) {
+  // V1.5.53-2: read-only nightly settings for the Nightly vault check line; and Run now (queues today's one task, never a second).
+  ipcMain.handle('vaultcheck:view', () => {
+    try {
+      const gt = (loadVault(getVault()).projects || []).find((p) => p.general) || {};
+      const settings = require('./core/nightly').clean(((readSettings && readSettings()) || {}).nightly);
+      let qa = null;   // V1.5.59-4: the last nightly app check result, written by Claude/Automation/ui-check.mjs
+      try { qa = JSON.parse(require('fs').readFileSync(path.join(paths(getVault()).BRAIN, 'notes', 'Reports', 'ui-check', 'last.json'), 'utf8')); } catch { /* none yet */ }
+      return { ok: true, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa }) };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('vaultcheck:queue', () => {
+    try {
+      const r = require('./core/vaultcheck').syncDaily(path.join(paths(getVault()).BRAIN, 'notes', 'Tasks.md'));
+      if (r.ok) { store.invalidate(); setTimeout(() => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('vault:changed'); }, 200); }
+      return r;
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  // V1.5.54-2: the Debugger card's open tasks (read only), and Start (queues the one General task for a row, never a second).
+  const tasksPath = () => path.join(paths(getVault()).BRAIN, 'notes', 'Tasks.md');
+  const readTasks = () => { try { return require('fs').readFileSync(tasksPath(), 'utf8'); } catch { return ''; } };
+  ipcMain.handle('debugcard:list', () => {
+    try {
+      const v = loadVault(getVault()), gt = (v.projects || []).find((p) => p.general) || {};
+      const keys = [...readTasks().matchAll(/\[hq \w+ ([a-z0-9]+)\]/g)].map((m) => m[1]);
+      const DC = require('./core/debugcard');
+      return { ok: true, running: !!gt.running, rows: DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.running }) };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
+  ipcMain.handle('debugcard:start', (_e, id) => {
+    try {
+      const v = loadVault(getVault()), DC = require('./core/debugcard');
+      const row = DC.list(v.handoffs || []).find((r) => r.id === id), t = DC.taskFor(row, v.handoffs || [], readTasks());
+      if (!t) return { ok: false, error: 'This one is not a task the Debugger can start (it needs you).' };
+      if (!t.queued) {
+        const r = addTask(tasksPath(), t.text, 'Debugger');
+        if (!r.ok) return r;
+        store.invalidate();
+        setTimeout(() => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('vault:changed'); }, 200);
+      }
+      return { ok: true, queued: !t.queued };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   ipcMain.handle('task:add', (_e, text, role) => {
     try {
       const v = loadVault(getVault());

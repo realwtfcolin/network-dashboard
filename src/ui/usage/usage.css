@@ -1,6 +1,7 @@
 /* V1.3.2 (R7c): Overview layout and usage charts. Values follow notes/mockup/R7 Mockup.html (Overview tab).
    One screen, no page scroll: every row has a fixed share of the height and nothing grows past it. */
-.ov-root { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr); gap: 12px; overflow: hidden; }
+/* V1.5.55: .ov-root is a column of rows (see overview.css) */
+.ov-root { position: relative; }
 
 /* greeting */
 .ov-hello { padding: 0 4px; }

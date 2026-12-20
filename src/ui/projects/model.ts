@@ -8,7 +8,7 @@ import type { UsageOverview } from '../api';
 import type { Project } from '../graph/model';
 
 export type PProject = Project & {
-  pauseText?: string | null; waiting?: number; queuedNew?: number;
+  pauseText?: string | null; waiting?: number; ownWaiting?: number; vaultWaiting?: number; queuedNew?: number;
   gitVer?: { version?: string; changed?: number; dirty?: boolean } | null;
   gh?: { hasRemote: boolean; ahead: number; repoUrl: string } | null; dir?: string;
   lastReportInfo?: { result?: string; round?: string; time?: string; name?: string } | null;
@@ -54,7 +54,7 @@ export function versionOf(p: PProject): string {
 
 /** V1.5.30: "V1.3.8 R5: title", or "V1.3.7 R4 (finished)" when no round is queued. Old R-names are never shown. */
 export function roundLine(p: PProject): string {
-  if (p.general) return p.waiting ? `${p.waiting} task${p.waiting === 1 ? '' : 's'} waiting` : 'No task waiting';
+  if (p.general) { const n = p.ownWaiting ?? p.waiting; return n ? `${n} task${n === 1 ? '' : 's'} waiting` : 'No task waiting'; }   // V1.5.58: own tasks only
   const queued = !!p.currentRound && !/^none$/i.test(p.currentRound);
   if (queued) return [p.roundTag, p.roundTitle].filter(Boolean).join(': ') || 'Round queued';
   return p.lastRoundTag ? `${p.lastRoundTag} (finished)` : 'None queued';

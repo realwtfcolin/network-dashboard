@@ -8,11 +8,12 @@ import { projectColor } from '../tokens';
 import type { LiveStep, VaultData } from '../graph/model';
 import { useLive } from '../graph/useLive';
 import { useNow, useUsage } from '../usage/hooks';
+import { UsageStatus } from '../usage/UsageStatus';
 import { buildView, fmtDur, OTHER, roundBars, visible, type StackPoint } from '../usage/model';
 import { UNCLEAR } from '../usage/windows';
 import type { HandoffLine } from '../api';
 import { useFanout } from '../fanout/useFanout';
-import { InboxCard } from '../overview/InboxCard';
+import { Inbox } from '../overview/Inbox';
 import { useInbox } from '../inbox/useInbox';
 import { Activity } from '../overview/Activity';
 import { useRuns } from '../overview/hooks';
@@ -88,15 +89,16 @@ export function Overview() {
   const hasReading = !!view.last;
   const fiveIn = f.reset != null ? fmtDur(f.reset - now) : null, weekIn = w.reset != null ? fmtDur(w.reset - now) : null;
 
+  // V1.5.55: greeting on top; then Inbox (left) and Activity (right of it) in one row; then the usage row:
+  // gauges, Usage over time, and Usage per round with Tokens used on the right of the chart.
   return (
     <div className="ov-root">
       <Greeting five={hasReading && f.current ? f.current.total : null} resetIn={fiveIn} needs={needs} step={step} reduce={reduce} />
       <div className="ov-top">
-        <InboxCard total={inbox.counts.total} unread={inbox.counts.unread} />
-        <div className="ov-side">
-          <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
-        </div>
+        <Inbox handoffs={handoffs} projects={projNames} reduce={reduce} />
+        <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
       </div>
+      <UsageStatus res={res} error={error} now={now} est={!!view.last && view.last.est && !view.last.live} />
       <div className="ov-usage">
         <div className="ov-gauges">
           <Gauge name="5-hour" value={hasReading ? visible(f.current, hidden) : null} arcs={arcsOf(f.current, view.names, hidden)} resetIn={fiveIn} reduce={reduce} />
@@ -109,7 +111,6 @@ export function Overview() {
           <TokenCard colorOf={colorOf} />
         </div>
       </div>
-      {error && !res && <div className="ov-err">{error}</div>}
     </div>
   );
 }

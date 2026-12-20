@@ -1,5 +1,10 @@
 /* V1.5.34: the owner Inbox (Gmail-style). Dense rows 32px, bold borders (--bw), flat (no shadows), Inter. */
-.ib-root { display: grid; grid-template-columns: 172px minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; height: 100%; min-height: 0; position: relative; }
+.ib-root { display: grid; grid-template-columns: 172px minmax(240px, var(--ib-l, 0.36fr)) 14px minmax(0, var(--ib-r, 0.64fr)); gap: 14px 0; height: 100%; min-height: 0; position: relative; }
+.ib-root > .ib-folders { margin-right: 14px; }
+/* V1.5.47-2: the draggable divider between the list and the reading pane (the pane grows to the left) */
+.ib-split { display: grid; place-items: center; cursor: col-resize; touch-action: none; }
+.ib-split i { width: 2px; height: 36px; border-radius: 2px; background: var(--line); }
+.ib-split:hover i, .ib-split:focus-visible i { background: var(--text); }
 .ib-folders { display: flex; flex-direction: column; gap: 4px; padding: 10px; min-height: 0; }
 .ib-folder { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; border-radius: var(--r-btn); border: var(--bw) solid transparent; color: var(--muted); font-size: 13px; cursor: pointer; text-align: left; }
 .ib-folder:hover { background: var(--glass2); color: var(--text); }
@@ -70,10 +75,12 @@
 .ib-help dt { flex: 0 0 64px; }
 .ib-help kbd { font-family: inherit; font-size: 11.5px; padding: 1px 6px; border: var(--bw) solid var(--line); border-radius: 6px; }
 
-@media (max-width: 1100px) { .ib-root { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); } .ib-from { flex-basis: 100px; } .ib-snip { display: none; } }
+@media (max-width: 1100px) { .ib-root { grid-template-columns: 150px minmax(240px, var(--ib-l, 0.36fr)) 14px minmax(0, var(--ib-r, 0.64fr)); } .ib-from { flex-basis: 100px; } .ib-snip { display: none; } }
 /* Phone: one column; tapping opens the item full screen with a back arrow and a bottom actions bar. */
 @media (max-width: 759px) {
   .ib-root { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .ib-root > .ib-folders { margin-right: 0; }
+  .ib-split { display: none; }
   .ib-folders { flex-direction: row; overflow-x: auto; padding: 6px; }
   .ib-folder { flex: none; }
   .ib-helpbtn { display: none; }

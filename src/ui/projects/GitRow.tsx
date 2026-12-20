@@ -46,7 +46,8 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
   }, [dir, readChanged]);
   useEffect(() => { if (wasBusy.current && !busy) void readChanged(); wasBusy.current = busy; }, [busy, readChanged]);
 
-  if (isRemote || (!dir && !p.general)) return null;
+  // V1.5.52: General tasks and other cards without a project folder are never on GitHub: no row at all.
+  if (isRemote || !dir || p.general) return null;
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   const ahead = gh?.ahead || 0;
 
@@ -101,7 +102,7 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
   const icon = (label: string, el: ReactNode, onClick: () => void, disabled = false, title = label) => (
     <button type="button" className="gh-ic" aria-label={label} title={title} disabled={disabled} onClick={(e) => { stop(e); onClick(); }}>{el}</button>
   );
-  const na = !!p.general, why = na ? 'Not applicable to General tasks' : 'Connect GitHub first';
+  const why = 'Connect GitHub first';
   const chip = (cls: string, ok: boolean, text: string, tip = '') => (
     <span className={`gh-chip ${cls}`} title={tip || text}>
       {ok ? <Check size={12} aria-label="Yes" /> : <X size={12} aria-label="No" />}<span className="gh-t">{text}</span>
@@ -117,8 +118,8 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
           </div>
           <div className="gh-r2">
             {chip('ok', true, 'Connected')}
-            {chip(aheadLv, !ahead, ahead ? `${plural(ahead, 'commit')} not on GitHub` : 'All commits on GitHub',
-              aheadLv === 'bad' ? `${plural(ahead, 'commit')} only on this computer: use Push` : '')}
+            {chip(aheadLv, !ahead, ahead ? `${ahead} not pushed` : 'All pushed',
+              aheadLv === 'bad' ? `${plural(ahead, 'commit')} only on this computer: use Push` : ahead ? `${plural(ahead, 'commit')} not on GitHub` : 'All commits are on GitHub')}
           </div>
           <div className="gh-r3 gh-ctl">
             {icon('Open on GitHub', <ExternalLink size={14} />, () => void api.openRepo(gh.repoUrl), !gh.repoUrl)}
@@ -134,17 +135,17 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
       ) : (
         <>
           <div className="gh-r1">
-            {!p.gitVer && !na ? (
+            {!p.gitVer ? (
               <Button variant="primary" className="gh-connect" disabled={busy || working} title={busy ? 'A round is running' : 'Create local history first'}
                 onClick={(e) => { stop(e); void createRepo(); }}><GitBranch size={14} /> Create repository</Button>
             ) : (
-              <Button variant="primary" className="gh-connect" disabled={busy || working || na} title={na ? why : busy ? 'A round is running' : 'Connect this project to GitHub'}
+              <Button variant="primary" className="gh-connect" disabled={busy || working} title={busy ? 'A round is running' : 'Connect this project to GitHub'}
                 onClick={(e) => { stop(e); setConnectOpen(true); }}><Link2 size={14} /> Connect GitHub</Button>
             )}
           </div>
           <div className="gh-r2">
-            {chip('', false, na ? 'Not applicable' : 'Not connected to GitHub')}
-            {chip('', false, na ? 'Not applicable' : 'No commits on GitHub')}
+            {chip('', false, 'Not connected', 'Not connected to GitHub')}
+            {chip('', false, 'No commits', 'No commits on GitHub')}
           </div>
           <div className="gh-r3 gh-ctl">
             {icon('Open on GitHub', <ExternalLink size={14} />, () => {}, true, why)}
@@ -152,11 +153,11 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
             {icon('Push to GitHub', <ArrowUp size={14} />, () => {}, true, why)}
             {icon('Commit changes', <GitCommitHorizontal size={14} />, () => {}, true, why)}
             <i className="gh-div" />
-            {icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude(), na, na ? why : 'Open in Claude Code')}
+            {icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude())}
           </div>
         </>
       )}
-      <ConnectGithub open={connectOpen} onClose={() => setConnectOpen(false)} dir={dir} name={p.name} onDone={(m) => { setConnectOpen(false); toast(`${p.name}: ${m}`); void refresh(); void reload(); }} />
+      <ConnectGithub open={connectOpen} onClose={(linked) => { setConnectOpen(false); if (linked) { void refresh(); void reload(); } }} dir={dir} name={p.name} onLinked={(m) => toast(`${p.name}: ${m}`)} onDone={(m) => { setConnectOpen(false); toast(`${p.name}: ${m}`); void refresh(); void reload(); }} />
       <Modal open={commitOpen} onClose={() => setCommitOpen(false)} title={`Commit ${plural(changed, 'file')} in ${p.name}?`} width={440}>
         <div className="pj-add">
           <p className="g-muted">Local only: nothing is pushed.</p>

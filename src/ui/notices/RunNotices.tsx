@@ -65,7 +65,9 @@ export function RunNotices() {
       const kind: RunKind = general ? (paused ? 'failed' : 'ok') : rep ? kindOf(rep.result) : paused ? 'failed' : 'ok';
       const fixable = !!rep && (kind === 'failed' || kind === 'needs' || rep.problem);
       const n: Notice = {
-        id: ++seq, kind, line: finishLine(name, kind), text: plainSentence(name, kind, rep ? rep.plain : ''),
+        id: ++seq, kind, line: finishLine(name, kind),
+        // V1.5.38-4: a needs-you finish names what needs him ("Needs you: run ui:build, screenshots")
+        text: kind === 'needs' && rep && rep.needs ? `${name}: Needs you: ${rep.needs}.` : plainSentence(name, kind, rep ? rep.plain : ''),
         issue: fixable && rep ? { project: name, file: rep.file, archived: false, kind } : null,
         open: rep ? { project: name, file: rep.file } : undefined,
       };

@@ -21,7 +21,7 @@ export function FixIssue({ issue, from, onClose }: { issue: IssueRef | null; fro
     let live = true;
     api.reportsRead(issue.project, issue.file, issue.archived).then((r) => {
       if (!live) return;
-      setProblems(r && r.ok ? problemsOf(r.text) : []);
+      setProblems(r && r.ok ? problemsOf(r.raw || r.text) : []);
       if (!r || !r.ok) setMsg({ text: (r && !r.ok && r.error) || 'Could not read the report.', err: true });
     }).catch(() => live && setProblems([]));
     return () => { live = false; };

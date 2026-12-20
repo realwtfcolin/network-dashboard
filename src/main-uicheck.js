@@ -11,6 +11,8 @@ const U = require('./core/uicheck');
 
 const arg = (k) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : ''; };
 const OUT = arg('out'), SHOTS = arg('shots');
+// 2026-12-20: optional window size for the smoke test (scripts/ui-smoke.mjs): --size=1366x768; default is the nightly check's 1400x850.
+const SIZE = (/^(\d{3,4})x(\d{3,4})$/.exec(arg('size')) || [0, '1400', '850']).slice(1, 3).map(Number);
 const refused = [];
 
 /** Install before any handler is registered: changing channels answer null and are recorded; `send` channels are dropped. */
@@ -45,7 +47,7 @@ async function start(vault) {
     const index = path.join(__dirname, '..', 'dist-ui', 'index.html');
     if (!fs.existsSync(index)) { result.fatal = 'dist-ui is not built (run npm run ui:build)'; clearTimeout(guardTimer); return finish(1); }
     const win = new BrowserWindow({
-      width: 1400, height: 850, show: false, backgroundColor: '#14121c',
+      width: SIZE[0], height: SIZE[1], show: false, backgroundColor: '#14121c',
       webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
     });
     const wc = win.webContents;
@@ -66,7 +68,7 @@ async function start(vault) {
       errors = [];
       const r = { view, ok: true, errors: [], clicked: 0, failed: [] };
       try {
-        const found = await js(`(()=>{const b=document.querySelector('nav[aria-label=Main] button[aria-label=${q(view)}]');if(!b)return false;b.click();return true;})()`);
+        const found = await js(`(()=>{const b=document.querySelector('nav[aria-label=Main] button[aria-label^=${q(view)}]');if(!b)return false;b.click();return true;})()`);
         if (!found) { r.ok = false; r.errors.push('sidebar button not found'); }
         else {
           await sleep(1800);

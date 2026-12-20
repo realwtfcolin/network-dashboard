@@ -1,7 +1,7 @@
 // V1.3.1 (R7b): graph model for the new UI. Nodes and edges come from window.api.loadVault() exactly as the old
 // graph gets them; home positions come from the shared Tidy layout (src/core/tidy.js).
 import { Tidy } from '../core';
-import { NEUTRAL_COLOR, projectColor, type ProjectColor } from '../tokens';
+import { NEUTRAL_COLOR, ROLE_ACCENT, projectColor, type ProjectColor } from '../tokens';
 
 export interface Project {
   id: string; name: string; general?: boolean; running?: boolean; paused?: boolean; hasWork?: boolean;
@@ -55,7 +55,7 @@ export function buildGraph(d: VaultData): { nodes: GNode[]; edges: GEdge[] } {
     return {
       id: n.id, type: n.type, label: n.label, x: pos.x, y: pos.y,
       r: n.type === 'colin' ? R.colin : n.type === 'assistant' ? R.assistant : n.type === 'project' ? R.project : n.specialist ? R.tool : R.agent,
-      color: real ? projectColor(p!.name) : NEUTRAL_COLOR, project: p, sub, avatar: avatarId(n), neutral: !real,
+      color: real ? projectColor(p!.name) : ROLE_ACCENT[n.label] || NEUTRAL_COLOR, project: p, sub, avatar: avatarId(n), neutral: !real,
     };
   });
   const edges = d.edges.map((e) => ({ id: e.id, from: e.from, to: e.to, kind: e.kind, label: e.label || '' }));
