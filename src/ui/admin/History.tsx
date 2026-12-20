@@ -1,6 +1,6 @@
 // V1.3.15: Admin > History. Left: the run timeline (pass/fail icon, version, project, when, usage, link to its report).
 // Right: Errors and warnings, every WARN, FAILED, parked and needs-you line of the reports grouped by cause with counts;
-// filter by severity, project and date; a group opens the list of its reports. "Open report" jumps to the Reports tab.
+// filter by severity, project and date; a group opens the list of its reports. "Open report" opens History > Round reports.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Minus, X } from 'lucide-react';
 import { api, isRemote, type AdminGroup, type AdminRun } from '../api';
@@ -8,6 +8,8 @@ import { Glass } from '../components/Glass';
 import { Segmented } from '../components/Segmented';
 import { onVaultChange } from '../graph/useLive';
 import { projectColor } from '../tokens';
+import { hasJump, jumpToReport, onJump } from './jump';
+import { Reports } from '../views/Reports';
 
 type Sev = 'all' | AdminGroup['severity'];
 type Range = 'all' | 'day' | 'week';
@@ -21,7 +23,21 @@ function RunIcon({ result }: { result: string }) {
   return <span className="rp-ico" title={word} style={{ color, display: 'inline-flex' }}><Icon size={16} strokeWidth={2.4} aria-label={word} /></span>;
 }
 
-export function History({ openReport }: { openReport: (project: string, file: string, archived: boolean) => void }) {
+// V1.5.34: History has two parts: the runs and errors (as before) and the Round reports reader (summaries plus the
+// Raw toggle) that was the sidebar Reports tab. "Open report" switches to the reader with that report selected.
+type Mode = 'runs' | 'reports';
+export function History() {
+  const [mode, setMode] = useState<Mode>(() => (hasJump() ? 'reports' : 'runs'));
+  useEffect(() => onJump(() => setMode('reports')), []);
+  return (
+    <div className="ad-hist">
+      <div className="ad-tabs"><Segmented<Mode> ariaLabel="History part" value={mode} onChange={setMode} options={[{ value: 'runs', label: 'Runs and errors' }, { value: 'reports', label: 'Round reports' }]} /></div>
+      {mode === 'reports' ? <Reports /> : <RunsAndErrors openReport={jumpToReport} />}
+    </div>
+  );
+}
+
+function RunsAndErrors({ openReport }: { openReport: (project: string, file: string, archived: boolean) => void }) {
   const [runs, setRuns] = useState<AdminRun[] | null>(null);
   const [groups, setGroups] = useState<AdminGroup[]>([]);
   const [scanned, setScanned] = useState(0);

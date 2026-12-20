@@ -12,11 +12,10 @@ import { buildView, fmtDur, OTHER, roundBars, visible, type StackPoint } from '.
 import { UNCLEAR } from '../usage/windows';
 import type { HandoffLine } from '../api';
 import { useFanout } from '../fanout/useFanout';
-import { Inbox } from '../overview/Inbox';
+import { InboxCard } from '../overview/InboxCard';
+import { useInbox } from '../inbox/useInbox';
 import { Activity } from '../overview/Activity';
 import { useRuns } from '../overview/hooks';
-import { decisionRows } from '../overview/model';
-import { OwnerInbox } from '../core';
 import '../overview/overview.css';
 import { Gauge, type Arc } from '../usage/Gauge';
 import { LiveChart, type RangeKey } from '../usage/LiveChart';
@@ -78,12 +77,12 @@ export function Overview() {
     return m;
   }, [res]);
   const runs = useMemo(() => rawRuns.map((r) => ({ ...r, pct: pctOf.has(r.version) ? pctOf.get(r.version)! : null })), [rawRuns, pctOf]);
-  // V1.3.5-5: the greeting counts Decisions only and names the first one (same order as the inbox).
+  // V1.5.34: the greeting counts what the Inbox card shows (items that need Colin) and names the newest one.
+  const inbox = useInbox();
   const needs = useMemo(() => {
-    const ds = decisionRows(handoffs, projNames, new Set());
-    const first = ds[0] ? OwnerInbox.ownerItems(handoffs).items.find((i) => OwnerInbox.keyOf(i.handoff) === ds[0].key) : undefined;
-    return { count: ds.length, first: first ? String(first.title || ds[0].subject).replace(/[.!?…]+$/, '') : '' };
-  }, [handoffs, projNames]);
+    const first = inbox.items.find((i) => { const s = inbox.state[i.key]; return !(s && (s.arch || (s.snooze && s.snooze > inbox.now))); });
+    return { count: inbox.counts.total, first: first ? first.subject.replace(/[.!?…]+$/, '') : '' };
+  }, [inbox.items, inbox.state, inbox.now, inbox.counts.total]);
 
   const f = view.five, w = view.week;
   const hasReading = !!view.last;
@@ -93,7 +92,7 @@ export function Overview() {
     <div className="ov-root">
       <Greeting five={hasReading && f.current ? f.current.total : null} resetIn={fiveIn} needs={needs} step={step} reduce={reduce} />
       <div className="ov-top">
-        <Inbox handoffs={handoffs} projects={projNames} reduce={reduce} />
+        <InboxCard total={inbox.counts.total} unread={inbox.counts.unread} />
         <div className="ov-side">
           <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
         </div>

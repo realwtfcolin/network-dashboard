@@ -18,11 +18,18 @@ import { finishLine, kindOf, plainSentence, type RunKind } from './report';
 import { needsRestart, RESTART_TEXT } from './restartRule';
 import { jumpToReport } from '../admin/jump';
 import { goTo } from '../nav';
+import { OwnerInbox } from '../core';
 import { InSlot, useHasSlot } from './slot';
 import { addNote, autoMs, goneNote, plusN, shownNotes, type Note } from './model';
 import './notices.css';
 
-interface Notice extends Note { text: string; line: string; kind: RunKind; issue: IssueRef | null; restart?: boolean; open?: { project: string; file: string } }
+interface Notice extends Note { text: string; line: string; kind: RunKind; issue: IssueRef | null; restart?: boolean; open?: { project: string; file: string }; inbox?: boolean }
+// V1.5.34: a failed or needs-you result (or a new Inbox item) opens the Inbox; a passed one opens its summary in Admin > History.
+function openNotice(n: Notice) {
+  if (n.inbox || n.kind === 'failed' || n.kind === 'needs' || !n.open) { goTo('Inbox'); return; }
+  jumpToReport(n.open.project, n.open.file, false); goTo('Admin');
+}
+const decisionKeys = (d: VaultData) => OwnerInbox.ownerItems<{ date: string; from: string; to: string; type: string; text: string; ask?: { title?: string | null } | null }>((d.handoffs || []) as never[]).items;
 let seq = 0;
 const STARTED = performance.timeOrigin || Date.now();   // V1.5.11-3: when this window (page) started
 let restartShown = 0;                                    // dist-ui build time already shown, so the note shows once per build
@@ -43,6 +50,7 @@ export function RunNotices() {
   const wrap = useRef<HTMLDivElement>(null);
   const prev = useRef<Map<string, boolean> | null>(null);
   const before = useRef(new Map<string, string>());   // project -> newest report key when its run was seen starting
+  const inboxKeys = useRef<Set<string> | null>(null);   // V1.5.34: Owner Inbox item keys already seen
 
   useEffect(() => {
     let alive = true;
@@ -81,6 +89,16 @@ export function RunNotices() {
       const now = new Map(d.projects.map((p) => [p.name, !!p.running]));
       const last = prev.current;
       prev.current = now;
+      // V1.5.34: a new Inbox decision or blocker arrives unread and fires one top-bar notice (not on the first load).
+      const dk = decisionKeys(d), keys = new Set(dk.map((i) => OwnerInbox.keyOf(i.handoff)));
+      const fresh = last && inboxKeys.current ? dk.filter((i) => !inboxKeys.current!.has(OwnerInbox.keyOf(i.handoff))) : [];
+      inboxKeys.current = keys;
+      if (fresh.length) {
+        const first = String(fresh[0].title || fresh[0].summary || '').split(/\s+/).slice(0, 10).join(' ');
+        const text = fresh.length === 1 ? `New in your Inbox: ${first}` : `${fresh.length} new items in your Inbox`;
+        setNotes((xs) => addNote(xs, { id: ++seq, kind: 'needs', line: text, text, issue: null, inbox: true }));
+        play('attention');
+      }
       if (!last) return;
       for (const p of d.projects) {
         const was = !!last.get(p.name);
@@ -110,7 +128,7 @@ export function RunNotices() {
   const icon = (n: Notice) => (n.restart ? <RotateCw size={14} strokeWidth={2} /> : n.kind === 'failed' ? <X size={15} strokeWidth={2.4} /> : n.kind === 'needs' ? <Hand size={14} strokeWidth={2} /> : <Check size={15} strokeWidth={2.4} />);
   const acts = (n: Notice) => (
     <span className="nt-acts">
-      {n.open && !n.restart && <button type="button" className="nt-link" onClick={() => { jumpToReport(n.open!.project, n.open!.file, false); goTo('Reports'); dismiss(n.id); setList(false); }}>Open</button>}
+      {(n.open || n.inbox) && !n.restart && <button type="button" className="nt-link" onClick={() => { openNotice(n); dismiss(n.id); setList(false); }}>Open</button>}
       {n.issue && <button type="button" className="nt-link" onClick={(e) => { setFrom(originOf(e.currentTarget)); setIssue(n.issue); dismiss(n.id); setList(false); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
       {!n.gone && <button type="button" className="nt-link nt-quiet" onClick={() => dismiss(n.id)}>{n.restart ? 'Got it' : 'Dismiss'}</button>}
     </span>

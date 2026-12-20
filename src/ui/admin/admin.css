@@ -4,6 +4,8 @@
 .ad-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ad-body > * { flex: 1; min-height: 0; }
 .ad-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.ad-hist { display: flex; flex-direction: column; gap: 12px; min-height: 0; }   /* V1.5.34: Runs and errors | Round reports */
+.ad-hist > :last-child { flex: 1; min-height: 0; }
 .ad-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; min-height: 0; }
 .ad-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-bottom: var(--bw-hair) solid var(--line); }
 .ad-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

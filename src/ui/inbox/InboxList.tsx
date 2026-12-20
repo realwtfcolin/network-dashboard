@@ -1,0 +1,65 @@
+// V1.5.34: the Inbox list. Toolbar (search, Select all, Archive, Mark read, Snooze) and dense rows: checkbox, star,
+// sender, bold subject while unread, one-line snippet, label chip, age; hover shows quick buttons.
+import type { RefObject } from 'react';
+import { Archive, Clock, MailOpen, Search, Star } from 'lucide-react';
+import { ageOf, type Folder, type Label, type Row } from './inboxModel';
+
+export const LABEL_CLASS: Record<Label, string> = { Decision: 'ib-l-dec', Blocked: 'ib-l-blk', Failed: 'ib-l-fail', 'Needs you': 'ib-l-need' };
+
+interface Props {
+  folder: Folder; rows: Row[]; now: number; openKey: string; cursor: number; picked: Set<string>;
+  q: string; setQ: (q: string) => void; searchRef: RefObject<HTMLInputElement | null>;
+  onPick: (keys: string[], on: boolean) => void; onOpen: (key: string) => void;
+  onArchive: (keys: string[]) => void; onRead: (keys: string[]) => void; onSnooze: (keys: string[]) => void; onStar: (key: string) => void;
+}
+
+export function InboxList({ folder, rows, now, openKey, cursor, picked, q, setQ, searchRef, onPick, onOpen, onArchive, onRead, onSnooze, onStar }: Props) {
+  const keys = rows.map((r) => r.key);
+  const sel = keys.filter((k) => picked.has(k));
+  const all = rows.length > 0 && sel.length === rows.length;
+  const target = sel.length ? sel : openKey ? [openKey] : [];
+  const live = folder !== 'Archive';
+  return (
+    <div className="ib-listwrap">
+      <div className="ib-tools">
+        <label className="ib-check" title="Select all">
+          <input type="checkbox" checked={all} aria-label="Select all" onChange={(e) => onPick(keys, e.target.checked)} />
+        </label>
+        <button type="button" className="ib-tool" disabled={!live || !target.length} title="Archive (e)" aria-label="Archive" onClick={() => onArchive(target)}><Archive size={15} />Archive</button>
+        <button type="button" className="ib-tool" disabled={!target.length} title="Mark read" aria-label="Mark read" onClick={() => onRead(target)}><MailOpen size={15} />Mark read</button>
+        <button type="button" className="ib-tool" disabled={!live || !target.length} title="Snooze until tomorrow 08:00" aria-label="Snooze" onClick={() => onSnooze(target)}><Clock size={15} />Snooze</button>
+        <span className="ib-search">
+          <Search size={14} aria-hidden="true" />
+          <input ref={searchRef} type="search" data-qa="safe" placeholder="Search the inbox (/)" aria-label="Search the inbox" value={q} onChange={(e) => setQ(e.target.value)} />
+        </span>
+      </div>
+      <div className="ib-list" role="listbox" aria-label={`${folder} items`}>
+        {!rows.length && <div className="ib-empty">{folder === 'Inbox' ? (q ? 'Nothing matches.' : 'All clear: nothing needs you.') : q ? 'Nothing matches.' : `Nothing in ${folder}.`}</div>}
+        {rows.map((r, i) => {
+          const unread = !r.st.read && folder !== 'Archive';
+          const cls = `ib-row${unread ? ' unread' : ''}${openKey === r.key ? ' open' : ''}${cursor === i ? ' cur' : ''}${picked.has(r.key) ? ' picked' : ''}`;
+          return (
+            <div key={r.key} className={cls} role="option" aria-selected={openKey === r.key} tabIndex={-1}
+              onClick={() => onOpen(r.key)}>
+              <input type="checkbox" className="ib-cb" checked={picked.has(r.key)} aria-label={`Select ${r.snap.subject}`}
+                onClick={(e) => e.stopPropagation()} onChange={(e) => onPick([r.key], e.target.checked)} />
+              <button type="button" className={`ib-star${r.st.star ? ' on' : ''}`} aria-label={r.st.star ? 'Unstar' : 'Star'} title={r.st.star ? 'Unstar (s)' : 'Star (s)'}
+                onClick={(e) => { e.stopPropagation(); onStar(r.key); }}><Star size={15} fill={r.st.star ? 'currentColor' : 'none'} /></button>
+              <span className="ib-from" title={r.snap.sender}><i className="ib-dot" style={{ background: r.item ? r.item.color : 'var(--faint)' }} />{r.snap.sender}</span>
+              <span className="ib-text"><b className="ib-subj">{r.snap.subject}</b>{r.item && <span className="ib-snip"> - {r.item.snippet}</span>}</span>
+              <span className={`ib-label ${LABEL_CLASS[r.snap.label]}`}>{r.snap.label}</span>
+              <span className="ib-age">{ageOf(r.snap.time, now)}</span>
+              {live && (
+                <span className="ib-quick" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" aria-label="Archive" title="Archive" onClick={() => onArchive([r.key])}><Archive size={14} /></button>
+                  <button type="button" aria-label="Mark read" title="Mark read" onClick={() => onRead([r.key])}><MailOpen size={14} /></button>
+                  <button type="button" aria-label="Snooze" title="Snooze until tomorrow 08:00" onClick={() => onSnooze([r.key])}><Clock size={14} /></button>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

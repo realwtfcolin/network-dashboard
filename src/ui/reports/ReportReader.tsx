@@ -11,6 +11,7 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
   const [text, setText] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
+  const [raw, setRaw] = useState(false);   // V1.5.34: Summary (rendered) or Raw (the file text as written)
   const key = item ? item.key : '';
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
           <div className="mt-1 flex items-center gap-2 text-[15px] font-semibold"><ResultIcon item={item} size={17} />{resultWord(item)}</div>
         </div>
         <div className="flex gap-2">
+          <Button aria-pressed={raw} title={raw ? 'Show the summary' : 'Show the raw report text'} onClick={() => setRaw((v) => !v)}>{raw ? 'Summary' : 'Raw'}</Button>
           <Button disabled={isRemote} title={isRemote ? LOCAL_ONLY_NOTE : 'Open this report in Obsidian'} onClick={() => open('obsidian')}>Open in Obsidian</Button>
           <Button disabled={isRemote} title={isRemote ? LOCAL_ONLY_NOTE : 'Open the Reports folder'} onClick={() => open('folder')}>Open folder</Button>
         </div>
@@ -52,7 +54,7 @@ export function ReportReader({ item }: { item: ReportItem | null }) {
         {note && <p className="rp-p" style={{ color: 'var(--warn)' }}>{note}</p>}
         {err && <p className="rp-p" style={{ color: 'var(--error)' }}>{err}</p>}
         {!err && text == null && <p className="rp-p text-muted">Reading…</p>}
-        {body}
+        {raw && text != null ? <pre className="rp-pre" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</pre> : body}
       </div>
     </Glass>
   );

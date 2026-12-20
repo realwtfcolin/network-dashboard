@@ -4,7 +4,7 @@
 const { CONFIG } = require('./config');
 const R = require('./remote');
 
-const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Reports', 'Admin', 'Setup'];
+const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Inbox', 'Admin', 'Setup'];   // V1.5.34: Reports -> Inbox
 // The only invoke channels the hidden window may call. Anything else is refused and recorded.
 const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git', 'setup:projgit', 'obsidian:status', 'report:list', 'runlog:list',
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
@@ -224,8 +224,9 @@ function selfTest() {
     const att = rd('projects', 'attention.ts'), pj = rd('views', 'Projects.tsx'), app = rd('App.tsx');
     if (!/export function attentionOf/.test(att) || !/export function selfTest/.test(att) || !/'9\+'/.test(att)) f.push('attention.ts: attentionOf, selfTest or the 9+ cap missing');
     if (!/kind !== 'needs' && r\.kind !== 'fail'/.test(att)) f.push('attention.ts: only needs and fail may count');
-    if (!/className=\{`pcard-open/.test(pj) || !/>Open<\/button>/.test(pj) || !/markSeen\(project, file\)[\s\S]*jumpToReport\(project, file, false\)[\s\S]*goTo\('Reports'\)/.test(pj)) f.push('Projects: the Open button must mark seen, jump to the report and open Reports');
-    if (!/badge=\{badgeFor\(v\)\}/.test(app) || !/OwnerInbox\.ownerItems/.test(app) || !/badgeText\(n\)/.test(app)) f.push('App: sidebar badges on Overview, Projects and Reports missing');
+    // V1.5.34: Open goes to the Inbox for a needs-you or failed report, else to the summary in Admin > History
+    if (!/className=\{`pcard-open/.test(pj) || !/>Open<\/button>/.test(pj) || !/markSeen\(project, file\)[\s\S]*goTo\('Inbox'\)[\s\S]*jumpToReport\(project, file, false\); goTo\('Admin'\)/.test(pj)) f.push('Projects: the Open button must mark seen, then open the Inbox or History');
+    if (!/badge=\{badgeFor\(v\)\}/.test(app) || !/n: inbox\.unread/.test(app) || !/badgeText\(n\)/.test(app)) f.push('App: sidebar badges on Projects and Inbox missing');
     if (!/file: info\.name/.test(rd('projects', 'model.ts'))) f.push('model.ts: reportOf must carry the report file name');
     if (!/readReport[\s\S]{0,400}name: n,/.test(fs.readFileSync(path.join(__dirname, 'vault.js'), 'utf8'))) f.push('vault.js: lastReportInfo must carry the report file name');
   } catch (e) { f.push('report attention check failed: ' + e.message); }
@@ -246,6 +247,29 @@ function selfTest() {
     if (!/\.nt-pill\s*\{[^}]*height:\s*36px/.test(rd('notices', 'notices.css'))) f.push('notices.css: the pill must be 36px high');
     if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
   } catch (e) { f.push('notice slot check failed: ' + e.message); }
+  try { // V1.5.34: the sidebar Reports tab is now the owner Inbox; reports live in Admin > History (inboxModel.ts selfTest runs in the UI harness)
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(d, e.name)] : []);
+    for (const p of walk(ui)) {
+      const s = fs.readFileSync(p, 'utf8');
+      if (/goTo\(\s*'Reports'\s*\)/.test(s)) f.push('goTo(\'Reports\') still in ' + path.basename(p));
+      if (/view:\s*'Reports'/.test(s) || /setView\(\s*'Reports'\s*\)/.test(s)) f.push('a Reports sidebar entry or route is still in ' + path.basename(p));
+    }
+    const app = rd('App.tsx'), m = rd('inbox', 'inboxModel.ts'), list = rd('inbox', 'InboxList.tsx'), pane = rd('inbox', 'ReadingPane.tsx'), view = rd('inbox', 'InboxView.tsx');
+    if (!/\{ view: 'Inbox', Icon: Inbox \}/.test(app) || !/import \{[^}]*\bInbox\b[^}]*\} from 'lucide-react'/.test(app) || !/<InboxView \/>/.test(app)) f.push('App: the Inbox entry with the lucide Inbox icon is missing');
+    if (!/n: inbox\.unread/.test(app)) f.push('App: the Inbox badge must be the unread count');
+    if (!/export function selfTest/.test(m) || !/OwnerInbox\.ownerItems/.test(m) || !/r\.kind !== 'needs' && r\.kind !== 'fail'/.test(m) || !/localStorage/.test(m) || !/try \{/.test(m)) f.push('inboxModel.ts: items from ownerItems and failed or needs-you rounds only, state in localStorage with try/catch, selfTest');
+    if (!/All clear: nothing needs you\./.test(list) || !/Select all/.test(list)) f.push('InboxList: empty state or Select all missing');
+    if (!/api\.approveHandoff/.test(pane) || !/api\.declineHandoff/.test(pane) || !/Open full report in History/.test(pane) || !/Mark done/.test(pane)) f.push('ReadingPane: Approve, Decline, Mark done or the History link missing');
+    for (const k of ["'j'", "'k'", "'Enter'", "'e'", "'s'", "'u'", "'/'", "'?'"]) if (!view.includes('e.key === ' + k)) f.push('InboxView: key ' + k + ' missing');
+    for (const p of [m, list, pane, view, rd('inbox', 'useInbox.ts')]) if (p.split('\n').length > 400) f.push('an inbox module is over 400 lines');
+    if (/new Audio|AudioContext/.test(list + pane + view)) f.push('inbox: components must use sound.ts names, never their own audio');
+    if (!/Round reports/.test(rd('admin', 'History.tsx')) || !/<Reports \/>/.test(rd('admin', 'History.tsx'))) f.push('History: the Round reports part is missing');
+    if (!/setRaw/.test(rd('reports', 'ReportReader.tsx'))) f.push('ReportReader: the Raw toggle is missing');
+    if (!/export const onJump/.test(rd('admin', 'jump.ts'))) f.push('jump.ts: onJump missing');
+    if (!/inbox: true/.test(rd('notices', 'RunNotices.tsx'))) f.push('RunNotices: a new Inbox item must fire one notice');
+  } catch (e) { f.push('inbox tab check failed: ' + e.message); }
   return f;
 }
 

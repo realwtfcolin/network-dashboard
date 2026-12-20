@@ -1,0 +1,79 @@
+// V1.5.34: the Inbox reading pane (full screen with a back arrow on the phone). Approve and Decline go through the
+// existing handoff handlers (they write `APPROVED by Colin` / `Declined by Colin` exactly as the old inbox did).
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Archive, Check, ClipboardCopy, FolderKanban, X } from 'lucide-react';
+import { api, type HandoffLine } from '../api';
+import { goTo } from '../nav';
+import { jumpToReport } from '../admin/jump';
+import { LABEL_CLASS } from './InboxList';
+import type { Row } from './inboxModel';
+
+// Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
+const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
+  ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
+
+interface Props { row: Row | null; onBack: () => void; onDone: (key: string) => void }
+
+export function ReadingPane({ row, onBack, onDone }: Props) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => { setNote(''); setBusy(false); setMsg(null); clearTimeout(timer.current); }, [row?.key]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  if (!row) return <div className="ib-pane ib-pane-empty"><p>Pick an item to read it.</p></div>;
+  const it = row.item, x = it?.handoff;
+  const act = async (fn: typeof api.approveHandoff, word: string) => {
+    if (!x) return;
+    setBusy(true);
+    const res = await fn(x, note).catch((e: Error) => ({ ok: false as const, error: e.message }));
+    if (!res || !res.ok) { setMsg({ text: (res && !res.ok && res.error) || 'Could not save.', err: true }); setBusy(false); return; }
+    setMsg({ text: word, err: false });
+    timer.current = setTimeout(() => onDone(row.key), 1200);
+  };
+  const copy = () => { if (!it?.command) return; void navigator.clipboard.writeText(it.command).then(() => setMsg({ text: `Copied: ${it.command}`, err: false }), () => setMsg({ text: 'Could not copy.', err: true })); };
+  const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
+  const when = row.snap.time ? new Date(row.snap.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+  return (
+    <div className="ib-pane" aria-label="Item">
+      <div className="ib-pane-head">
+        <button type="button" className="ib-back" aria-label="Back to the list" title="Back to the list (u)" onClick={onBack}><ArrowLeft size={17} /></button>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <h2 className="ib-h">{row.snap.subject}</h2>
+          <div className="ib-meta">
+            <span className={`ib-label ${LABEL_CLASS[row.snap.label]}`}>{row.snap.label}</span>
+            <span>{row.snap.sender}</span>{row.snap.project && row.snap.project !== row.snap.sender && <span>· {row.snap.project}</span>}{when && <span>· {when}</span>}
+          </div>
+        </div>
+      </div>
+      <div className="ib-body">
+        {!it && <p className="ib-p ib-faint">This item was handled and is no longer open. It is kept here in Archive.</p>}
+        {it && <>
+          <h3 className="ib-h3">What happened</h3>
+          <p className="ib-p">{it.happened}</p>
+          <h3 className="ib-h3">What I need from you</h3>
+          <p className="ib-p">{it.need}</p>
+          {x && <textarea className="ib-note" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the Project Manager (max 200 characters)" />}
+          {msg && <div className={`ib-msg${msg.err ? ' err' : ''}`} role="status">{msg.text}</div>}
+          <details className="ib-details">
+            <summary>Details</summary>
+            <p className="ib-p ib-pre">{it.details}</p>
+            {x && <p className="ib-faint">From {x.from} to {x.to} · {x.type} · {x.date}</p>}
+            {it.report && <button type="button" className="ib-linkbtn" onClick={openHistory}>Open full report in History</button>}
+          </details>
+        </>}
+      </div>
+      {it && (
+        <div className="ib-actions">
+          {x && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
+          {x && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
+          <button type="button" className="btn" disabled={!it.command} title={it.command ? `Copy: ${it.command}` : 'No command to copy'} onClick={copy}><ClipboardCopy size={15} />Do it</button>
+          <button type="button" className="btn" onClick={() => onDone(row.key)}><Archive size={15} />Mark done</button>
+          {it.project && <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}
+        </div>
+      )}
+    </div>
+  );
+}

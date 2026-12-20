@@ -11,7 +11,7 @@ import { Modal } from './components/Modal';
 import { projectColor } from './tokens';
 
 const NEXT: Record<string, string> = {
-  Overview: 'R7c and R7d', Projects: 'R7d', Graph: 'R7b', Reports: 'R7d', Setup: 'R7e',
+  Overview: 'R7c and R7d', Projects: 'R7d', Graph: 'R7b', Inbox: 'V1.5.34', Setup: 'R7e',
 };
 type Level = 'Low' | 'Medium' | 'High';
 

@@ -1,5 +1,11 @@
 /* V1.3.5 (R7d): Overview inbox, Activity tickers, drawer and pass/fail icons. Values follow notes/mockup/R7 Mockup.html.
    Both boxes keep their share of the height (.ov-top row); lists scroll inside. */
+/* V1.5.34: the compact Inbox card sits as one row above Activity. */
+.ov-top:has(.ov-inbox-card) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.ov-top > .ov-frame.ov-inbox-card { flex-direction: row; align-items: center; gap: 12px; min-height: 0; max-height: none; height: 56px; text-align: left; cursor: pointer; color: var(--text); border: var(--bw) solid var(--line); }
+.ov-inbox-card:hover { background: var(--glass2); }
+.ov-ic-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-ic-sub { font-size: 12.5px; color: var(--muted); }
 .ov-count { font-size: 11.5px; font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
   background: var(--glass2); border: var(--bw) solid var(--line); color: var(--text); }
 .ov-ibf { margin-left: auto; }

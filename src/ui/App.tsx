@@ -1,18 +1,19 @@
-// V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Reports; Reduce motion and Setup at the bottom),
+// V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Inbox; Reduce motion and Setup at the bottom),
 // top bar (view title, Live, Claude presence placeholder, usage placeholder) and animated view switching.
 import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { api, isRemote } from './api';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
 import { Admin } from './views/Admin';
-import { Brain, FileText, TerminalSquare, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings, Waves, type LucideProps } from 'lucide-react';
+import { Brain, Inbox, TerminalSquare, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings, Waves, type LucideProps } from 'lucide-react';
 import { Roles } from './views/Roles';
 import { useMotionPrefs } from './motionPrefs';
 import { Placeholder } from './Placeholder';
 import { Graph } from './views/Graph';
 import { Overview } from './views/Overview';
 import { Projects } from './views/Projects';
-import { Reports } from './views/Reports';
+import { InboxView } from './inbox/InboxView';
+import { useInbox } from './inbox/useInbox';
 import { SelectionProvider } from './selection';
 import { RunNotices } from './notices/RunNotices';
 import { NoticeSlot, NoticeSlotContext } from './notices/slot';
@@ -25,18 +26,17 @@ import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/Connec
 import { BeepToggle } from './remote/TabNotice';
 import { SoundMute } from './soundUi';
 import { useLive } from './graph/useLive';
-import { OwnerInbox } from './core';
 import { registerNav } from './nav';
 import { attentionOf, badgeText, useSeen } from './projects/attention';
 import type { PProject } from './projects/model';
 
-type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Admin' | 'Setup';
+type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Inbox' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
   { view: 'Overview', Icon: LayoutDashboard },
   { view: 'Projects', Icon: FolderKanban },
   { view: 'Graph', Icon: Network },
   { view: 'Roles & Skills', Icon: Brain },   // V1.3.14
-  { view: 'Reports', Icon: FileText },
+  { view: 'Inbox', Icon: Inbox },            // V1.5.34: the owner Inbox (reports live in Admin > History)
   { view: 'Admin', Icon: TerminalSquare },   // V1.3.15: Console, History, Controls
 ];
 const ICON = { size: 21, strokeWidth: 1.7 };
@@ -95,10 +95,10 @@ export default function App() {
   const { data } = useLive({});
   const seen = useSeen();
   const att = useMemo(() => attentionOf(data ? (data.projects as PProject[]) : [], seen), [data, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const decisions = useMemo(() => (data ? OwnerInbox.ownerItems((data.handoffs || []) as unknown[]).count : 0), [data]);
+  const inbox = useInbox().counts;   // V1.5.34: the Inbox badge is its unread count (error color when an unread one blocks work)
   const badgeFor = (v: View): Badge | undefined => {
-    if (v === 'Projects' || v === 'Reports') return { n: att.count, note: `${att.count} report${att.count === 1 ? '' : 's'} need${att.count === 1 ? 's' : ''} you`, error: att.anyFail };
-    if (v === 'Overview') return { n: decisions, note: `${decisions} decision${decisions === 1 ? '' : 's'} need${decisions === 1 ? 's' : ''} you` };
+    if (v === 'Projects') return { n: att.count, note: `${att.count} report${att.count === 1 ? '' : 's'} need${att.count === 1 ? 's' : ''} you`, error: att.anyFail };
+    if (v === 'Inbox') return { n: inbox.unread, note: `${inbox.unread} unread item${inbox.unread === 1 ? '' : 's'} need${inbox.unread === 1 ? 's' : ''} you`, error: inbox.error };
     return undefined;
   };
   return (
@@ -143,7 +143,7 @@ export default function App() {
               transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
             >
               <ViewBoundary name={view} needsCore={view === 'Graph' || view === 'Projects'}>
-                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Reports' ? <Reports /> : view === 'Roles & Skills' ? <Roles /> : view === 'Admin' ? <Admin onOpenReport={() => setView('Reports')} /> : <Placeholder view={view} />}
+                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Inbox' ? <InboxView /> : view === 'Roles & Skills' ? <Roles /> : view === 'Admin' ? <Admin /> : <Placeholder view={view} />}
               </ViewBoundary>
             </motion.section>
           </AnimatePresence>
@@ -151,7 +151,7 @@ export default function App() {
         </div>
       </main>
       <RunNotices />
-      <ColinNotice onOpenInbox={() => setView('Overview')} />
+      <ColinNotice onOpenInbox={() => setView('Inbox')} />
     </div>
     </NoticeSlotContext.Provider>
   );

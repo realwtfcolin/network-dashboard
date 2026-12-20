@@ -75,7 +75,13 @@ export function Projects() {
   const fresh = nextColor();
   const seen = useSeen();
   const att = useMemo(() => attentionOf(list, seen), [list, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const openReport = (project: string, file: string) => { markSeen(project, file); jumpToReport(project, file, false); goTo('Reports'); };
+  // V1.5.34: a needs-you or failed report opens its Inbox item; any other opens the summary in Admin > History.
+  const openReport = (project: string, file: string) => {
+    markSeen(project, file);
+    const p = list.find((x) => x.name === project), k = p ? reportOf(p)?.kind : undefined;
+    if (k === 'needs' || k === 'fail') { goTo('Inbox'); return; }
+    jumpToReport(project, file, false); goTo('Admin');
+  };
 
   const renderCard = (p: PProject, i: number) => {
     const c = color(p), st = statusOf(p, live.mine.has(p.name)), rep = reportOf(p), u = usage.get(p.name), ver = versionOf(p);

@@ -1,4 +1,4 @@
-// V1.3.11: Reports tab. Left: Round Reports and Archive reports across projects (newest first) with filters and search;
+// V1.3.11: Reports tab (V1.5.34: shown in Admin > History > Round reports, no longer in the sidebar). Left: Round Reports and Archive reports across projects (newest first) with filters and search;
 // right: the reader. Live by events only (`vault:changed`, debounced); new reports slide in (not on the first load).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
@@ -7,7 +7,7 @@ import { Glass } from '../components/Glass';
 import { Segmented } from '../components/Segmented';
 import { onVaultChange } from '../graph/useLive';
 import { projectColor } from '../tokens';
-import { takeJump } from '../admin/jump';
+import { onJump, takeJump } from '../admin/jump';
 import { ReportReader } from '../reports/ReportReader';
 import { ResultIcon } from '../reports/ResultIcon';
 import '../reports/reports.css';
@@ -20,6 +20,7 @@ export function Reports() {
   const [items, setItems] = useState<ReportItem[] | null>(null);
   const [error, setError] = useState('');
   const [sel, setSel] = useState(takeJump);   // V1.3.15: Admin > History can open a report here
+  useEffect(() => onJump(() => setSel(takeJump())), []);   // V1.5.34: a jump while the reader is already open
   const [project, setProject] = useState('All');
   const [result, setResult] = useState<Result>('all');
   const [q, setQ] = useState('');
