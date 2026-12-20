@@ -22,7 +22,7 @@ interface StageProps {
 }
 
 interface Pulse { key: string; from: string; to: string; ph: number; ms: number; color: string }
-interface Seg { x1: number; y1: number; x2: number; y2: number }
+interface Seg { x1: number; y1: number; x2: number; y2: number; cx: number; cy: number }
 const PULSE_MS = 2200;
 const NEUTRAL_EDGE = 'rgba(255,255,255,.17)';
 const markId = (c: string) => 'ah-' + c.replace(/[^a-zA-Z0-9]/g, '');
@@ -32,7 +32,7 @@ export function Stage(p: StageProps) {
   const stage = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const nodeEls = useRef(new Map<string, HTMLDivElement>());
-  const lineEls = useRef(new Map<string, SVGLineElement>());
+  const lineEls = useRef(new Map<string, SVGPathElement>());
   const pulseEls = useRef(new Map<string, SVGCircleElement>());
   const sim = useRef<Sim | null>(null);
   const cam = useRef({ tx: 0, ty: 0, k: 1 });
@@ -130,14 +130,18 @@ export function Stage(p: StageProps) {
       const ra = radiusRef.current.get(a) || 24, rb = radiusRef.current.get(b) || 24;
       const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
       if (len < ra + rb + 8) return null;
-      const ux = dx / len, uy = dy / len;
-      return { x1: A.x + ux * (ra + 3), y1: A.y + uy * (ra + 3), x2: B.x - ux * (rb + tip), y2: B.y - uy * (rb + tip) };
+      // V1.5.25: hand-off lines (not touching the Assistant) bend toward the centre instead of running as straight chords.
+      const hub = s.byId.get('Assistant');
+      let cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2;
+      if (a !== 'Assistant' && b !== 'Assistant' && hub) { cx += (hub.x - cx) * 0.4; cy += (hub.y - cy) * 0.4; }
+      const da = Math.hypot(cx - A.x, cy - A.y) || 1, db = Math.hypot(B.x - cx, B.y - cy) || 1;
+      const ax = (cx - A.x) / da, ay = (cy - A.y) / da, bx = (B.x - cx) / db, by = (B.y - cy) / db;
+      return { x1: A.x + ax * (ra + 3), y1: A.y + ay * (ra + 3), x2: B.x - bx * (rb + tip), y2: B.y - by * (rb + tip), cx, cy };
     };
-    const put = (el: SVGLineElement, g: Seg | null) => {
+    const put = (el: SVGPathElement, g: Seg | null) => {
       if (!g) { el.style.visibility = 'hidden'; return; }
       el.style.visibility = '';
-      el.setAttribute('x1', g.x1.toFixed(1)); el.setAttribute('y1', g.y1.toFixed(1));
-      el.setAttribute('x2', g.x2.toFixed(1)); el.setAttribute('y2', g.y2.toFixed(1));
+      el.setAttribute('d', `M${g.x1.toFixed(1)} ${g.y1.toFixed(1)} Q${g.cx.toFixed(1)} ${g.cy.toFixed(1)} ${g.x2.toFixed(1)} ${g.y2.toFixed(1)}`);
     };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last); last = now;
@@ -153,8 +157,9 @@ export function Stage(p: StageProps) {
           const g = seg(s, pu.from, pu.to, 9);
           if (!g) { el.style.opacity = '0'; continue; }
           const t = (now / pu.ms + pu.ph) % 1;
-          el.setAttribute('cx', (g.x1 + (g.x2 - g.x1) * t).toFixed(1));
-          el.setAttribute('cy', (g.y1 + (g.y2 - g.y1) * t).toFixed(1));
+          const u = 1 - t;
+          el.setAttribute('cx', (u * u * g.x1 + 2 * u * t * g.cx + t * t * g.x2).toFixed(1));
+          el.setAttribute('cy', (u * u * g.y1 + 2 * u * t * g.cy + t * t * g.y2).toFixed(1));
           el.style.opacity = Math.sin(Math.PI * t).toFixed(2);
         }
       }
@@ -170,7 +175,7 @@ export function Stage(p: StageProps) {
     const n = sim.current && sim.current.byId.get(id);
     if (n) el.style.transform = `translate3d(${n.x}px,${n.y}px,0)`;
   }, []);
-  const lineRef = (key: string) => (el: SVGLineElement | null) => { if (el) lineEls.current.set(key, el); else lineEls.current.delete(key); };
+  const lineRef = (key: string) => (el: SVGPathElement | null) => { if (el) lineEls.current.set(key, el); else lineEls.current.delete(key); };
   const pulseRef = (key: string) => (el: SVGCircleElement | null) => { if (el) pulseEls.current.set(key, el); else pulseEls.current.delete(key); };
 
   const toWorld = (e: PointerEvent) => {
@@ -264,12 +269,12 @@ export function Stage(p: StageProps) {
             const c = live.lit.get(e.id);
             const dim = !!keep && !(keep.has(e.from) && keep.has(e.to));
             return (
-              <line key={e.id} ref={lineRef(e.id)} className={`g-edge${c ? ' lit' : ''}${e.kind === 'message' ? ' msg' : ''}${dim ? ' dim' : ''}`}
+              <path key={e.id} fill="none" ref={lineRef(e.id)} className={`g-edge${c ? ' lit' : ''}${e.kind === 'message' ? ' msg' : ''}${dim ? ' dim' : ''}${keep && !dim ? ' hot' : ''}`}
                 stroke={c || NEUTRAL_EDGE} markerEnd={`url(#${markId(c || 'neutral')})`} />
             );
           })}
           {live.tmp.map((t) => (
-            <line key={t.key} ref={lineRef(t.key)} className="g-edge lit tmp" stroke={t.color} markerEnd={`url(#${markId(t.color)})`} />
+            <path key={t.key} fill="none" ref={lineRef(t.key)} className="g-edge lit tmp" stroke={t.color} markerEnd={`url(#${markId(t.color)})`} />
           ))}
           {!p.reduce && live.pulses.map((pu) => (
             <circle key={pu.key} ref={pulseRef(pu.key)} className="g-pulse" r={4} fill={pu.color} style={{ opacity: 0, color: pu.color }} />

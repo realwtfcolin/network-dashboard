@@ -185,13 +185,11 @@ function makeWebApi(): DashboardApi {
     runStopExternal: (p: string, force?: boolean) => call('run:stopExternal', [p, !!force]),
     clearPause: (p: string) => call('run:clearPause', [p]),
     setPriority: (p: string, level: string) => call('priority:set', [p, level]),
-    overviewUpdates: () => call('overview:updates', []),
     approveHandoff: (x: HandoffRef, note?: string) => call('handoff:approve', [pick(x), note]),
     declineHandoff: (x: HandoffRef, note?: string) => call('handoff:decline', [pick(x), note]),
     // V1.4.1: small edits (each confirmed in a pop-up and logged on the PC)
     brainSuggest: (target: string, kind: string, text: string) => call('brain:suggest', [String(target), kind === 'skill' ? 'skill' : 'role', String(text)]),
     taskAdd: (text: string, role?: string) => call('task:add', [text, role]),
-    clearUpdate: (key: string) => call('overview:clearUpdate', [String(key)]),
     fanoutStop: () => call('fanout:stop', []),
     // V1.4.0: read-only views
     reportsAll: () => call('reports:all', []),

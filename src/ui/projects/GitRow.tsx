@@ -2,10 +2,11 @@
 // "N commits not on GitHub", "N uncommitted files", Open on GitHub, Refresh, Push, Commit, Open in Claude Code.
 // Local window only: nothing here exists in the web transport (git and opening apps never cross, see Browser Mode Plan).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUp, Code2, ExternalLink, GitCommitHorizontal, RefreshCw } from 'lucide-react';
+import { ArrowUp, Code2, ExternalLink, GitBranch, GitCommitHorizontal, Link2, RefreshCw } from 'lucide-react';
 import { api, isRemote } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
+import { ConnectGithub } from './ConnectGithub';
 import type { PProject } from './model';
 
 export interface GitLimits { aheadRed: number; changedRed: number }
@@ -26,6 +27,7 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
   const [spin, setSpin] = useState(false);
   const [working, setWorking] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const dir = p.dir || '';
@@ -81,6 +83,16 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
       else setErr((r && (r.error || r.message)) || 'Commit failed.');
     } finally { setWorking(false); }
   }
+  async function createRepo() {
+    if (busy || working) return;
+    if (!(await confirm(`Create a repository for ${p.name}?`, <p>This only creates local history on this computer (git init and a first commit). Nothing goes to GitHub.</p>, 'Create repository'))) return;
+    setWorking(true);
+    try {
+      const r = (await api.ghInit(dir)) as Res | null;
+      toast(r && r.ok ? `${p.name}: ${r.message || 'Repository created.'}` : `${p.name}: ${(r && (r.error || r.message)) || 'could not create the repository'}`);
+      void reload();
+    } finally { setWorking(false); }
+  }
   async function openClaude() {
     try { const r = (await api.openProjectClaude(dir)) as Res | null; if (!r || !r.ok) toast((r && r.error) || 'Could not open Claude Code'); } catch { toast('Could not open Claude Code'); }
   }
@@ -110,10 +122,25 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
         </>
       ) : (
         <>
-          <span className="gh-chip">No GitHub remote yet (see Git Manage)</span>
-          <span className="gh-ctl">{icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude())}</span>
+          {!p.gitVer ? (
+            <Button variant="primary" className="gh-connect" disabled={busy || working} title={busy ? 'A round is running' : 'Create local history first'}
+              onClick={(e) => { stop(e); void createRepo(); }}><GitBranch size={14} /> Create repository</Button>
+          ) : (
+            <Button variant="primary" className="gh-connect" disabled={busy || working} title={busy ? 'A round is running' : 'Connect this project to GitHub'}
+              onClick={(e) => { stop(e); setConnectOpen(true); }}><Link2 size={14} /> Connect GitHub</Button>
+          )}
+          <span className="gh-chip">Not connected to GitHub</span>
+          <span className="gh-ctl">
+            {icon('Open on GitHub', <ExternalLink size={14} />, () => {}, true, 'Connect GitHub first')}
+            {icon('Refresh git status', <RefreshCw size={14} />, () => {}, true, 'Connect GitHub first')}
+            {icon('Push to GitHub', <ArrowUp size={14} />, () => {}, true, 'Connect GitHub first')}
+            {icon('Commit changes', <GitCommitHorizontal size={14} />, () => {}, true, 'Connect GitHub first')}
+            <i className="gh-div" />
+            {icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude())}
+          </span>
         </>
       )}
+      <ConnectGithub open={connectOpen} onClose={() => setConnectOpen(false)} dir={dir} name={p.name} onDone={(m) => { setConnectOpen(false); toast(`${p.name}: ${m}`); void refresh(); void reload(); }} />
       <Modal open={commitOpen} onClose={() => setCommitOpen(false)} title={`Commit ${plural(changed, 'file')} in ${p.name}?`} width={440}>
         <div className="pj-add">
           <p className="g-muted">Local only: nothing is pushed.</p>

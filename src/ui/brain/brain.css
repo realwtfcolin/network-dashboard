@@ -9,7 +9,7 @@
 .br-card { padding: 11px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); opacity: .32; transform: translateX(-10px);
   transition: opacity .45s, transform .45s cubic-bezier(.2,.9,.25,1), background .3s, border-color .3s, box-shadow .3s; position: relative; min-height: 56px; }
 .br-card.on { opacity: 1; transform: none; }
-.br-card.cur { background: rgba(217,119,87,.13); border-color: rgba(217,119,87,.65); box-shadow: 0 0 24px rgba(217,119,87,.22); }
+.br-card.cur { background: rgba(217,119,87,.13); border-color: rgba(217,119,87,.9); }
 .br-card .lb { font-size: 11px; color: var(--faint); font-weight: 600; margin-bottom: 3px; }
 .br-card.cur .lb { color: #F2A98F; }
 .br-card .bt { font-size: 13.5px; color: var(--text); font-weight: 500; line-height: 1.35; }
@@ -38,12 +38,12 @@
 .br-leg.shut .lh i { transform: rotate(180deg); }
 .br-leg .li { display: flex; align-items: center; gap: 10px; margin-top: 8px; line-height: 1.3; }
 .br-leg .gl { flex: none; width: 26px; height: 20px; display: grid; place-items: center; }
-.gl .o { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2A98F, #D97757); box-shadow: 0 0 10px #D97757; }
-.gl .sb1, .gl .sb2 { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c9d4ee 45%, rgba(160,180,230,.5)); box-shadow: 0 0 10px rgba(190,205,255,.8); }
+.gl .o { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2A98F, #D97757); }
+.gl .sb1, .gl .sb2 { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c9d4ee 45%, rgba(160,180,230,.5)); }
 .gl .sb1 { width: 16px; height: 16px; } .gl .sb2 { width: 8px; height: 8px; }
 .gl .rg { width: 18px; height: 18px; border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px); }
-.gl .ps { position: relative; width: 24px; height: 2px; background: #D97757; box-shadow: 0 0 8px #D97757; border-radius: 2px; }
-.gl .ps::after { content: ""; position: absolute; right: 3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #F2A98F; box-shadow: 0 0 8px #D97757; }
+.gl .ps { position: relative; width: 24px; height: 2px; background: #D97757; border-radius: 2px; }
+.gl .ps::after { content: ""; position: absolute; right: 3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #F2A98F; }
 .gl .bx { width: 20px; height: 10px; border: 1.5px solid rgba(255,255,255,.55); background: rgba(255,255,255,.12); border-radius: 2px; }
 .gl .blk { width: 8px; height: 10px; border: 1.5px solid rgba(255,255,255,.7); background: rgba(255,255,255,.3); border-radius: 2px; }
 .gl .em { width: 8px; height: 10px; border: 1.5px dashed rgba(255,255,255,.35); border-radius: 2px; }

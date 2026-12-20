@@ -1,12 +1,16 @@
 /* V1.3.19: Claude presence chip and the run completion meter. */
 .claude-live { color: var(--text); border-color: rgba(217, 119, 87, .45); }
-.claude-dot { background: #D97757; box-shadow: 0 0 10px rgba(217, 119, 87, .8); animation: nd-blink 1.6s ease-in-out infinite; }
+.claude-dot { background: #D97757; animation: nd-blink 1.6s ease-in-out infinite; }
 body.reduce .claude-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .claude-dot { animation: none; } }
 
-.run-meter { position: absolute; left: 50%; bottom: 82px; transform: translateX(-50%); z-index: 8; width: min(560px, calc(100% - 36px)); padding: 9px 14px 11px; }
+/* V1.5.20: the meter sits in the dock column (dockstack.css), --dock-gap above the dock; no fixed offset. */
+.run-meter { position: relative; z-index: 8; width: min(560px, 100%); padding: 9px 14px 11px; }
+.rm-cap { margin-top: 7px; font-size: 12px; color: var(--dx, var(--muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-top { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .rm-name { color: var(--dx, var(--text)); font-weight: 600; }
+.rm-live { display: inline-flex; align-items: center; gap: 6px; color: var(--dx, var(--text)); }
+.rm-live .seg-livedot { position: static; flex: none; }
 .rm-phases { display: flex; gap: 8px; }
 .rm-phases i { font-style: normal; color: var(--faint); transition: color .3s; }
 .rm-phases i.done { color: var(--muted); }
@@ -14,13 +18,15 @@ body.reduce .claude-dot { animation: none; }
 .rm-time { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .rm-pct { font-weight: 600; color: var(--text); min-width: 34px; text-align: right; }
 .rm-track { margin-top: 8px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: visible; }
-.rm-fill { position: relative; height: 100%; border-radius: 6px; background: var(--dc, #fff); box-shadow: 0 0 12px var(--dg, rgba(255, 255, 255, .4)); transition: width 1s linear; overflow: hidden; }
+.rm-fill { position: relative; height: 100%; border-radius: 6px; background: var(--dc, #fff); transition: width 1s linear; overflow: hidden; }
 .rm-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .5), transparent 70%); transform: translateX(-100%); animation: g-sheen 2.2s infinite; }
 .rm-fill.over { opacity: .75; }
 .run-meter.instant .rm-fill, body.reduce .rm-fill { transition: none; }
 body.reduce .rm-fill::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rm-fill { transition: none; } .rm-fill::after { animation: none; } }
-@media (max-width: 759px) { .run-meter { bottom: 138px; } .rm-phases { display: none; }
+@media (max-width: 759px) { .rm-phases { display: none; }
+  /* V1.5.20-2: on the phone the column is flat (display: contents); the meter keeps --dock-gap above the real dock height */
+  .run-meter { position: absolute; left: 10px; right: 10px; width: auto; bottom: calc(var(--dock-bottom) + var(--dock-h, 56px) + var(--dock-gap)); }
   /* V1.5.13: on the phone Graph the meter sits under the Right now strip, clear of the legend, dock and detail sheet;
      it hides while Right now is open (that panel shows the same progress bar) */
   .g-view .run-meter { bottom: auto; top: 64px; }

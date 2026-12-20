@@ -4,7 +4,10 @@
 // Run all lists every project and asks, Stop is two-stage (then forced). A paused target shows Resume first
 // (api.clearPause, as the old card's Resume); the accents take the target project's color.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FlaskConical, ListChecks, Square } from 'lucide-react';
 import { api, armConfirmed } from '../api';
+import { useDockSize } from './dockSize';
+import './dockstack.css';
 import { UsageLog } from '../core';
 import { Button } from './Button';
 import { HoldRun } from './HoldRun';
@@ -15,6 +18,7 @@ import { priorityOptions } from './priorityOptions';
 import { runRule, queuedCount } from './runRule';
 import { startTaskAuto, haltTaskAuto, useTaskAuto } from './taskAuto';
 import { useActivity } from '../runprogress';
+import liveMod from '../../core/livelevel.js';
 import type { ProjectColor } from '../tokens';
 import type { Project, VaultData } from '../graph/model';
 
@@ -73,6 +77,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const [autoOffLocal, setAutoOffLocal] = useState<Set<string>>(() => new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const { confirm, el: confirmEl } = useConfirm();
+  const stackRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
+  useDockSize(stackRef, dockRef);   // V1.5.20
   // V1.5.5: how many rounds are queued for the target (queue:list, full) decides whether holding may turn on Auto run.
   const [qRows, setQRows] = useState<{ name: string; rows: { id: string }[]; current: string } | null>(null);
   const tName = target && !target.general ? target.name : '';
@@ -241,10 +247,11 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const tRun = target ? isRunning(target) : false;
   const taskAuto = useTaskAuto();
   const tAuto = target ? (target.general ? taskAuto.active : autoOn(target)) : false;
-  // While a run is on Auto, a second box marks the level (1, 2 or 3 bolts) its current step is really using.
+  // V1.5.16-5: while a run is on, the level its current step really uses is marked (a manual pick marks the chosen one).
   const act = useActivity();
-  const stepEffort = target ? act.progress.get(target.name)?.effort : undefined;
-  const liveLv: Lv | null = tRun && !!target && levelOf(target) === 'auto' && (stepEffort === 'low' || stepEffort === 'medium' || stepEffort === 'high') ? stepEffort : null;
+  const prog = target ? act.progress.get(target.name) : undefined;
+  const liveLv = (tRun && target ? liveMod.liveLevel(levelOf(target), true, prog?.effort) : null) as Lv | null;
+  const liveTipText = liveMod.liveTip(target ? levelOf(target) : 'auto', liveLv, prog?.step, prog?.round);
   const paused = !!target && !!target.paused && !tRun;
   const next = nextRun(target);
   const qn = target?.general ? ((target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
@@ -254,12 +261,15 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const noTarget = !target || !data;
   const why = paused ? pauseWhy(target) : '';
   const tinted = targetColor.key !== 'neutral';
-  const accent = { '--dc': targetColor.base, '--dg': targetColor.glow, '--dt': targetColor.tint, '--dx': targetColor.text } as CSSProperties;
+  const accent = { '--dc': targetColor.base, '--dt': targetColor.tint, '--dx': targetColor.text } as CSSProperties;
+  const caption = tAuto ? (target?.general ? `Auto run: ${taskAuto.progress}` : 'Auto run: runs rounds until none are left') : undefined;
   // The confirm pop-up sits outside the dock: the dock's transform and blur would trap a fixed overlay.
+  // V1.5.20: meter and dock share one bottom-center column (dockstack.css), meter above, --dock-gap apart.
   return (
     <>
-    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} />}
-    <div className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
+    <div className="g-dockstack" ref={stackRef}>
+    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} caption={caption} />}
+    <div ref={dockRef} className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
       <span className="g-dock-target" title={target ? `The buttons act on ${target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
         <i />{target ? target.name : 'No project'}
       </span>
@@ -269,6 +279,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
         value={lv}
         disabled={noTarget || tRun}
         live={liveLv}
+        liveTitle={liveTipText}
         onChange={(v) => { if (!target) return; setPicks((m) => ({ ...m, [target.name]: v })); void api.setPriority(target.name, v); }}
         options={priorityOptions(tRun, lv, target?.suggested?.level, reduce, targetColor.base)}
       />
@@ -276,18 +287,18 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
         <Button variant="primary" disabled={noTarget || !gate.unlocked} title={gateTip || `Clear the pause of ${target!.name}; then ${next.label} is available`} onClick={() => void resume()}>Resume</Button>
       ) : (
         <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can} auto={tAuto} reduce={reduce} holdAuto={rule.many}
-          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? 'Running…' : next.can ? rule.title : next.why)}
+          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : rule.aria}
           onRun={() => void run(false)} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
           {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
-      {tAuto && <span className="g-dock-caption">{target?.general ? `Auto run: ${taskAuto.progress}` : 'Auto run: runs rounds until none are left'}</span>}
-      <Button disabled={noTarget || tRun || paused || !gate.unlocked} title={gateTip || (paused ? 'Resume first' : 'Test run: nothing is changed')} onClick={() => void run(true)}>Dry run</Button>
-      <Button disabled={!data || !gate.unlocked} title={gateTip || 'One round of every project with work, together'} onClick={() => void runAll()}>Run all</Button>
-      <Button disabled={!runningNames.length} title={stopping.size ? 'End the runs right away (forced stop)' : 'Stop every run after its current step'} onClick={() => void stopAll()}>
-        {stopping.size ? 'Stop now' : 'Stop'}
+      <Button className="g-dock-ic" aria-label="Dry run" disabled={noTarget || tRun || paused || !gate.unlocked} title={gateTip || (paused ? 'Dry run: resume first' : 'Dry run: a test run, nothing is changed')} onClick={() => void run(true)}><FlaskConical size={15} aria-hidden="true" /><span className="g-dock-lbl">Dry run</span></Button>
+      <Button className="g-dock-ic" aria-label="Run all" disabled={!data || !gate.unlocked} title={gateTip || 'Run all: one round of every project with work, together'} onClick={() => void runAll()}><ListChecks size={15} aria-hidden="true" /><span className="g-dock-lbl">Run all</span></Button>
+      <Button className="g-dock-ic" aria-label={stopping.size ? 'Stop now' : 'Stop'} disabled={!runningNames.length} title={stopping.size ? 'Stop now: end the runs right away (forced stop)' : 'Stop: stop every run after its current step'} onClick={() => void stopAll()}>
+        <Square size={14} aria-hidden="true" /><span className="g-dock-lbl">{stopping.size ? 'Stop now' : 'Stop'}</span>
       </Button>
+    </div>
     </div>
     {confirmEl}
     </>

@@ -23,7 +23,8 @@
     const cost = (/\$\s?(\d+(?:\.\d+)?)/.exec(s) || [, ''])[1];
     const pm = /Plan:\s*([^,.\r\n]+)/i.exec(s) || /\bon\s+(Free|Pro|Max)\b/i.exec(s) || /\((Free|Pro|Max) plan\)/i.exec(s);
     const est = /\best\.\s*:/.test(s.slice(0, m[0].length));
-    return { t, date: m[1], hasTime, est, raw: s, fiveHour: Number(m[5]), weekly: Number(m[6]), label, cost: cost ? Number(cost) : null, plan: pm ? pm[1].trim() : null };
+    const pj = /;\s*project=([^;,)\r\n]+)/i.exec(s);   // V1.5.17-2: the project named on the line itself
+    return { t, date: m[1], hasTime, est, raw: s, fiveHour: Number(m[5]), weekly: Number(m[6]), label, project: pj ? pj[1].trim() : '', cost: cost ? Number(cost) : null, plan: pm ? pm[1].trim() : null };
   }
 
   // texts: array of note texts; only the "## Usage log" section of each is read (a text with no such heading is read whole when `whole` is set).
@@ -74,11 +75,13 @@
   }
 
   const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
-  function formatUsageLine(date, fiveHour, weekly) {
+  // project (optional, V1.5.17-2): written as "; project=Name" so shared round ids can be told apart when read back.
+  function formatUsageLine(date, fiveHour, weekly, project) {
     const d = date instanceof Date ? date : new Date(date);
     const ds = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const h = d.getHours();
-    return `- ${ds}, ${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${h >= 12 ? 'PM' : 'AM'}: 5-hour ${clamp(fiveHour)}%, weekly ${clamp(weekly)}%`;
+    const pj = project ? `; project=${String(project).replace(/[;,)\r\n]+/g, ' ').trim()}` : '';
+    return `- ${ds}, ${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${h >= 12 ? 'PM' : 'AM'}: 5-hour ${clamp(fiveHour)}%, weekly ${clamp(weekly)}%${pj}`;
   }
 
   // High-round warning: latest 5-hour reading above 80% or older than 2 hours (or none at all).
@@ -114,6 +117,8 @@
     const back = parseLine(line);
     if (!back || back.fiveHour !== 100 || new Date(back.t).getHours() !== 13) f.push('roundtrip');
     if (!formatUsageLine(new Date('2026-12-17T00:09:00'), 1, 1).includes('12:09 AM')) f.push('midnight');
+    const pj = parseLine(formatUsageLine(new Date('2026-12-17T13:05:00'), 5, 6, 'Clip N Farm'));
+    if (!pj || pj.project !== 'Clip N Farm' || pj.fiveHour !== 5 || parseLine(line).project !== '') f.push('project field');
     const now = new Date('2026-12-17T14:00:00').getTime();
     if (!highWarning(null, now)) f.push('warn none');
     if (!highWarning({ fiveHour: 85, hasTime: true, t: now }, now)) f.push('warn high');

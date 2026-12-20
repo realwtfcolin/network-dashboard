@@ -87,8 +87,9 @@
   const stampLine = (d) => { const h = d.getHours(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}, ${pad(h % 12 || 12)}:${pad(d.getMinutes())} ${h >= 12 ? 'PM' : 'AM'}`; };
   const clamp = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
   // Log line for an estimated reading. It parses as a usage point (est: true) and a real entry later replaces it.
-  function estLine(d, five, weekly, why) {
-    return `- ${stampLine(d)}, est.: 5-hour ${clamp(five)}%, weekly ${clamp(weekly)}% (${why ? 'est. ' + why : 'est.'})`;
+  function estLine(d, five, weekly, why, project) {
+    const pj = project ? `; project=${String(project).replace(/[;,)\r\n]+/g, ' ').trim()}` : '';   // V1.5.17-2
+    return `- ${stampLine(d)}, est.: 5-hour ${clamp(five)}%, weekly ${clamp(weekly)}% (${why ? 'est. ' + why : 'est.'}${pj})`;
   }
   const noteLine = (d, text) => `- ${stampLine(d)}, note: ${text}`;
   const isEst = (line) => /^-\s*\d{4}-\d{2}-\d{2},?\s*(?:\d{1,2}:\d{2}\s*[AP]M)?,?\s*est\.\s*:\s*5-hour/i.test(line);

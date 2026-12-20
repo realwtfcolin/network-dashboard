@@ -1,21 +1,23 @@
 /* V1.3.8: Projects view. Values from notes/mockup/R7 Mockup.html (.pcard, .padd, the Add a project pop-up). */
 .pj-view { position: relative; height: 100%; min-height: 0; }
-.pj-scroll { position: absolute; inset: 0 0 86px 0; overflow-y: auto; padding: 4px 4px 12px; }
+.pj-scroll { position: absolute; inset: 0 0 calc(var(--dock-bottom, 18px) + var(--dock-stack, 68px)) 0; /* V1.5.20: room for the real run column */ overflow-y: auto; padding: 4px 4px 12px; }
 .pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 
 .pcard { padding: 20px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
   transition: transform .3s cubic-bezier(.34,1.4,.64,1), box-shadow .3s, border-color .3s; animation: pj-in .5s both; }
 .pcard.still { animation: none; transition: none; }
-.pcard:hover { transform: translateY(-4px); box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 40px var(--g); }
+.pcard:hover { transform: translateY(-4px); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
 .pcard.still:hover { transform: none; }
-.pcard.sel { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 40px var(--g), 0 14px 44px rgba(0,0,0,.38); }
+.glass.pcard { border-color: color-mix(in srgb, var(--c) 38%, transparent); }
+.glass.pcard.sel { border-color: var(--c); }
+.pcard.sel { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 14px 44px rgba(0,0,0,.38); }
 .pcard:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
 .pcard::before { content: ""; position: absolute; inset: 0; background: radial-gradient(260px 160px at 0% 0%, var(--t), transparent 70%); pointer-events: none; }
 @keyframes pj-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .pcard-hd { display: flex; align-items: center; gap: 12px; position: relative; margin-bottom: 14px; padding-right: 70px; }
-.pcard-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 2px solid var(--c); box-shadow: 0 0 18px var(--g); background: rgba(255,255,255,.06); }
-.pcard-ver { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--text); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--c); box-shadow: 0 0 12px var(--g); z-index: 1; }
+.pcard-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 1px solid var(--c); background: rgba(255,255,255,.06); }
+.pcard-ver { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--text); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--c); z-index: 1; }
 .pcard h3 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard-st { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard-st.st-paused, .pcard-st.st-needs-you { color: var(--warn); }
@@ -24,7 +26,11 @@
 .pcard dt { color: var(--faint); }
 .pcard dd { text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px; margin: -8px; }
 .pcard-bar { position: relative; margin-top: 14px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: visible; }
-.pcard-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); box-shadow: 0 0 10px var(--g); transition: width .6s ease; }
+.pcard-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .6s ease; }
+.pcard-bar.five { margin-top: 6px; height: 3px; }
+.pcard-bar.five i { background: color-mix(in srgb, var(--c) 55%, white); }
+.pcard-bar { margin-right: 22px; }
+.pcard-bar .pcard-bl { position: absolute; right: -22px; top: 50%; transform: translateY(-50%); font-size: 9px; line-height: 1; font-weight: 600; letter-spacing: .04em; color: rgba(255,255,255,.45); }
 .pcard-bar.run i { opacity: .55; animation: pj-pulse 1.6s ease-in-out infinite; }
 .pcard.still .pcard-bar i { transition: none; animation: none; }
 @keyframes pj-pulse { 50% { opacity: 1; } }
@@ -51,7 +57,7 @@
 .pj-sec-n { font-weight: 400; font-size: 12px; color: var(--faint); }
 .pj-sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .35s cubic-bezier(.2,.8,.2,1), opacity .25s; }
 .pj-sec.shut .pj-sec-body { grid-template-rows: 0fr; opacity: 0; }
-/* V1.5.13: clip only while shut or while opening, so an open section never cuts a card's hover lift and glow */
+/* V1.5.13: clip only while shut or while opening, so an open section never cuts a card's hover lift */
 .pj-sec-in { min-height: 0; overflow: visible; padding: 6px 4px 8px; margin: -6px -4px -8px; }
 .pj-sec.shut .pj-sec-in { overflow: hidden; }
 .pj-sec:not(.shut):not(.instant) .pj-sec-in { animation: pj-clip .36s; }
@@ -88,8 +94,9 @@ body.reduce .gh-spin { animation: none; }
 .pq-list li em { font-style: normal; font-size: 11.5px; color: var(--faint); }
 .pq-list li.on b, .pq-list li.on em { color: var(--c); }
 .pq-empty { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
-.pq-btns { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px; margin: -3px; }   /* V1.5.12-4: space between the two buttons; the padding keeps focus rings and glows unclipped */
-.pq-btn { min-height: 32px; font-size: 12.5px; }
+.pq-btns { display: flex; flex-wrap: wrap; gap: 9px; padding: 3px; margin: -3px; }   /* V1.5.12-4: space between the two buttons; the padding keeps focus rings unclipped */
+.pq-btn { min-height: 32px; font-size: 12.5px; cursor: pointer; }
+.pq-btn:disabled { cursor: default; }
 /* V1.5.12-6: the Open queue timeline (lives in a portal, so it carries its own --c) */
 .qt { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .qt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 12.5px; color: var(--muted); padding-bottom: 8px; border-bottom: 1px solid var(--line); }
@@ -114,3 +121,25 @@ body.reduce .gh-spin { animation: none; }
 .qt-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 10px; }
 @media (max-width: 480px) { .qt-line { max-height: 46vh; } }
 .pq-btn:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+
+/* V1.5.23: Latest report row: round number, status icon and word, an Open button (filled when it needs you). Plain 1px and 2px rings only. */
+.pcard dd:has(.pcard-rep) { padding: 4px 8px; margin: -4px -8px; overflow: visible; }
+.pcard-rep { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.pcard-rn { font-weight: 600; font-size: 12px; color: var(--text); white-space: nowrap; }
+.pcard-rw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pcard-open { flex: none; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--text); border: 1px solid rgba(255, 255, 255, .32); transition: background .15s, border-color .15s; }
+.pcard-open:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .5); }
+.pcard-open:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.pcard-open:disabled { opacity: .4; cursor: not-allowed; }
+.pcard-open.note { border-color: color-mix(in srgb, var(--warn) 70%, transparent); }
+.pcard-open.note::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border-radius: 50%; background: var(--warn); vertical-align: 1px; }
+.pcard-open.needs, .pcard-open.needs:hover { background: var(--warn); border-color: var(--warn); color: #14110a; }
+.pcard-open.fail, .pcard-open.fail:hover { background: var(--error); border-color: var(--error); color: #170b0a; }
+.pcard-open.needs:hover, .pcard-open.fail:hover { filter: brightness(1.1); }
+.pcard-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 35%, transparent); animation: ov-blink 1.6s ease-in-out infinite; }
+.pcard-dot.fail { background: var(--error); box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 35%, transparent); }
+.pcard.still .pcard-dot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pcard-dot { animation: none; } }
+.glass.pcard.attn { border: 1px solid var(--warn); }
+.glass.pcard.attn.fail { border: 1px solid var(--error); }

@@ -7,6 +7,7 @@ const { spawn, execFile } = require('child_process');
 const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault
 const runner = require('./core/runner');
 const setup = require('./core/setup');
+const interview = require('./core/interview');
 const reports = require('./core/reports');
 const obs = require('./core/obsidian');
 const { parseLine } = require('./core/logparse');
@@ -87,8 +88,18 @@ function register(getWin, getVault) {
     return { ok: true, pid };
   }));
 
-  ipcMain.handle('setup:openClaude', () => safe(() => {
-    const args = setup.openClaudeArgs(getVault());
+  // V1.5.22: optional { interview: { name, idea } } opens the "Add a project" interview as the first message.
+  // The renderer never sends raw prompt text: the message is built here and checked by openClaudeArgs.
+  ipcMain.handle('setup:openClaude', (_e, opts) => safe(() => {
+    let args;
+    if (opts && opts.interview) {
+      const name = interview.cleanName(opts.interview.name, projects().map((p) => p.name));
+      args = setup.openClaudeArgs(getVault(), interview.firstMessage(name, interview.cleanIdea(opts.interview.idea)));
+      // V1.5.27-2: say so when Claude Code is not on PATH (the pop-up keeps "Copy the request")
+      const exts = (process.env.PATHEXT || '.EXE;.CMD;.BAT').split(';');
+      const found = (process.env.PATH || '').split(path.delimiter).some((dir) => dir && exts.some((x) => fs.existsSync(path.join(dir, 'claude' + x.toLowerCase())) || fs.existsSync(path.join(dir, 'claude' + x))));
+      if (!found) return { ok: false, error: 'Claude Code was not found on this PC. Use "Copy the request" and paste it into Claude Code yourself.' };
+    } else args = setup.openClaudeArgs(getVault());
     const child = spawn('cmd.exe', args, { shell: false, detached: true, stdio: 'ignore', windowsHide: false }); // visible-window: opens Claude Code on purpose
     child.on('error', () => {});
     child.unref();
@@ -223,6 +234,9 @@ function register(getWin, getVault) {
       return { ok: true, note };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
+
+  // V1.5.21: Connect GitHub (init, gh status, gh repo create, git remote add; never a push).
+  require('./main-gitconnect').register({ projectDir, getVault, busy: (name) => runner.busy(name) });
 }
 
 module.exports = { register };

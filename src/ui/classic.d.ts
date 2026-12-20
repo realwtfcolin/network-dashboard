@@ -6,6 +6,14 @@ declare module '*/core/load.js' { const m: unknown; export default m; }
 declare module '*/core/layout.js' { const m: unknown; export default m; }
 declare module '*/core/tidy.js' { const m: unknown; export default m; }
 declare module '*/core/gate.js' { const m: unknown; export default m; }
+declare module '*/core/livelevel.js' {
+  const m: {
+    liveLevel(selected: string, running: boolean, effort?: string): 'low' | 'medium' | 'high' | null;
+    liveTip(selected: string, level: string | null, step?: string, round?: string): string;
+    liveText(level: string | null, step?: string, round?: string): string;
+  };
+  export default m;
+}
 declare module '*/core/usagelog.js' { const m: unknown; export default m; }
 declare module '*/art/avatars.js' { const m: unknown; export default m; }
 declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }

@@ -58,25 +58,35 @@
     const MODES = ['Project Manager', 'Builder', 'Vault Librarian'];
     // V1.5.8: the Assistant sits in the centre; the three important roles circle it close by, every other role on an outer ring,
     // projects in a row below the rings and Colin on the outside above them. All angles are fixed, so the layout never jumps.
-    const R1 = 260, deg = Math.PI / 180;
-    const modes = MODES.filter((m) => nodes.some((n) => n.id === m)), spec = nodes.filter((n) => n.type === 'agent' && !MODES.includes(n.id));
-    const R2 = Math.max(430, Math.ceil(spec.length > 1 ? 160 / (2 * Math.sin(Math.PI / spec.length)) : 0));
-    const def = { Assistant: { x: 0, y: 0 }, Colin: { x: 0, y: -(R2 + 190) } };
+    // V1.5.25: roles sit on concentric hexagon slots (fixed, clockwise from the top); projects stay outside every role ring.
+    const deg = Math.PI / 180, STEP = 160, R1 = 200;
     const at = (r, a) => ({ x: Math.round(Math.cos(a * deg) * r), y: Math.round(Math.sin(a * deg) * r) });
-    const modeAngles = modes.map((m, i) => (360 * i) / modes.length);
-    modes.forEach((m, i) => { def[m] = at(R1, modeAngles[i]); });
-    // Spread the other roles evenly; pick the turn that keeps their spokes farthest from the modes and the vertical Colin/project spokes.
-    const away = modeAngles.concat([90, -90]), far = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return 180 - d; };
-    let off = 0, best = -1;
-    for (let o = 0; o < 360 / Math.max(spec.length, 1); o += 1) {
-      let m = 360;
-      spec.forEach((n, i) => { const a = o + (360 * i) / spec.length; for (const b of away) m = Math.min(m, far(a, b)); });
-      if (m > best + 1e-9) { best = m; off = o; }
-    }
-    spec.forEach((n, i) => { def[n.id] = at(R2, off + (360 * i) / spec.length); });
+    const ringR = (k) => R1 + STEP * (k - 1);          // ring 1 = 200, ring 2 = 360, ring 3 = 520 ...
+    // ring k has 6k slots, clockwise from the top; rings 2+ are turned half a step so no spoke runs through an inner node
+    const slotPos = (k, s) => at(ringR(k), -90 + (360 * (s + (k > 1 ? 0.5 : 0))) / (6 * k));
+    // Slot order for the specialists: the ring-1 vertices between the modes first, then ring 2 from the top, then ring 3.
+    const seq = [[1, 1], [1, 3], [1, 5]];
+    for (let k = 2; k <= 4; k++) for (let s = 0; s < 6 * k; s++) seq.push([k, s]);
+    const SPEC = ['QA Reviewer', 'Debugger', 'Researcher', 'Art Director', 'Production Director', 'Spec Writer'];
+    const def = { Assistant: { x: 0, y: 0 } };
+    let rMax = R1;
+    const put = (id, k, s) => { def[id] = slotPos(k, s); rMax = Math.max(rMax, ringR(k)); };
+    MODES.forEach((m, i) => { if (nodes.some((n) => n.id === m)) put(m, 1, 2 * i); });
+    // known specialists keep their own slot whether or not the others exist, so a new role never moves them
+    nodes.filter((n) => n.type === 'agent' && SPEC.includes(n.id)).forEach((n) => { const i = SPEC.indexOf(n.id); put(n.id, seq[i][0], seq[i][1]); });
+    let nx = SPEC.length;
+    nodes.filter((n) => n.type === 'agent' && !MODES.includes(n.id) && !SPEC.includes(n.id)).forEach((n) => { if (nx < seq.length) { put(n.id, seq[nx][0], seq[nx][1]); nx++; } });
+    // Projects: General tasks first at the bottom, the rest evenly around an outer ring (6 per ring, then a second ring of 12 ...).
     const gen = nodes.filter((n) => n.type === 'project' && n.data && n.data.general), proj = nodes.filter((n) => n.type === 'project' && !(n.data && n.data.general));
-    const row = gen.concat(proj);
-    row.forEach((n, i) => { def[n.id] = { x: Math.round((i - (row.length - 1) / 2) * PROJ_GAP), y: R2 + 190 }; });
+    const list = gen.concat(proj);
+    let rOut = rMax, i0 = 0;
+    for (let j = 0; i0 < list.length; j++) {
+      const cap = 6 * (j + 1), part = list.slice(i0, i0 + cap);
+      rOut = rMax + 200 + 180 * j;
+      part.forEach((n, i) => { def[n.id] = at(rOut, 90 + (360 * i) / part.length + (j % 2 ? 180 / part.length : 0)); });
+      i0 += cap;
+    }
+    def.Colin = { x: 0, y: -(rOut + 180) };
     return def;
   }
 
@@ -148,13 +158,14 @@
     return n;
   }
 
-  function check(nodes, g, tag, f, edges) {
+  function check(nodes, g, tag, f, edges, minD) {
+    const MIN = minD || MIN_DIST;
     const def = tidyLayout(nodes, g, edges);
     const ids = nodes.map((n) => n.id);
     for (const id of ids) if (!def[id]) f.push(tag + ': no position for ' + id);
     for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
       const a = def[ids[i]], b = def[ids[j]];
-      if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < MIN_DIST) f.push(`${tag}: ${ids[i]} and ${ids[j]} are closer than ${MIN_DIST}`);
+      if (a && b && Math.hypot(a.x - b.x, a.y - b.y) < MIN) f.push(`${tag}: ${ids[i]} and ${ids[j]} are closer than ${MIN}`);
     }
     for (const n of nodes) {
       const p = def[n.id]; if (!p) continue;
@@ -202,12 +213,36 @@
     for (const r of ORDER) an.push({ id: r, type: 'agent' });
     an.push({ id: 'p:General tasks', type: 'project', data: { general: true } });
     for (const p of ['Network Dashboard', 'Clip N Farm', 'Third']) an.push({ id: 'p:' + p, type: 'project', data: {}, label: p });
-    check(an, g, 'assistant', f);
+    check(an, g, 'assistant', f, undefined, 150);
     const ad = tidyLayout(an, g);
+    // V1.5.25: hexagon slots, projects outside every role, 150 px apart for 3 to 12 roles and 1 to 9 projects, new roles move nothing, Colin on top.
+    const WF = ['Project Manager', 'Builder', 'Vault Librarian', 'QA Reviewer', 'Debugger', 'Researcher', 'Art Director', 'Production Director', 'Spec Writer', 'R9', 'R10', 'R11', 'R12'];
+    const build = (nr, np) => {
+      const l = [{ id: 'Colin', type: 'colin' }, { id: 'Assistant', type: 'assistant' }];
+      WF.slice(0, nr).forEach((r) => l.push({ id: r, type: 'agent' }));
+      for (let i = 0; i < np; i++) l.push({ id: 'p:P' + i, type: 'project', data: i === 0 ? { general: true } : {}, label: 'Project ' + i });
+      return l;
+    };
+    for (const nr of [3, 8, 12]) for (const np of [1, 2, 5, 9]) {
+      const l = build(nr, np), d = tidyLayout(l, g), t = `hex ${nr}r${np}p`;
+      if (JSON.stringify(d) !== JSON.stringify(tidyLayout(l, g))) f.push(t + ': not stable');
+      const roles = l.filter((n) => n.type === 'agent'), projs = l.filter((n) => n.type === 'project');
+      const dd = (id) => Math.hypot(d[id].x, d[id].y);
+      if (projs.some((p) => roles.some((r) => dd(p.id) <= dd(r.id)))) f.push(t + ': a project is not outside every role');
+      if (l.some((n) => n.id !== 'Colin' && d.Colin.y >= d[n.id].y)) f.push(t + ': Colin is not above everything');
+      const ids = l.map((n) => n.id);
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (Math.hypot(d[ids[i]].x - d[ids[j]].x, d[ids[i]].y - d[ids[j]].y) < 150) f.push(`${t}: ${ids[i]} and ${ids[j]} closer than 150`);
+      const bigger = tidyLayout(build(Math.min(nr + 1, 13), np), g);
+      for (const r of roles) if (JSON.stringify(bigger[r.id]) !== JSON.stringify(d[r.id])) f.push(t + ': adding a role moved ' + r.id);
+      for (const m of ['Project Manager', 'Builder', 'Vault Librarian']) {
+        const a = Math.round(((Math.atan2(d[m].y, d[m].x) * 180 / Math.PI + 90) % 360 + 360) % 360);
+        if (a % 120 !== 0 || Math.abs(dd(m) - 200) > 1) f.push(t + ': ' + m + ' is not on a ring-1 vertex');
+      }
+    }
     // V1.5.8: Colin is farther from the Assistant than every role; the three modes are closer in than the other roles.
     const dist = (id) => Math.hypot(ad[id].x - ad.Assistant.x, ad[id].y - ad.Assistant.y);
     if (ORDER.some((r) => dist('Colin') <= dist(r))) f.push('assistant layout: Colin is not outside every role');
-    if (['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ORDER.filter((r) => !['Project Manager', 'Builder', 'Vault Librarian'].includes(r)).some((r) => dist(m) >= dist(r)))) f.push('assistant layout: modes are not on the inner ring');
+    if (['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ORDER.filter((r) => !['Project Manager', 'Builder', 'Vault Librarian'].includes(r)).some((r) => dist(m) > dist(r) + 1))) f.push('assistant layout: modes are not on the inner ring');
     if (JSON.stringify(ad) !== JSON.stringify(tidyLayout(an, g))) f.push('assistant layout is not stable between runs');
     // V1.2.19: every edge goes through the Assistant: no mode-to-mode, mode-to-project or specialist-to-project edges.
     const hubEdges = [E('Colin', 'Assistant'), ...ORDER.map((r) => E('Assistant', r)), ...['p:General tasks', 'p:Network Dashboard', 'p:Clip N Farm', 'p:Third'].map((p) => E('Assistant', p)), E('Builder', 'Assistant')];

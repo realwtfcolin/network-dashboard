@@ -4,6 +4,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useMotionPrefs } from '../motionPrefs';
+import { api, isRemote, LOCAL_ONLY_NOTE } from '../api';
 import { Toast } from '../components/Toast';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
@@ -16,9 +17,12 @@ import { useUsage } from '../usage/hooks';
 import { StatusIcon } from '../overview/StatusIcon';
 import { useSelection } from '../selection';
 import { initials } from '../overview/model';
+import { attentionOf, markSeen, useSeen } from '../projects/attention';
+import { jumpToReport } from '../admin/jump';
+import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
 import { QueueList, useQueues } from '../projects/QueueList';
-import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, versionOf, type PProject } from '../projects/model';
+import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, usageTip, versionOf, type PProject } from '../projects/model';
 import '../graph/graph.css';
 import '../overview/overview.css';
 import '../projects/projects.css';
@@ -56,6 +60,8 @@ export function Projects() {
   const { queues, reload: reloadQueues } = useQueues();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
+  const [idea, setIdea] = useState('');
+  const [addErr, setAddErr] = useState('');
 
   const runningName = data ? data.projects.find((p) => p.running)?.name || null : null;
   const usage = useMemo(() => usageByProject(res, Date.now(), runningName), [res, runningName]);
@@ -66,14 +72,18 @@ export function Projects() {
   const target = list.find((p) => p.name === selected);
   const color = (p: PProject) => (p.general ? NEUTRAL_COLOR : projectColor(p.name));
   const fresh = nextColor();
+  const seen = useSeen();
+  const att = useMemo(() => attentionOf(list, seen), [list, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const openReport = (project: string, file: string) => { markSeen(project, file); jumpToReport(project, file, false); goTo('Reports'); };
 
   const renderCard = (p: PProject, i: number) => {
     const c = color(p), st = statusOf(p, live.mine.has(p.name)), rep = reportOf(p), u = usage.get(p.name), ver = versionOf(p);
     const why = String(p.pauseText || '').trim().split('\n')[0];
-    const style = { '--c': c.base, '--g': c.glow, '--t': c.tint, animationDelay: reduce ? '0ms' : `${i * 90}ms` } as CSSProperties;
+    const style = { '--c': c.base,'--t': c.tint, animationDelay: reduce ? '0ms' : `${i * 90}ms` } as CSSProperties;
     const on = selected === p.name;
+    const attn = att.projects.get(p.name);   // V1.5.23: needs you or failed, not opened yet
     return (
-      <div key={p.name} className={`glass pcard${on ? ' sel' : ''}${reduce ? ' still' : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
+      <div key={p.name} className={`glass pcard${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
         title={`Pick ${p.name} as the run dock's target`}
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
@@ -86,9 +96,20 @@ export function Projects() {
         </div>
         <dl>
           <dt>{p.general ? 'Tasks' : 'Current round'}</dt><dd title={roundLine(p)}>{roundLine(p)}</dd>
-          {!p.general && <><dt>Latest report</dt><dd>{rep ? <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} /> : '—'}</dd></>}
+          {!p.general && <><dt>Latest report</dt><dd title={rep ? rep.label : undefined}>{rep ? (
+            <span className="pcard-rep" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              {rep.round && <b className="pcard-rn">{rep.round}</b>}
+              <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} />
+              <span className="pcard-rw">{rep.word}</span>
+              {attn && <i className={`pcard-dot ${rep.kind}`} aria-hidden="true" />}
+              <button type="button" data-qa="safe" className={`pcard-open ${rep.kind}`} disabled={!rep.file}
+                title={rep.kind === 'needs' || rep.kind === 'fail' ? 'This report needs you: open it' : 'Open the latest report'}
+                aria-label={`Open the latest report of ${p.name}${rep.kind === 'needs' || rep.kind === 'fail' ? ' (needs you)' : ''}`}
+                onClick={() => openReport(p.name, rep.file)}>Open</button>
+            </span>
+          ) : '—'}</dd></>}
           <dt>Usage this week</dt><dd title="Estimated share of the weekly limit">{pct(u?.week)}</dd>
-          <dt>Avg per 5-hour window</dt><dd title="Estimated, averaged over the 5-hour windows this project used">{pct(u?.avgFive)}</dd>
+          <dt>Avg per 5-hour window</dt><dd title={usageTip(u)}>{pct(u?.avgFive)}</dd>
         </dl>
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
@@ -99,8 +120,13 @@ export function Projects() {
           const line = vc.state === 'done' ? `Vault check ${vc.date}: ${vc.summary || 'done'}. ${vc.ideas} optimization idea${vc.ideas === 1 ? '' : 's'} handed off.` : `Vault check ${vc.date}: waiting in the queue.`;
           return <div className="muted" style={{ fontSize: 12, marginTop: 6 }} title={line}>{line}</div>;
         })()}
-        <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : `Usage this week: ${pct(u?.week)}`}>
+        <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : usageTip(u)}>
           <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.week || 0))}%` }} />
+          <b className="pcard-bl">wk</b>
+        </div>
+        <div className={`pcard-bar five${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : usageTip(u)}>
+          <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.avgFive || 0))}%` }} />
+          <b className="pcard-bl">5h</b>
         </div>
         {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
         {!p.general && <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />}
@@ -113,7 +139,20 @@ export function Projects() {
     if (!n) return;
     try { await navigator.clipboard.writeText(`Add a project called ${n}`); setToast('Copied. Paste it to Claude to add the project.'); }
     catch { setToast(`Ask Claude: "add a project called ${n}"`); }
-    setAdding(false); setName('');
+    setAdding(false); setName(''); setIdea(''); setAddErr('');
+  }
+
+  // V1.5.22: open Claude Code in the vault with the interview as the first message (built and checked in the main process).
+  async function startInterview() {
+    const n = name.trim();
+    if (!n) return;
+    setAddErr('');
+    try {
+      const r = (await api.openClaude({ interview: { name: n, idea: idea.trim() } })) as { ok?: boolean; error?: string } | undefined;
+      if (r && r.ok === false) { setAddErr(r.error || 'Claude Code could not be started. Use "Copy the request" instead.'); return; }
+    } catch { setAddErr('Claude Code could not be started. Use "Copy the request" instead.'); return; }
+    setToast('Interview started in Claude Code; the project appears here when it is created');
+    setAdding(false); setName(''); setIdea(''); setAddErr('');
   }
 
   return (
@@ -140,12 +179,16 @@ export function Projects() {
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a project" width={420}>
         <div className="pj-add">
           <label>Name<input autoFocus value={name} placeholder="For example: Recipe Box" autoComplete="off"
-            onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void copyAsk(); }} /></label>
-          <div className="pj-swatch"><i style={{ background: fresh.base, boxShadow: `0 0 10px ${fresh.glow}` }} />Its color: {fresh.key}</div>
-          <p className="g-muted">The color comes next from the fixed palette and never changes. To add it, ask Claude: "add a project called {name.trim() || 'Recipe Box'}". This copies that line for you.</p>
+            onChange={(e) => { setName(e.target.value); setAddErr(''); }} maxLength={40} onKeyDown={(e) => { if (e.key === 'Enter' && !isRemote) void startInterview(); }} /></label>
+          <label>Idea (optional)<input value={idea} placeholder="One line about what it is for" autoComplete="off" maxLength={120}
+            onChange={(e) => { setIdea(e.target.value); setAddErr(''); }} onKeyDown={(e) => { if (e.key === 'Enter' && !isRemote) void startInterview(); }} /></label>
+          <div className="pj-swatch"><i style={{ background: fresh.base }} />Its color: {fresh.key}</div>
+          <p className="g-muted">The color comes next from the fixed palette and never changes. Claude Code will ask you a few questions one at a time, then create the project after you confirm.</p>
+          {addErr && <p className="g-muted" role="alert" style={{ color: 'var(--bad, #f87171)' }}>{addErr}</p>}
           <div className="flex justify-end gap-2">
             <Button onClick={() => setAdding(false)}>Cancel</Button>
-            <Button variant="primary" disabled={!name.trim()} onClick={() => void copyAsk()}>Copy the request</Button>
+            <Button disabled={!name.trim()} onClick={() => void copyAsk()}>Copy the request</Button>
+            <Button variant="primary" disabled={!name.trim() || isRemote} title={isRemote ? LOCAL_ONLY_NOTE : undefined} onClick={() => void startInterview()}>Start the interview</Button>
           </div>
         </div>
       </Modal>

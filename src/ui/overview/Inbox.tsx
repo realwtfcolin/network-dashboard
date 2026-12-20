@@ -5,40 +5,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine, type UpdateItem } from '../api';
-import { Segmented } from '../components/Segmented';
+import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine } from '../api';
 import { Modal, originOf, type Origin } from '../components/Modal';
-import { decisionRows, updateRows, type InboxRow } from './model';
-import { YourTurn } from './YourTurn';
+import { decisionRows, type InboxRow } from './model';
 
-type Filter = 'all' | 'decision' | 'update';
-const READ_KEY = 'inboxRead';   // shared with the old Owner Inbox (src/renderer/fixui.js)
-const readSet = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(READ_KEY) || '[]')); } catch { return new Set<string>(); } };
-const saveRead = (s: Set<string>) => { try { localStorage.setItem(READ_KEY, JSON.stringify([...s].slice(-300))); } catch { /* ignore */ } };
+// V1.5.19: decisions only (only things that need Colin). "Read" is kept in memory for this session (nothing is stored in the browser any more).
 
 // V1.2.58-2 (fixui.js approvedMsg): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
 const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
   ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
 
 interface Props {
-  handoffs: HandoffLine[] | undefined; projects: string[]; updates: UpdateItem[];
-  clearUpdate: (key: string) => Promise<string>; reduce: boolean;
+  handoffs: HandoffLine[] | undefined; projects: string[]; reduce: boolean;
 }
 
-export function Inbox({ handoffs, projects, updates, clearUpdate, reduce }: Props) {
-  const [filter, setFilter] = useState<Filter>('all');
+export function Inbox({ handoffs, projects, reduce }: Props) {
   const [open, setOpen] = useState<string | null>(null);
-  const [read, setRead] = useState(readSet);
+  const [read, setRead] = useState<Set<string>>(() => new Set());
   const [gone, setGone] = useState<Set<string>>(() => new Set());   // acted on, hidden until the vault reload drops it
   const decisions = useMemo(() => decisionRows(handoffs, projects, read), [handoffs, projects, read]);
-  const ups = useMemo(() => updateRows(updates), [updates]);
-  const all = useMemo(() => [...decisions, ...ups].filter((r) => !gone.has(r.key)), [decisions, ups, gone]);
-  const nDec = all.filter((r) => r.kind === 'decision').length, nUp = all.length - nDec;
-  const rows = filter === 'all' ? all : all.filter((r) => r.kind === filter);
+  const rows = useMemo(() => decisions.filter((r) => !gone.has(r.key)), [decisions, gone]);
+  const nDec = rows.length;
 
   const expand = (r: InboxRow) => {
     setOpen((k) => (k === r.key ? null : r.key));
-    if (r.kind === 'decision' && r.unread) { const s = new Set(read); s.add(r.key); saveRead(s); setRead(s); }
+    if (r.unread) setRead((s) => new Set(s).add(r.key));
   };
   const remove = (key: string) => { setGone((s) => new Set(s).add(key)); setOpen((k) => (k === key ? null : k)); };
 
@@ -46,13 +37,7 @@ export function Inbox({ handoffs, projects, updates, clearUpdate, reduce }: Prop
     <div className="glass ov-frame ov-inbox">
       <h2 className="ov-h2">
         Inbox <span className="ov-count" aria-label={`${nDec} decisions`}>{nDec}</span>
-        <span className="ov-ibf">
-          <Segmented<Filter> ariaLabel="Show" value={filter} onChange={setFilter} options={[
-            { value: 'all', label: 'All' }, { value: 'decision', label: `Decisions${nDec ? ' ' + nDec : ''}` }, { value: 'update', label: `Updates${nUp ? ' ' + nUp : ''}` },
-          ]} />
-        </span>
       </h2>
-      <YourTurn />
       <div className="ov-ilist">
         <AnimatePresence initial={false}>
           {rows.map((r) => (
@@ -60,17 +45,17 @@ export function Inbox({ handoffs, projects, updates, clearUpdate, reduce }: Prop
               initial={reduce ? false : { opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 40, height: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0, transition: { duration: 0.35 } }}
               className={`mrow${open === r.key ? ' open' : ''}${r.unread ? ' unread' : ''}`} style={{ borderLeftColor: r.color }}>
-              <Row r={r} open={open === r.key} onToggle={() => expand(r)} onGone={() => remove(r.key)} clearUpdate={clearUpdate} />
+              <Row r={r} open={open === r.key} onToggle={() => expand(r)} onGone={() => remove(r.key)} />
             </motion.div>
           ))}
         </AnimatePresence>
-        {!rows.length && <div className="ov-calm">{filter === 'update' ? 'No new finished rounds.' : 'Nothing needs you right now.'}</div>}
+        {!rows.length && <div className="ov-calm">Nothing needs you right now.</div>}
       </div>
     </div>
   );
 }
 
-function Row({ r, open, onToggle, onGone, clearUpdate }: { r: InboxRow; open: boolean; onToggle: () => void; onGone: () => void; clearUpdate: (k: string) => Promise<string> }) {
+function Row({ r, open, onToggle, onGone }: { r: InboxRow; open: boolean; onToggle: () => void; onGone: () => void }) {
   return (
     <>
       <div className="mhead" role="button" tabIndex={0} aria-expanded={open} onClick={onToggle}
@@ -81,7 +66,7 @@ function Row({ r, open, onToggle, onGone, clearUpdate }: { r: InboxRow; open: bo
           <div className="mp">{r.from}{r.project ? ' · ' + r.project : ''}</div>
         </div>
       </div>
-      {open && (r.kind === 'decision' ? <DecisionBody r={r} onGone={onGone} /> : <UpdateBody r={r} onGone={onGone} clearUpdate={clearUpdate} />)}
+      {open && <DecisionBody r={r} onGone={onGone} />}
     </>
   );
 }
@@ -135,23 +120,6 @@ function DecisionBody({ r, onGone }: { r: InboxRow; onGone: () => void }) {
           <button type="button" className="btn ov-red" onClick={() => void debug()}>Fix with Debugger</button>
         </div>
       </Modal>, document.body)}
-    </div>
-  );
-}
-
-function UpdateBody({ r, onGone, clearUpdate }: { r: InboxRow; onGone: () => void; clearUpdate: (k: string) => Promise<string> }) {
-  const u = r.update!;
-  const [err, setErr] = useState('');
-  const got = async () => { const e = await clearUpdate(u.key); if (e) setErr(e); else onGone(); };
-  return (
-    <div className="mx">
-      {r.body.split('\n').map((l, i) => <p key={i}>{l}</p>)}
-      {err && <div className="ov-msg err" role="status">{err}</div>}
-      <div className="acts">
-        <button type="button" className="btn" disabled={isRemote} title={isRemote ? LOCAL_ONLY_NOTE : undefined} onClick={() => void api.openReport(u.project, u.file)}>Open report</button>
-        <span className="ov-sp" />
-        <button type="button" className="btn btn-primary" onClick={() => void got()}>Got it</button>
-      </div>
     </div>
   );
 }

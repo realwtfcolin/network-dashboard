@@ -2,15 +2,16 @@
 // and `runlog:list` return. Decisions reuse src/core/ownerinbox.js (the same items as the old Owner Inbox).
 import { OwnerInbox } from '../core';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
-import type { HandoffLine, RunLogEntry, UpdateItem } from '../api';
+import type { HandoffLine, RunLogEntry } from '../api';
 
-export type RowKind = 'decision' | 'update';
+// V1.5.19: the inbox holds decisions only.
+export type RowKind = 'decision';
 export type StatusKind = 'pass' | 'note' | 'needs' | 'fail';
 
 export interface InboxRow {
   key: string; kind: RowKind; from: string; initials: string; subject: string; project: string; color: string;
   when: string; sort: string; unread: boolean; body: string; ask?: string | null; reason?: string | null; decision?: string;
-  handoff?: HandoffLine; update?: UpdateItem; report?: { project: string; file: string } | null;
+  handoff?: HandoffLine; report?: { project: string; file: string } | null;
 }
 
 export const initials = (name: string) => {
@@ -53,23 +54,6 @@ export function decisionRows(handoffs: HandoffLine[] | undefined, names: string[
       body: it.summary || it.details, ask: it.ask, reason: it.reason, decision: it.decision, handoff: x, report: reportRef(`${x.text || ''} ${x.summary || ''}`, names),
     };
   }).sort((a, b) => (a.sort < b.sort ? 1 : -1));
-}
-
-export function updateRows(items: UpdateItem[], now = Date.now()): InboxRow[] {
-  return items.map((u) => ({
-    key: 'u:' + u.key, kind: 'update' as const, from: 'Round run', initials: 'RR',
-    subject: words(`${u.round ? u.round + ': ' : ''}${resultWord(u)}`, 12), project: u.project, color: colorOf(u.project),
-    when: stampWhen(u.stamp, now), sort: u.stamp, unread: false, body: [u.plain, u.result ? 'Result: ' + u.result : ''].filter(Boolean).join('\n'),
-    update: u, report: { project: u.project, file: u.file },
-  }));
-}
-function resultWord(u: UpdateItem): string {
-  const r = String(u.result || '');
-  if (/^OK/i.test(r)) return 'finished OK';
-  if (/NEEDS YOU|parked/i.test(r)) return 'finished, an item is parked';
-  if (/^STOPPED/i.test(r)) return 'stopped';
-  if (/^WARN/i.test(r)) return 'finished with a note';
-  return r ? 'did not finish' : 'finished';
 }
 
 /** Run result -> icon kind (the "Pass/fail status icons" set) and its words. */

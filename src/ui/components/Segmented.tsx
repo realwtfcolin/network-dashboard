@@ -12,10 +12,12 @@ interface SegmentedProps<T extends string> {
   disabled?: boolean;
   /** A second, softer box on the option a running Auto is using right now; it glides to the next one when that changes. */
   live?: T | null;
+  /** Tooltip of the live option, for example "Auto is using Medium for the Builder step". */
+  liveTitle?: string;
 }
 
 /** Segmented control with a sliding pill (the mockup's priority and range controls). */
-export function Segmented<T extends string>({ options, value, onChange, ariaLabel, disabled, live }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, ariaLabel, disabled, live, liveTitle }: SegmentedProps<T>) {
   const id = useId();
   return (
     <div className="seg" role="radiogroup" aria-label={ariaLabel} onKeyDown={(e) => {
@@ -36,7 +38,7 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
             type="button"
             role="radio"
             aria-checked={on}
-            title={o.title}
+            title={live === o.value && liveTitle ? liveTitle : o.title}
             aria-label={o.ariaLabel}
             aria-pressed={on}
             disabled={disabled}
@@ -44,7 +46,8 @@ export function Segmented<T extends string>({ options, value, onChange, ariaLabe
             onClick={() => !on && onChange(o.value)}
           >
             {on && <motion.span layoutId={`seg-${id}`} className="seg-pill" transition={springs.slide} />}
-            {live === o.value && !on && <motion.span layoutId={`seg-live-${id}`} className="seg-pill seg-live" transition={springs.slide} />}
+            {live === o.value && !on && <motion.span layoutId={`seg-live-${id}`} className="seg-pill seg-live" transition={springs.slide}><i className="seg-livedot" /></motion.span>}
+            {live === o.value && on && <i className="seg-livedot" />}
             <span className="relative z-[1]">{o.label}</span>
           </button>
         );

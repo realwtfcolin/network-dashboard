@@ -13,12 +13,13 @@
 .g-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 
 /* edges and pulses */
-.g-edge { stroke-width: 1.3; transition: stroke .6s, opacity .4s, stroke-width .6s; }
+/* V1.5.25: calm edges: thin and dim at rest, brighter only for the hovered or selected node */
+.g-edge { stroke-width: 1; opacity: .45; filter: none; transition: stroke .6s, opacity .4s, stroke-width .6s; }
+.g-edge.hot { stroke-width: 1.5; opacity: .9; }
 .g-edge.msg { stroke-dasharray: 5 5; stroke: rgba(255, 255, 255, .3); }
 .g-edge.lit { stroke-width: 2; opacity: .85; }
 .g-edge.tmp { stroke-dasharray: 3 6; opacity: .7; }
 .g-edge.dim { opacity: .12; }
-.g-pulse { filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 2px #fff); }
 
 /* nodes */
 .gnode { position: absolute; left: 0; top: 0; width: 0; height: 0; touch-action: none; cursor: grab; transition: opacity .4s; will-change: transform; outline: none; }
@@ -26,19 +27,19 @@
 .gnode-face { position: absolute; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; letter-spacing: .3px; overflow: hidden;
   background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .20), rgba(255, 255, 255, .05) 60%);
   border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18); transition: transform .35s var(--ease-back), box-shadow .3s; }
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45); transition: transform .35s var(--ease-back), box-shadow .3s; }
 .gnode-face svg { opacity: .95; pointer-events: none; }
 .gnode:hover .gnode-face, .gnode:focus-visible .gnode-face { transform: scale(1.07); }
-.gnode-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .14); pointer-events: none; transition: border-color .5s, box-shadow .5s; }
-.gnode-prog { position: absolute; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--fo) var(--p), rgba(255, 255, 255, .08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); filter: drop-shadow(0 0 6px rgba(255, 159, 67, .6)); transition: background .4s; }
-.gnode.proj .gnode-ring { border: 2px solid var(--c); box-shadow: 0 0 22px var(--g), inset 0 0 18px var(--g); }
+.gnode-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .14); pointer-events: none; transition: border-color .5s; }
+.gnode-prog { position: absolute; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--fo) var(--p), rgba(255, 255, 255, .08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); transition: background .4s; }
+.gnode.proj .gnode-ring { border: 1px solid var(--c); opacity: .55; }
 .gnode.proj .gnode-face { background: radial-gradient(circle at 32% 28%, var(--t), rgba(255, 255, 255, .04) 70%); }
-.gnode.working .gnode-ring { border-color: var(--c); box-shadow: 0 0 16px var(--g); animation: g-breathe 2.4s ease-in-out infinite; }
-@keyframes g-breathe { 0%, 100% { box-shadow: 0 0 6px var(--g); } 50% { box-shadow: 0 0 26px var(--g), 0 0 4px var(--c); } }
-.gnode-lab { position: absolute; left: 0; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); transform: translateX(-50%); text-shadow: 0 1px 8px #000; pointer-events: none; transition: color .3s; }
+.gnode.working .gnode-ring { border-color: var(--c); opacity: 1; animation: g-breathe 2.4s ease-in-out infinite; }
+@keyframes g-breathe { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+.gnode-lab { position: absolute; left: 0; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); transform: translateX(-50%); pointer-events: none; transition: color .3s; }
 .gnode:hover .gnode-lab, .gnode.sel .gnode-lab, .gnode.working .gnode-lab { color: var(--text); }
 .gnode.dim { opacity: .25; }
-.gnode.sel .gnode-face { box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 2px rgba(255, 255, 255, .6), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.gnode.sel .gnode-face { box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 2px rgba(255, 255, 255, .6); }
 .gnode-ripple { position: absolute; border-radius: 50%; border: 2px solid var(--c); pointer-events: none; animation: g-ripple 1s ease-out forwards; }
 @keyframes g-ripple { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
 body.reduce .gnode-ripple { display: none; }
@@ -65,7 +66,7 @@ body.reduce .gnode-ripple { display: none; }
 @keyframes g-feedin { from { opacity: 0; transform: translateY(-10px); } }
 
 /* Focus legend: scrolls sideways instead of running under the dock */
-.g-legend { position: absolute; left: 18px; bottom: 18px; max-width: calc(50% - 350px); min-width: 120px; padding: 8px; display: flex; gap: 4px; z-index: 4; overflow-x: auto; }
+.g-legend { position: absolute; left: 18px; bottom: 18px; max-width: calc(50% - var(--dock-w, 664px) / 2 - 36px); min-width: 120px; padding: 8px; display: flex; gap: 4px; z-index: 4; overflow-x: auto; }
 .g-legend button { display: flex; flex: none; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 11px; font-size: 12.5px; color: var(--muted); white-space: nowrap; transition: background .25s, color .25s; }
 .g-legend button:hover, .g-legend button.on { background: var(--glass2); color: var(--text); }
 .g-legend i { width: 9px; height: 9px; border-radius: 50%; }
@@ -74,14 +75,14 @@ body.reduce .gnode-ripple { display: none; }
 .g-dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; z-index: 5; white-space: nowrap;
   max-width: calc(100% - 36px); flex-wrap: wrap; justify-content: center; } /* V1.5.13: wraps instead of running past a narrow stage */
 .g-dock-target { display: flex; align-items: center; gap: 7px; padding: 0 8px; font-size: 12.5px; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-.g-dock-target i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, #fff); box-shadow: 0 0 8px var(--dg, rgba(255,255,255,.4)); }
-/* V1.3.8: the dock takes the target project's color (dot, glow, border, primary button); about 300 ms, instant with Reduce motion. */
+.g-dock-target i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, #fff); }
+/* V1.3.8: the dock takes the target project's color (dot, border, primary button); about 300 ms, instant with Reduce motion. */
 .g-dock, .g-dock-target, .g-dock-target i, .g-dock .btn-primary { transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease, color .3s ease; }
 .g-dock.instant, .g-dock.instant .g-dock-target, .g-dock.instant .g-dock-target i, .g-dock.instant .btn-primary { transition: none; }
-.g-dock.tinted { border-color: var(--dc); box-shadow: 0 14px 44px rgba(0,0,0,.38), 0 0 22px var(--dg), inset 0 1px 0 rgba(255,255,255,.08); }
+.g-dock.tinted { border-color: var(--dc); box-shadow: 0 14px 44px rgba(0,0,0,.38); }
 .g-dock.tinted .g-dock-target { color: var(--dx); }
-.g-dock.tinted .btn-primary { background: var(--dc); color: #0B0D12; box-shadow: 0 6px 24px var(--dg); }
-.g-dock.tinted .btn-primary:hover:not(:disabled) { background: var(--dc); box-shadow: 0 8px 30px var(--dg); filter: brightness(1.08); }
+.g-dock.tinted .btn-primary { background: var(--dc); color: #0B0D12; }
+.g-dock.tinted .btn-primary:hover:not(:disabled) { background: var(--dc); filter: brightness(1.08); }
 .g-dock-why { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--warn); padding: 0 4px; }
 .gnode-paused { position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; font-size: 10.5px; white-space: nowrap;
   background: rgba(11,13,18,.82); border: 1px solid var(--line); color: var(--warn); pointer-events: none; }
@@ -90,12 +91,12 @@ body.reduce .gnode-ripple { display: none; }
 @keyframes g-sheen { to { transform: translateX(100%); } }
 
 /* detail panel: never taller than the stage above the dock; content scrolls inside */
-.g-detail { position: absolute; right: 18px; top: 18px; width: 300px; max-height: calc(100% - 110px); overflow-y: auto; padding: 18px; z-index: 6; transform-origin: 50% 50%; }
+.g-detail { position: absolute; right: 18px; top: 18px; width: 300px; max-height: calc(100% - var(--dock-bottom, 18px) - var(--dock-stack, 68px) - 42px); overflow-y: auto; padding: 18px; z-index: 6; transform-origin: 50% 50%; }
 .g-x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 9px; color: var(--muted); display: grid; place-items: center; transition: background .2s; }
 .g-x:hover { background: var(--glass2); color: #fff; }
 .g-big { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; margin-bottom: 12px; overflow: hidden;
   background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 60%); border: 1.5px solid rgba(255, 255, 255, .16); }
-.g-big.proj { border-color: var(--c); box-shadow: 0 0 18px var(--g); }
+.g-big.proj { border-color: var(--c); }
 .g-detail h3 { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
 .g-role { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-bottom: 14px; }
 .g-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 12.5px; margin-bottom: 14px; }
@@ -109,13 +110,15 @@ body.reduce .gnode-ripple { display: none; }
 /* V1.5.13: one bottom stack on desktop, in a set order from the bottom up: dock, run meter, worker chips, toast.
    On the left: legend, then the worker panel (raised above the meter and chips while they show). */
 @media (min-width: 760px) {
-  .g-view:has(.run-meter) .fo-chips { bottom: 144px; }
+  /* V1.5.20: offsets follow the real column height (--dock-stack, written by RunDock) instead of fixed numbers */
+  .g-view:has(.run-meter) .fo-chips { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 12px); }
   .g-view:has(.fo-chips) .toast { bottom: 140px; }
-  .g-view:has(.run-meter) .toast { bottom: 160px; }
-  .g-view:has(.run-meter):has(.fo-chips) .toast { bottom: 200px; }
+  .g-view:has(.run-meter) .toast { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 28px); }
+  .g-view:has(.run-meter):has(.fo-chips) .toast { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 68px); }
   .g-view .fo-panel { max-height: calc(50% - var(--fo-b, 96px) - 14px); overflow-y: auto; }
-  .g-view:has(.fo-chips) .fo-panel, .g-view:has(.run-meter) .fo-panel { --fo-b: 150px; }
-  .g-view:has(.fo-chips):has(.run-meter) .fo-panel { --fo-b: 194px; }
+  .g-view:has(.fo-chips) .fo-panel { --fo-b: 150px; }
+  .g-view:has(.run-meter) .fo-panel { --fo-b: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 16px); }
+  .g-view:has(.fo-chips):has(.run-meter) .fo-panel { --fo-b: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 60px); }
   .g-view:has(.fo-panel) .g-now { max-height: calc(50% - 30px); }
 }
 /* V1.5.13: tablet widths (window 760 to 1100 px): the legend moves to the top right, away from the dock */

@@ -1,6 +1,6 @@
 // V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Reports; Reduce motion and Setup at the bottom),
 // top bar (view title, Live, Claude presence placeholder, usage placeholder) and animated view switching.
-import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { api, isRemote } from './api';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
@@ -15,6 +15,7 @@ import { Projects } from './views/Projects';
 import { Reports } from './views/Reports';
 import { SelectionProvider } from './selection';
 import { RunNotices } from './notices/RunNotices';
+import { NoticeSlot, NoticeSlotContext } from './notices/slot';
 import { ColinNotice } from './notices/ColinNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
@@ -22,6 +23,11 @@ import { ClaudeChip } from './components/ClaudeChip';
 import { springs } from './tokens';
 import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/ConnectionStatus';
 import { BeepToggle } from './remote/TabNotice';
+import { useLive } from './graph/useLive';
+import { OwnerInbox } from './core';
+import { registerNav } from './nav';
+import { attentionOf, badgeText, useSeen } from './projects/attention';
+import type { PProject } from './projects/model';
 
 type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
@@ -34,12 +40,17 @@ const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
 ];
 const ICON = { size: 21, strokeWidth: 1.7 };
 
-function NavButton({ on, tip, onClick, children }: { on: boolean; tip: string; onClick: () => void; children: ReactNode }) {
+/** V1.5.23: a small count on a sidebar button (hidden at 0), with its words in the tooltip and the aria-label. */
+interface Badge { n: number; note: string; error?: boolean }
+function NavButton({ on, tip, onClick, badge, children }: { on: boolean; tip: string; onClick: () => void; badge?: Badge; children: ReactNode }) {
+  const n = badge ? badge.n : 0;
+  const full = n > 0 && badge ? `${tip}: ${badge.note}` : tip;
   return (
-    <button type="button" data-qa="safe" className={`nav-btn ${on ? 'on' : ''}`} data-tip={tip} aria-label={tip} aria-pressed={on} onClick={onClick}>
+    <button type="button" data-qa="safe" className={`nav-btn ${on ? 'on' : ''}`} data-tip={full} aria-label={full} aria-pressed={on} onClick={onClick}>
       {on && <motion.span layoutId="nav-on" className="nav-on" transition={springs.slide} />}
       {on && <motion.span layoutId="nav-bar" className="nav-bar" transition={springs.slide} />}
       <span className="relative z-[1]">{children}</span>
+      {n > 0 && badge && <span className={`nav-badge${badge.error ? ' err' : ''}`} aria-hidden="true">{badgeText(n)}</span>}
     </button>
   );
 }
@@ -77,12 +88,25 @@ export default function App() {
   const [view, setView] = useState<View>('Overview');
   const { reduce, setReduce } = useMotionPrefs();
   const isFull = useIsFull();
+  const [slotEl, setSlotEl] = useState<HTMLElement | null>(null);   // V1.5.24: the top-bar notice slot
+  useEffect(() => { registerNav((v) => setView(v as View)); return () => registerNav(null); }, []);
+  // V1.5.23: sidebar dots from the existing live data: reports that need you (not opened yet) and Owner Inbox decisions.
+  const { data } = useLive({});
+  const seen = useSeen();
+  const att = useMemo(() => attentionOf(data ? (data.projects as PProject[]) : [], seen), [data, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const decisions = useMemo(() => (data ? OwnerInbox.ownerItems((data.handoffs || []) as unknown[]).count : 0), [data]);
+  const badgeFor = (v: View): Badge | undefined => {
+    if (v === 'Projects' || v === 'Reports') return { n: att.count, note: `${att.count} report${att.count === 1 ? '' : 's'} need${att.count === 1 ? 's' : ''} you`, error: att.anyFail };
+    if (v === 'Overview') return { n: decisions, note: `${decisions} decision${decisions === 1 ? '' : 's'} need${decisions === 1 ? 's' : ''} you` };
+    return undefined;
+  };
   return (
+    <NoticeSlotContext.Provider value={{ el: slotEl, setEl: setSlotEl }}>
     <div className="app-shell relative z-[1] grid h-full grid-cols-[72px_1fr]">
       <nav className="nav glass" aria-label="Main">
         <div className="logo">ND</div>
         {MAIN.map(({ view: v, Icon }) => (
-          <NavButton key={v} on={view === v} tip={v} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
+          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
         <div className="flex-1" />
         <NavButton on={reduce} tip={reduce ? 'Reduce motion: on' : 'Reduce motion: off'} onClick={() => setReduce(!reduce)}>
@@ -95,7 +119,7 @@ export default function App() {
         <header className="app-head flex h-11 items-center gap-[14px]" style={{ ...DRAG, paddingRight: isFull ? 0 : 132 }}>
           <h1 className="text-[17px] font-semibold tracking-[.2px]">{view}</h1>
           <span className="live hide-phone"><i className="live-dot" />Live</span>
-          <div className="flex-1" />
+          <NoticeSlot />
           <div className="hide-phone" style={NO_DRAG}>
             <ClaudeChip />
           </div>
@@ -127,5 +151,6 @@ export default function App() {
       <RunNotices />
       <ColinNotice onOpenInbox={() => setView('Overview')} />
     </div>
+    </NoticeSlotContext.Provider>
   );
 }

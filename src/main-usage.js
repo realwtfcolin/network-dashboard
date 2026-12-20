@@ -104,17 +104,21 @@ function register(getWin, getVault) {
   // project each round id belongs to (from the `## <round>` headings in each project's TWEAKS.md).
   ipcMain.handle('usage:overview', () => safe(() => {
     const v = loadVault(getVault());
-    const pts = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '' }));
+    const pts = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
     let live = null;
     try {
       const j = JSON.parse(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')) || 'null');
       const n = (x) => (x == null || !Number.isFinite(Number(x)) ? null : Number(x));
       if (j && Number.isFinite(Number(j.at)) && (n(j.five) != null || n(j.weekly) != null)) live = { five: n(j.five), weekly: n(j.weekly), fiveResets: n(j.fiveResets), weekResets: n(j.weekResets), at: Number(j.at) };
     } catch {}
+    // V1.5.17-2: a round id listed by more than one project is "Unclear" (the first project no longer wins silently);
+    // a log line that names its project (`; project=Name`) overrides this in the UI.
     const roundProject = {};
     for (const p of v.projects || []) {
       if (p.general) continue;
-      for (const m of read(path.join(p.dir, 'TWEAKS.md')).matchAll(/^##\s+(R\d+[a-z]*\d*|V\d+\.\d+\.\d+)\b/gm)) if (!roundProject[m[1]]) roundProject[m[1]] = p.name;
+      for (const m of read(path.join(p.dir, 'TWEAKS.md')).matchAll(/^##\s+(R\d+[a-z]*\d*|V\d+\.\d+\.\d+)\b/gm)) {
+        if (!roundProject[m[1]]) roundProject[m[1]] = p.name; else if (roundProject[m[1]] !== p.name) roundProject[m[1]] = 'Unclear';
+      }
     }
     return { ok: true, points: pts, live, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
   }));

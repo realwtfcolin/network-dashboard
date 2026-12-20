@@ -4,7 +4,7 @@
 // A needs-you finish is calm, never red. A failed or parked run also offers "Fix this issue" (FixIssue.tsx).
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Hand, RotateCw, X } from 'lucide-react';
+import { Check, ChevronDown, Hand, RotateCw, X } from 'lucide-react';
 import { api, type ReportItem } from '../api';
 import { isVault, type VaultData } from '../graph/model';
 import { onVaultChange } from '../graph/useLive';
@@ -15,10 +15,13 @@ import { beepIfOn, tabNotice } from '../remote/TabNotice';
 import { FixIssue, type IssueRef } from './FixIssue';
 import { finishLine, kindOf, plainSentence, type RunKind } from './report';
 import { needsRestart, RESTART_TEXT } from './restartRule';
+import { jumpToReport } from '../admin/jump';
+import { goTo } from '../nav';
+import { InSlot, useHasSlot } from './slot';
+import { addNote, autoMs, goneNote, plusN, shownNotes, type Note } from './model';
 import './notices.css';
 
-interface Notice { id: number; text: string; line: string; kind: RunKind; issue: IssueRef | null; restart?: boolean }
-const SHOW_MS = 9000;
+interface Notice extends Note { text: string; line: string; kind: RunKind; issue: IssueRef | null; restart?: boolean; open?: { project: string; file: string } }
 let seq = 0;
 const STARTED = performance.timeOrigin || Date.now();   // V1.5.11-3: when this window (page) started
 let restartShown = 0;                                    // dist-ui build time already shown, so the note shows once per build
@@ -50,6 +53,9 @@ export function RunNotices() {
   const [notes, setNotes] = useState<Notice[]>([]);
   const [issue, setIssue] = useState<IssueRef | null>(null);
   const [from, setFrom] = useState<Origin | null>(null);
+  const [list, setList] = useState(false);
+  const inSlot = useHasSlot();
+  const wrap = useRef<HTMLDivElement>(null);
   const prev = useRef<Map<string, boolean> | null>(null);
   const before = useRef(new Map<string, string>());   // project -> newest report key when its run was seen starting
 
@@ -68,10 +74,12 @@ export function RunNotices() {
       const n: Notice = {
         id: ++seq, kind, line: finishLine(name, kind), text: plainSentence(name, kind, rep ? rep.plain : ''),
         issue: fixable && rep ? { project: name, file: rep.file, archived: false, kind } : null,
+        open: rep ? { project: name, file: rep.file } : undefined,
       };
       if (!alive) return;
-      setNotes((xs) => [...xs, n].slice(-4));
-      setTimeout(() => setNotes((xs) => xs.filter((x) => x.id !== n.id)), SHOW_MS + (kind === 'needs' ? 3000 : 0));
+      setNotes((xs) => addNote(xs, n));
+      const ms = autoMs(kind);
+      if (ms) setTimeout(() => setNotes((xs) => goneNote(xs, n.id)), ms);   // needs-you and failed stay until dismissed or opened
       const a = d.alert || {};
       if (a.sound !== false) chime(kind !== 'failed', Number.isFinite(a.volume) ? (a.volume as number) : 60);
       api.flash();
@@ -79,7 +87,7 @@ export function RunNotices() {
       if (needsRestart(d.uiBuiltAt, STARTED, restartShown)) {   // V1.5.11-3: calm note, stays until "Got it"
         restartShown = Number(d.uiBuiltAt);
         const r: Notice = { id: ++seq, kind: 'needs', line: RESTART_TEXT, text: RESTART_TEXT, issue: null, restart: true };
-        setNotes((xs) => [...xs, r].slice(-4));
+        setNotes((xs) => addNote(xs, r));
       }
     };
     const load = async () => {
@@ -101,29 +109,57 @@ export function RunNotices() {
     return () => { alive = false; clearTimeout(t); off(); };
   }, []);
 
-  const dismiss = (id: number) => setNotes((xs) => xs.filter((x) => x.id !== id));
+  const dismiss = (id: number) => setNotes((xs) => goneNote(xs, id));
+  const top = shownNotes(notes)[0], more = plusN(notes);
+  useEffect(() => {
+    if (!list) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setList(false); };
+    const down = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setList(false); };
+    window.addEventListener('keydown', key); window.addEventListener('mousedown', down);
+    return () => { window.removeEventListener('keydown', key); window.removeEventListener('mousedown', down); };
+  }, [list]);
+  useEffect(() => { if (!notes.length) setList(false); }, [notes.length]);
+
+  const label = (n: Notice) => (n.kind === 'failed' ? 'Failed' : n.kind === 'needs' ? 'Needs you' : 'Passed');
+  const icon = (n: Notice) => (n.restart ? <RotateCw size={14} strokeWidth={2} /> : n.kind === 'failed' ? <X size={15} strokeWidth={2.4} /> : n.kind === 'needs' ? <Hand size={14} strokeWidth={2} /> : <Check size={15} strokeWidth={2.4} />);
+  const acts = (n: Notice) => (
+    <span className="nt-acts">
+      {n.open && !n.restart && <button type="button" className="nt-link" onClick={() => { jumpToReport(n.open!.project, n.open!.file, false); goTo('Reports'); dismiss(n.id); setList(false); }}>Open</button>}
+      {n.issue && <button type="button" className="nt-link" onClick={(e) => { setFrom(originOf(e.currentTarget)); setIssue(n.issue); dismiss(n.id); setList(false); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
+      {!n.gone && <button type="button" className="nt-link nt-quiet" onClick={() => dismiss(n.id)}>{n.restart ? 'Got it' : 'Dismiss'}</button>}
+    </span>
+  );
+  const pill = (
+    <div ref={wrap} className={`nt-wrap${inSlot ? '' : ' nt-fallback'}`}>
+      <AnimatePresence initial={false}>
+        {top && (
+          <motion.div key={top.id} role={top.kind === 'failed' ? 'alert' : 'status'} className={`nt-pill nt-${top.kind}`} title={top.line}
+            initial={reduce ? false : { opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -14 }} transition={springs.pop}>
+            <span className="nt-ico" aria-label={label(top)}>{icon(top)}</span>
+            <span className="nt-text">{top.text}</span>
+            {acts(top)}
+            {more > 0 && <button type="button" className="nt-more" aria-expanded={list} aria-label={`${more} more notices`} onClick={() => setList((v) => !v)}>+{more}<ChevronDown size={12} /></button>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {!top && notes.length > 0 && <button type="button" className="nt-hist" aria-expanded={list} title="Earlier notices" onClick={() => setList((v) => !v)}>{notes.length}<ChevronDown size={12} /></button>}
+      {list && (
+        <div className="nt-panel glass" role="list">
+          {notes.map((n) => (
+            <div key={n.id} role="listitem" className={`nt-row nt-${n.kind}${n.gone ? ' nt-old' : ''}`} title={n.line}>
+              <span className="nt-ico" aria-label={label(n)}>{icon(n)}</span>
+              <span className="nt-text">{n.text}</span>
+              {acts(n)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
   return (
     <>
-      <div className="nt-stack" aria-live="polite">
-        <AnimatePresence initial={false}>
-          {notes.map((n) => (
-            <motion.div key={n.id} role="status" className={`glass nt-toast nt-${n.kind}`} title={n.line}
-              initial={reduce ? false : { opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
-              exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 40 }} transition={springs.pop}>
-              <span className="nt-ico" aria-label={n.kind === 'failed' ? 'Failed' : n.kind === 'needs' ? 'Needs you' : 'Passed'}>
-                {n.restart ? <RotateCw size={15} strokeWidth={2} /> : n.kind === 'failed' ? <X size={16} strokeWidth={2.4} /> : n.kind === 'needs' ? <Hand size={15} strokeWidth={2} /> : <Check size={16} strokeWidth={2.4} />}
-              </span>
-              <div className="nt-body">
-                <div>{n.text}</div>
-                <div className="nt-acts">
-                  {n.issue && <button type="button" className="nt-link" onClick={(e) => { setFrom(originOf(e.currentTarget)); setIssue(n.issue); dismiss(n.id); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
-                  <button type="button" className="nt-link nt-quiet" onClick={() => dismiss(n.id)}>{n.restart ? 'Got it' : 'Dismiss'}</button>
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      <InSlot>{notes.length > 0 ? pill : null}</InSlot>
       <FixIssue issue={issue} from={from} onClose={() => setIssue(null)} />
     </>
   );

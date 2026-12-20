@@ -77,7 +77,7 @@ export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onC
   return (
     <motion.aside
       className="glass g-detail"
-      style={{ '--c': c.base, '--g': c.glow } as CSSProperties}
+      style={{ '--c': c.base } as CSSProperties}
       initial={from}
       animate={{ opacity: 1, x: 0, y: 0, scale: 1, borderRadius: 18 }}
       exit={from}

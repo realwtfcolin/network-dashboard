@@ -51,7 +51,7 @@ export function RightNow({ data, steps, feed, colorFor }: { data: VaultData | nu
         </motion.div>
       </AnimatePresence>
       <div className="g-bar" aria-hidden="true">
-        <i style={{ width: `${Math.round(pct * 100)}%`, background: color ? color.base : '#fff', boxShadow: `0 0 12px ${color ? color.glow : 'transparent'}` }} />
+        <i style={{ width: `${Math.round(pct * 100)}%`, background: color ? color.base : '#fff' }} />
       </div>
       <ul className="g-feed">
         {items.length === 0 && <li className="g-feed-empty">No events yet.</li>}
@@ -73,7 +73,7 @@ export function Legend({ projects, focus, onFocus }: { projects: { name: string;
       {projects.map((p) => (
         <button key={p.name} type="button" data-qa="safe" className={focus === p.name ? 'on' : ''} title={`Focus on ${p.name} (dims the others)`}
           onClick={() => onFocus(focus === p.name ? null : p.name)}>
-          <i style={{ background: p.color.base, boxShadow: `0 0 8px ${p.color.glow}` }} />{p.name}
+          <i style={{ background: p.color.base }} />{p.name}
         </button>
       ))}
     </nav>

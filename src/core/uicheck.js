@@ -93,6 +93,121 @@ function selfTest() {
       if (/position:\s*fixed/.test(body) && /inset:\s*0/.test(body) && !/pointer-events:\s*none/.test(body) && !/blur\(var\(--modal-blur\)\)/.test(body)) f.push('full-screen fixed layer without modal blur: ' + sel);
     }
   } catch (e) { f.push('modal blur check failed: ' + e.message); }
+  try { // V1.5.16-7: no glow on borders, palette text passes AA, the live level maps to the right option
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
+    for (const p of walk(ui)) {
+      const css = fs.readFileSync(p, 'utf8'), name = path.basename(p);
+      if (/glow|--dg\b|text-shadow|drop-shadow|var\(--g\)/.test(css)) f.push('glow left in ' + name);
+      for (const m of css.matchAll(/box-shadow:\s*([^;}]+)/g)) {
+        for (const part of m[1].split(/,(?![^()]*\))/)) {
+          const nums = part.replace(/rgba?\([^)]*\)/g, ' ').match(/-?\d*\.?\d+px|\b0\b/g) || [];
+          const blur = parseFloat(nums[2] || '0'), black = /rgba\(\s*0\s*,\s*0\s*,\s*0/.test(part) || !/rgba?\(|#|var\(/.test(part);
+          if (blur > 0 && !black) f.push('colored box-shadow with blur in ' + name + ': ' + part.trim().slice(0, 40));
+        }
+      }
+    }
+    const tok = fs.readFileSync(path.join(ui, 'tokens.ts'), 'utf8');
+    if (/glow/.test(tok)) f.push('tokens.ts still has glow');
+    const lum = (h) => { const n = parseInt(h.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const base = /const BASE[^{]*\{([^}]*)\}/.exec(tok), txt = /const TEXT[^{]*\{([^}]*)\}/.exec(tok);
+    const bases = Object.fromEntries([...(base ? base[1] : '').matchAll(/(\w+):\s*'(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]));
+    const texts = Object.fromEntries([...(txt ? txt[1] : '').matchAll(/(\w+):\s*'(#[0-9A-Fa-f]{6})'/g)].map((m) => [m[1], m[2]]));
+    if (Object.keys(bases).length !== 8) f.push('palette not read from tokens.ts');
+    for (const [k, h] of Object.entries(bases)) for (const bg of ['#07090D', '#0E1117', '#141821']) if (ratio(texts[k] || h, bg) < 4.5) f.push(`contrast below AA: ${k} on ${bg}`);
+    const L = require('./livelevel.js');
+    if (L.liveLevel('auto', true, 'low') !== 'low' || L.liveLevel('auto', true, 'medium') !== 'medium' || L.liveLevel('auto', true, 'high') !== 'high') f.push('live level must map low, medium, high');
+    if (L.liveLevel('auto', false, 'high') !== null || L.liveLevel('high', false, 'low') !== null) f.push('live level must be null when idle');
+    if (L.liveLevel('auto', true, '') !== null) f.push('live level must be null when Auto has no effort yet');
+    if (L.liveLevel('low', true, 'high') !== 'low') f.push('a manual level marks the chosen one');
+    if (L.liveTip('auto', 'medium', 'builder') !== 'Auto is using Medium for the Builder step') f.push('live tooltip text');
+    if (L.liveText('medium', 'builder') !== 'Builder, Medium' || L.liveText(null, 'builder') !== '') f.push('live meter text');
+  } catch (e) { f.push('V1.5.16 look check failed: ' + e.message); }
+  try { // V1.5.18-3: no clickable control rule sets cursor: default unless it is disabled
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
+    for (const p of walk(ui)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const sel = m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (/cursor:\s*default/.test(m[2]) && /(^|[\s,>+~])(button|a\[href\]|\[role=["']?button["']?\])/.test(sel) && !/:disabled|aria-disabled/.test(sel)) f.push('clickable rule with cursor: default in ' + path.basename(p) + ': ' + sel.slice(0, 40));
+    }
+  } catch (e) { f.push('cursor check failed: ' + e.message); }
+  try { // V1.5.19-5: the Overview inbox shows decisions only (no update rows, no "Waiting on you")
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const model = fs.readFileSync(path.join(ui, 'overview', 'model.ts'), 'utf8');
+    if (!/export type RowKind = 'decision';/.test(model) || /updateRows/.test(model)) f.push('inbox rows must be decision-only');
+    for (const rel of ['overview/Inbox.tsx', 'views/Overview.tsx', 'overview/Activity.tsx']) {
+      const src = fs.readFileSync(path.join(ui, rel), 'utf8');
+      if (/Waiting on you|>\s*Updates|label:\s*'Updates|YourTurn|UpdateBody|clearUpdate/.test(src)) f.push('removed inbox text or plumbing left in ' + rel);
+    }
+    const inbox = fs.readFileSync(path.join(ui, 'overview', 'Inbox.tsx'), 'utf8');
+    if (/localStorage/.test(inbox)) f.push('Inbox must not write localStorage');
+    if (!/api\.approveHandoff/.test(inbox) || !/api\.declineHandoff/.test(inbox) || !/api\.openReport/.test(inbox) || !/Nothing needs you right now\./.test(inbox)) f.push('decision actions or empty state missing');
+  } catch (e) { f.push('inbox check failed: ' + e.message); }
+  try { // V1.5.20: the run meter sits in the dock column, --dock-gap above the dock; never a fixed numeric bottom
+    const fs = require('fs'), path = require('path'), comp = path.join(__dirname, '..', 'ui', 'components');
+    const rm = fs.readFileSync(path.join(comp, 'runmeter.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of rm.matchAll(/([^{}]*\.run-meter[^{}]*)\{([^}]*)\}/g))
+      if (/position:\s*absolute/.test(m[2]) && /(^|[;\s])bottom:\s*-?\d/.test(m[2])) f.push('.run-meter has position: absolute with a numeric bottom: ' + m[1].trim().slice(0, 40));
+    if (!/\.run-meter\s*\{[^}]*--dock-gap/.test(rm)) f.push('.run-meter must use --dock-gap');
+    const st = fs.readFileSync(path.join(comp, 'dockstack.css'), 'utf8');
+    if (!/--dock-gap:\s*(\d+)px/.test(st) || +st.match(/--dock-gap:\s*(\d+)px/)[1] < 20) f.push('--dock-gap must be at least 20px');
+    if (!/\.g-dockstack\s*\{[^}]*flex-direction:\s*column[^}]*gap:\s*var\(--dock-gap\)/.test(st)) f.push('.g-dockstack must be a column with gap: var(--dock-gap)');
+    const dock = fs.readFileSync(path.join(comp, 'RunDock.tsx'), 'utf8');
+    if (!/className="g-dockstack"[\s\S]*<RunMeter[\s\S]*className=\{`glass g-dock/.test(dock)) f.push('RunDock must put the meter above the dock in .g-dockstack');
+    if (/g-dock-caption/.test(dock)) f.push('the Auto run caption must not sit in the dock');
+  } catch (e) { f.push('dock column check failed: ' + e.message); }
+  try { // V1.5.21: Connect GitHub: filters, no --push, a disabled row keeps Open in Claude Code enabled
+    for (const m of require('./gitconnect').selfTest()) f.push('gitconnect: ' + m);
+    const fs = require('fs'), path = require('path'), pj = path.join(__dirname, '..', 'ui', 'projects');
+    const row = fs.readFileSync(path.join(pj, 'GitRow.tsx'), 'utf8'), at = row.indexOf('Not connected to GitHub');
+    const tail = at < 0 ? '' : row.slice(at, row.indexOf('<ConnectGithub', at));
+    if (!tail) f.push('GitRow: "Not connected to GitHub" chip missing');
+    else {
+      const dis = (tail.match(/, true, 'Connect GitHub first'\)/g) || []).length;
+      if (dis !== 4) f.push('GitRow: the four GitHub buttons must be disabled with the tooltip (found ' + dis + ')');
+      if (!/icon\('Open in Claude Code',[^\n]*\)\)\}/.test(tail) || /Open in Claude Code[^\n]*true/.test(tail)) f.push('GitRow: Open in Claude Code must stay enabled');
+    }
+    if (!/Connect GitHub/.test(row) || !/Create repository/.test(row)) f.push('GitRow: Connect GitHub / Create repository buttons missing');
+    const mg = fs.readFileSync(path.join(__dirname, '..', 'main-gitconnect.js'), 'utf8');
+    if (/--push|shell:\s*true/.test(mg)) f.push('main-gitconnect must never push or use a shell');
+  } catch (e) { f.push('connect github check failed: ' + e.message); }
+  try { // V1.5.22: Add a project interview: filters, message, and prompt only ever reaches openClaudeArgs (no shell)
+    for (const m of require('./interview').selfTest()) f.push('interview: ' + m);
+    const fs = require('fs'), path = require('path');
+    const ms = fs.readFileSync(path.join(__dirname, '..', 'main-setup.js'), 'utf8');
+    if (!/interview\.cleanName/.test(ms) || !/openClaudeArgs\(getVault\(\), interview\.firstMessage/.test(ms)) f.push('main-setup: setup:openClaude must build the interview message through interview.js and openClaudeArgs');
+    const pr = fs.readFileSync(path.join(__dirname, '..', 'ui', 'views', 'Projects.tsx'), 'utf8');
+    if (!/Start the interview/.test(pr) || !/Copy the request/.test(pr)) f.push('Projects: Start the interview / Copy the request buttons missing');
+  } catch (e) { f.push('interview check failed: ' + e.message); }
+  try { // V1.5.23: every card with a report has Open; needs-you reports light the sidebar; opening marks them seen (attention.ts selfTest runs in the UI harness)
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
+    const att = rd('projects', 'attention.ts'), pj = rd('views', 'Projects.tsx'), app = rd('App.tsx');
+    if (!/export function attentionOf/.test(att) || !/export function selfTest/.test(att) || !/'9\+'/.test(att)) f.push('attention.ts: attentionOf, selfTest or the 9+ cap missing');
+    if (!/kind !== 'needs' && r\.kind !== 'fail'/.test(att)) f.push('attention.ts: only needs and fail may count');
+    if (!/className=\{`pcard-open/.test(pj) || !/>Open<\/button>/.test(pj) || !/markSeen\(project, file\)[\s\S]*jumpToReport\(project, file, false\)[\s\S]*goTo\('Reports'\)/.test(pj)) f.push('Projects: the Open button must mark seen, jump to the report and open Reports');
+    if (!/badge=\{badgeFor\(v\)\}/.test(app) || !/OwnerInbox\.ownerItems/.test(app) || !/badgeText\(n\)/.test(app)) f.push('App: sidebar badges on Overview, Projects and Reports missing');
+    if (!/file: info\.name/.test(rd('projects', 'model.ts'))) f.push('model.ts: reportOf must carry the report file name');
+    if (!/readReport[\s\S]{0,400}name: n,/.test(fs.readFileSync(path.join(__dirname, 'vault.js'), 'utf8'))) f.push('vault.js: lastReportInfo must carry the report file name');
+  } catch (e) { f.push('report attention check failed: ' + e.message); }
+  try { // V1.5.24: notices and toasts live in the top-bar slot; no stylesheet pins .nt-stack or .toast to the bottom except the fallback
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
+    const walkCss = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (e.name === 'node_modules' ? [] : walkCss(path.join(d, e.name))) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []);
+    for (const p of walkCss(ui)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const sel = m[1].trim().replace(/^\/\*[\s\S]*?\*\/\s*/, '');
+      if (/(^|[\s,])\.(nt-stack|toast)(\s|,|$)/.test(sel) && /position:\s*fixed/.test(m[2]) && /bottom:/.test(m[2]) && !/^\.toast$/.test(sel))
+        f.push('notices: ' + path.basename(p) + ' pins ' + sel + ' at the bottom (only the plain .toast fallback may)');
+    }
+    const nt = rd('notices', 'RunNotices.tsx'), app = rd('App.tsx'), toast = rd('components', 'Toast.tsx');
+    if (!/<NoticeSlot \/>/.test(app) || !/NoticeSlotContext\.Provider/.test(app)) f.push('App: the top-bar notice slot is missing');
+    if (!/<InSlot>/.test(nt) || !/<InSlot>/.test(toast)) f.push('notices: RunNotices and Toast must render through InSlot');
+    if (!/role=\{top\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
+    if (!/\.app-notice[^{]*\{[^}]*no-drag/.test(rd('styles.css'))) f.push('styles.css: .app-notice must be no-drag');
+    if (!/\.nt-pill\s*\{[^}]*height:\s*36px/.test(rd('notices', 'notices.css'))) f.push('notices.css: the pill must be 36px high');
+    if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
+  } catch (e) { f.push('notice slot check failed: ' + e.message); }
   return f;
 }
 

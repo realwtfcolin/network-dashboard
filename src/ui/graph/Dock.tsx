@@ -138,7 +138,7 @@ export function Dock({ data, target, targetColor, mine, gate, toast, markStarted
     <>
     <div className="glass g-dock" role="toolbar" aria-label="Run controls">
       <span className="g-dock-target" title={target ? `The buttons act on ${target.name} (click a project node or a Focus button to change)` : 'No project'}>
-        <i style={{ background: targetColor.base, boxShadow: `0 0 8px ${targetColor.glow}` }} />{target ? target.name : 'No project'}
+        <i style={{ background: targetColor.base }} />{target ? target.name : 'No project'}
       </span>
       <Segmented<Lv>
         ariaLabel="Priority"

@@ -34,7 +34,7 @@ export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, pr
     } catch { el.textContent = n.label.slice(0, 2).toUpperCase(); }
   }, [n.avatar, d, n.neutral, n.color.base, n.label]);
   const c = work || n.color;
-  const style = { '--c': c.base, '--g': c.glow, '--t': c.tint } as CSSProperties;
+  const style = { '--c': c.base,'--t': c.tint } as CSSProperties;
   const box = { width: d, height: d, left: -n.r, top: -n.r };
   const cls = `gnode${n.neutral ? '' : ' proj'}${work ? ' working' : ''}${dim ? ' dim' : ''}${sel ? ' sel' : ''}`;
   return (

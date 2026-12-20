@@ -2,8 +2,10 @@
 // reading, saved resets, round -> project). Per-project numbers are an ESTIMATE: each rise in the bar is given to the
 // project of the round named on that log line (lines without a known round go to "Other").
 import type { UsageOverview, UsagePoint } from '../api';
+import { NOT_ASSIGNED, UNCLEAR, windowIds } from './windows';
 
-export const OTHER = 'Other';
+/** Rises with no known project (V1.5.17: was "Other"). */
+export const OTHER = NOT_ASSIGNED;
 export const H = 3600e3;
 export const FIVE = 5 * H;
 export const WEEK = 7 * 24 * H;
@@ -66,16 +68,17 @@ function range(all: Pt[], key: 'five' | 'weekly', span: number, resetRaw: number
   return { start, end, reset, pts, current, burn, projected };
 }
 
-/** Rise of the 5-hour bar on each line that names a round, summed per round; the newest `max` rounds. */
-export function roundBars(points: UsagePoint[], projOf: (label: string) => string, max = 8): { rounds: RoundBar[]; avg: number } {
+/** Rise of the 5-hour bar on each line that names a round, summed per round (and project); the newest `max` rounds. V1.5.17: windows start at the logged resets (see windows.ts). */
+export function roundBars(points: UsagePoint[], projOf: (label: string, p?: UsagePoint) => string, max = 8, reset: number | null = null): { rounds: RoundBar[]; avg: number } {
   const by = new Map<string, RoundBar>();
+  const ids = windowIds(points, reset);
   points.forEach((p, i) => {
     if (!p.label) return;
-    const prev = i > 0 ? points[i - 1] : null;
-    const d = !prev || p.t - prev.t > FIVE || p.five < prev.five ? p.five : p.five - prev.five;
-    const r = by.get(p.label) || { id: p.label, project: projOf(p.label), pct: 0, t: p.t };
+    const d = Math.max(0, i === 0 || ids[i] !== ids[i - 1] ? p.five : p.five - points[i - 1].five);
+    const proj = projOf(p.label, p), key = `${p.label}|${proj}`;
+    const r = by.get(key) || { id: p.label, project: proj, pct: 0, t: p.t };
     r.pct += d; r.t = p.t;
-    by.set(p.label, r);
+    by.set(key, r);
   });
   const rounds = [...by.values()].sort((a, b) => a.t - b.t).slice(-max);
   const avg = rounds.length ? rounds.reduce((a, r) => a + r.pct, 0) / rounds.length : 0;
@@ -85,9 +88,9 @@ export function roundBars(points: UsagePoint[], projOf: (label: string) => strin
 const FIRST = ['Network Dashboard', 'Clip N Farm'];
 
 export function buildView(res: UsageOverview, now: number, liveProject: string | null): UsageView {
-  const projOf = (label: string) => (label && res.roundProject[label]) || OTHER;
+  const projOf = (label: string, p?: UsagePoint) => (p && p.project) || (label && res.roundProject[label]) || OTHER;
   const log = (res.points || []).slice().sort((a, b) => a.t - b.t);
-  const all: Pt[] = log.map((p) => ({ ...p, live: false, who: projOf(p.label) }));
+  const all: Pt[] = log.map((p) => ({ ...p, live: false, who: projOf(p.label, p) }));
   const lv = res.live, prev = all.length ? all[all.length - 1] : null;
   if (lv && (!prev || lv.at > prev.t)) {
     const five = lv.five ?? prev?.five, weekly = lv.weekly ?? prev?.weekly;
@@ -97,8 +100,8 @@ export function buildView(res: UsageOverview, now: number, liveProject: string |
   const week = range(all, 'weekly', WEEK, lv?.weekResets ?? res.resets.week, now);
   const used = new Set<string>([...five.pts, ...week.pts].flatMap((p) => Object.keys(p.parts)));
   const rest = (res.projects || []).filter((n) => !FIRST.includes(n)).sort();
-  const names = [...FIRST.filter((n) => (res.projects || []).includes(n) || used.has(n)), ...rest, ...(used.has(OTHER) ? [OTHER] : [])];
-  const { rounds, avg } = roundBars(log, projOf);
+  const names = [...FIRST.filter((n) => (res.projects || []).includes(n) || used.has(n)), ...rest, ...(used.has(UNCLEAR) ? [UNCLEAR] : []), ...(used.has(OTHER) ? [OTHER] : [])];
+  const { rounds, avg } = roundBars(log, projOf, 8, lv?.fiveResets ?? res.resets.five);
   const l = all.length ? all[all.length - 1] : null;
   return { empty: !all.length, names, five, week, rounds, avg, last: l ? { at: l.t, est: l.est, live: l.live } : null };
 }

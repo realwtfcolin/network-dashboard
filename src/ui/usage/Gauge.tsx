@@ -24,7 +24,7 @@ export function Gauge({ name, value, arcs, resetIn, reduce }: Props) {
             off += len;
             return (
               <circle key={x.name} className="ov-arc" cx={CX} cy={CX} r={R} stroke={x.color}
-                style={{ strokeDasharray: `${Math.max(0, len - 0.8)} ${C}`, strokeDashoffset: -o, filter: `drop-shadow(0 0 4px ${x.color}80)` }} />
+                style={{ strokeDasharray: `${Math.max(0, len - 0.8)} ${C}`, strokeDashoffset: -o }} />
             );
           })}
           <line x1={t1.x} y1={t1.y} x2={t2.x} y2={t2.y} stroke="#fff" strokeWidth={1.6} strokeLinecap="round" />

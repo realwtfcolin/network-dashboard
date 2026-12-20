@@ -1,7 +1,7 @@
 // V1.3.2-5: Usage per round. Percent of the 5-hour window each recent round used (estimate from Usage Log.md),
 // axis 0 to 12% with gridlines, an always-visible % on every bar, bars in the project color, dashed average line.
 import { motion } from 'motion/react';
-import type { RoundBar } from './model';
+import { OTHER, type RoundBar } from './model';
 
 interface Props { rounds: RoundBar[]; avg: number; colorOf: (project: string) => string; reduce: boolean }
 const MAX = 12, GRID = [0, 3, 6, 9, 12];
@@ -24,7 +24,7 @@ export function RoundBars({ rounds, avg, colorOf, reduce }: Props) {
             {rounds.map((r, i) => {
               const h = (Math.min(r.pct, MAX) / MAX) * 100, c = colorOf(r.project);
               return (
-                <div key={r.id} className="ov-bar" title={`${r.id} · ${r.project === 'Other' ? 'project unknown' : r.project}: about ${r.pct.toFixed(1)}% of the 5-hour window (estimate)`}>
+                <div key={`${r.id}|${r.project}`} className="ov-bar" title={`${r.id} · ${r.project === OTHER ? 'project unknown' : r.project}: about ${r.pct.toFixed(1)}% of the 5-hour window (estimate)`}>
                   <div className="ov-bv" style={{ bottom: `calc(${h}% + 4px)` }}>{r.pct.toFixed(1)}%</div>
                   <motion.div className="ov-col" style={{ height: `${h}%`, background: `linear-gradient(180deg, ${c}, ${c}66)`, boxShadow: `0 0 14px ${c}47` }}
                     initial={reduce ? false : { scaleY: 0 }} animate={{ scaleY: 1 }}

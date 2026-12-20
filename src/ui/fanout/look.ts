@@ -4,7 +4,7 @@ import type { FanoutStatus } from '../api';
 import type { LiveStep, GNode } from '../graph/model';
 import type { ProjectColor } from '../tokens';
 
-export const FANOUT_ORANGE: ProjectColor = { key: 'neutral', base: '#FF9F43', glow: 'rgba(255,159,67,0.45)', tint: 'rgba(255,159,67,0.14)', text: '#FFB874' };
+export const FANOUT_ORANGE: ProjectColor = { key: 'neutral', base: '#FF9F43', tint: 'rgba(255,159,67,0.14)', text: '#FFB874' };
 export const isFanoutProject = (name: string) => name.startsWith('fanout:');
 
 /** Role node a worker runs on: its own role when the status carries one, else the Researcher node. */

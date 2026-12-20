@@ -8,7 +8,7 @@ export interface HandoffRef { date: string; from: string; to: string; type: stri
 export interface RunExit { code?: number | null; [k: string]: unknown }
 
 // V1.3.2: `usage:overview` (src/main-usage.js). Times are ms since epoch; percents 0 to 100.
-export interface UsagePoint { t: number; est: boolean; five: number; weekly: number; label: string }
+export interface UsagePoint { t: number; est: boolean; five: number; weekly: number; label: string; /** project named on the log line itself (V1.5.17), '' when none */ project?: string }
 export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number }
 export interface UsageOverview {
   ok: true; points: UsagePoint[]; live: UsageLive | null;
@@ -25,8 +25,6 @@ export interface HandoffLine extends HandoffRef {
   status: string; needsColin?: boolean; summary?: string; details?: string; tag?: string;
   ask?: { title?: string | null; ask?: string | null; decision?: string | null; reason?: string | null } | null;
 }
-/** `overview:updates`: a finished-round notice (Result line + plain summary of a Round Report). */
-export interface UpdateItem { key: string; project: string; file: string; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
 /** `runlog:list` entry (src/core/runlog.js); missing fields are 'n/a'. */
 export interface RunLogEntry { date: string; stamp: string; version: string; result: string; role: string; model: string; effort: string; minutes: string; cost: string; files: string; summary: string; file: string }
 /** V1.4.4 `queue:list` (src/main-queue.js): CURRENT ROUND and the open rounds of one project, in the order the runner takes them. */
@@ -91,6 +89,10 @@ export interface DashboardApi {
   ghPush(dir: string): Promise<unknown>;
   ghCommit(dir: string, message: string): Promise<unknown>;
   ghChanged(dir: string): Promise<unknown>;
+  ghInit(dir: string): Promise<unknown>;
+  ghCliStatus(): Promise<unknown>;
+  ghCreate(dir: string, name: string, isPublic: boolean): Promise<unknown>;
+  ghAddRemote(dir: string, url: string): Promise<unknown>;
   openLive(url: string): Promise<unknown>;
   deployStart(project: string): Promise<unknown>;
   runReattach(): Promise<unknown>;
@@ -108,7 +110,7 @@ export interface DashboardApi {
   openFolder(dir: string): Promise<unknown>;
   setupFix(name: string): Promise<unknown>;
   openProjectClaude(dir: string): Promise<unknown>;
-  openClaude(): Promise<unknown>;
+  openClaude(opts?: { interview?: { name: string; idea?: string } }): Promise<unknown>;
   copyPrompt(): Promise<unknown>;
   openVault(): Promise<unknown>;
   obsidianStatus(): Promise<unknown>;
@@ -125,8 +127,6 @@ export interface DashboardApi {
   usageSetResets(five: unknown, week: unknown): Promise<unknown>;
   usageTokens(): Promise<unknown>;
   usageOverview(): Promise<UsageOverviewResult | null>;
-  overviewUpdates(): Promise<{ ok: true; items: UpdateItem[] } | { ok: false; error: string } | null>;
-  clearUpdate(key: string): Promise<ApiResult>;
   toggleFullscreen(): Promise<boolean | null>;
   onFullscreenChanged(cb: (on: boolean) => void): void;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;

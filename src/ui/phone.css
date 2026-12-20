@@ -49,8 +49,8 @@
   .g-now:not(.open) .g-now-sub, .g-now:not(.open) .g-bar, .g-now:not(.open) .g-feed, .g-now:not(.open) .g-now-sub { display: none; }
   .g-dock { left: 10px; right: 10px; bottom: 10px; transform: none; padding: 6px; gap: 6px; overflow-x: auto; max-width: none; flex-wrap: nowrap; justify-content: flex-start; }
   .g-dock-target { max-width: 110px; }
-  .g-legend { left: 10px; right: 10px; bottom: 74px; max-width: none; min-width: 0; padding: 4px; }
-  .g-detail { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; max-height: 55%; }
+  .g-legend { left: 10px; right: 10px; bottom: calc(20px + var(--dock-h, 54px)); max-width: none; min-width: 0; padding: 4px; }
+  .g-detail { left: 10px; right: 10px; top: auto; bottom: calc(20px + var(--dock-h, 54px)); width: auto; max-height: 55%; }
   .modal-box { max-width: calc(100vw - 24px); }
   .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
 }
