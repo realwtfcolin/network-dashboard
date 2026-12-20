@@ -4,8 +4,11 @@
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { onRunExitEvent, onRunLineEvent } from './graph/useLive';
+import stagesMod from '../core/stages.js';
 
-export interface RunProg { project: string; startedAt: number; round: string; step: string; seen: string[]; approx: boolean; effort?: string }
+// V1.5.35-2: one stepper node per stage of the run (Plan, Build, Check, UI build, Review, delegated tasks)
+export interface RunStage { id: string; label: string; startedAt: number; endedAt?: number; status: 'running' | 'done' | 'failed' | 'skipped' }
+export interface RunProg { project: string; startedAt: number; round: string; step: string; seen: string[]; approx: boolean; effort?: string; stages: RunStage[] }
 export interface ActivitySnapshot { running: string[]; progress: Map<string, RunProg> }
 
 const POLL_MS = 15000, USUAL_FALLBACK_MIN = 12;
@@ -20,7 +23,7 @@ function publish() {
   const running = [...new Set([...progress.keys(), ...locks])].sort();
   const next = new Map(progress);
   // A run found only through its lock has no events: show it with an approximate start (when we first saw it).
-  for (const n of locks) if (!next.has(n)) next.set(n, firstSeen.get(n) || { project: n, startedAt: Date.now(), round: '', step: '', seen: [], approx: true });
+  for (const n of locks) if (!next.has(n)) next.set(n, firstSeen.get(n) || { project: n, startedAt: Date.now(), round: '', step: '', seen: [], approx: true, stages: [] });
   for (const n of locks) if (next.get(n)?.approx) firstSeen.set(n, next.get(n)!);
   for (const k of [...firstSeen.keys()]) if (!locks.includes(k)) firstSeen.delete(k);
   snap = { running, progress: next };
@@ -38,8 +41,8 @@ function wire() {
       const lastEffort = p?.effort;   // the level the run last used; kept across rounds until a step reports a new one
       // A new Builder or planning step after the review means the next round of an Auto run: start the meter again.
       if (p && (step === 'builder' || step === 'pm-plan') && (p.seen.includes('pm-review') || p.seen.includes('build-check'))) p = undefined;
-      if (!p) p = { project: name, startedAt: Date.now(), round: '', step, seen: [], approx: false };
-      progress.set(name, { ...p, effort: ev.effort || lastEffort, round: ev.round || p.round, step, seen: p.seen.includes(step) ? p.seen : [...p.seen, step] });
+      if (!p) p = { project: name, startedAt: Date.now(), round: '', step, seen: [], approx: false, stages: [] };
+      progress.set(name, { ...p, stages: stagesMod.applyStep(p.stages || [], step, ev.round, Date.now()), effort: ev.effort || lastEffort, round: ev.round || p.round, step, seen: p.seen.includes(step) ? p.seen : [...p.seen, step] });
       publish();
     } else if (ev.type === 'round') {
       const p = progress.get(name);

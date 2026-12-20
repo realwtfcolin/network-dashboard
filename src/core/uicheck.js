@@ -131,6 +131,22 @@ function selfTest() {
       if (/>\s*\{[^}]*effort\}\s*</.test(src) || />\s*\{LV_LABEL\[[^}]*\}\s*</.test(src.replace(/<p[^>]*>[\s\S]*?<\/p>|<li[^>]*>[\s\S]*?<\/li>/g, ''))) f.push('effort shown as a word in ' + d + '/' + n);
     }
   } catch (e) { f.push('V1.5.16 look check failed: ' + e.message); }
+  try { // V1.5.35-5: the run stepper stage model and its look
+    const S = require('./stages.js'), fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui', 'components');
+    let st = [];
+    for (const [i, step] of ['pm-plan', 'builder', 'build-check', 'pm-review'].entries()) st = S.applyStep(st, step, 'R1', 1000 * (i + 1));
+    if (st.map((s) => s.status).join() !== 'done,done,done,running') f.push('stage order: done, done, done, running');
+    if (!st.slice(0, 3).every((s) => s.endedAt)) f.push('a finished stage needs an end time');
+    if (S.stageMs(st[0], 99999) !== 1000) f.push('a done stage shows its real duration');
+    if (S.endStages(st, 9000, true)[3].status !== 'failed') f.push('a failed run marks the running stage failed');
+    if (S.applyStep(st, 'task', 'Debugger', 5000).pop().label !== 'Delegated to Debugger') f.push('a delegated task adds a node');
+    if (st.some((s) => s.id === 'ui') || !S.applyStep(st, 'ui-build', '', 5000).some((s) => s.id === 'ui')) f.push('the UI build node appears only when the step exists');
+    if (S.applyStep([], 'task', 'Builder', 1)[0].id !== 'build') f.push('a task on its own is the Build stage');
+    if (S.stageFill({ id: 'build', label: 'Build', startedAt: 0, status: 'running' }, 5e9, 6e5) > 0.96) f.push('a running stage never shows full');
+    if (/rm-phases/.test(fs.readFileSync(path.join(ui, 'RunMeter.tsx'), 'utf8').replace(/\/\/.*$/gm, ''))) f.push('RunMeter must not render .rm-phases');
+    const css = fs.readFileSync(path.join(ui, 'runstepper.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    if (!/var\(--bw\)/.test(css) || /glow|box-shadow/i.test(css)) f.push('runstepper.css uses --bw and has no glow');
+  } catch (e) { f.push('V1.5.35 stepper check failed: ' + e.message); }
   try { // V1.5.33-5: bold borders by token: --bw >= 2px, --bw-strong >= 3px, --line alpha >= .18, no raw 1px / 1.5px borders
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));

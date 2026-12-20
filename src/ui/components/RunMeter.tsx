@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { PHASE_LABELS, clock, estimate, useActivity, usualMinutes } from '../runprogress';
 import liveMod from '../../core/livelevel.js';
 import { Bolts } from './Bolts';
+import { RunStepper } from './RunStepper';
 import './runmeter.css';
 
 export function RunMeter({ project, accent, reduce, auto, stopping, caption }: { project: string | undefined; accent: CSSProperties; reduce: boolean; auto: boolean; stopping?: boolean; caption?: string }) {
@@ -27,11 +28,11 @@ export function RunMeter({ project, accent, reduce, auto, stopping, caption }: {
       <div className="rm-top">
         <span className="rm-name">{auto ? 'Auto · ' : ''}{p.round ? p.round : project}</span>
         {liveTxt && <span className="rm-live" title={`The level this step is running on: ${liveTxt}`}><i className="seg-livedot" />{liveMod.stepRole(p.step, p.round)} <Bolts level={liveLv} /></span>}
-        <span className="rm-phases">{PHASE_LABELS.map((l, i) => <i key={l} className={p.approx || stopping ? '' : i < e.phase ? 'done' : i === e.phase ? 'cur' : ''}>{l}</i>)}</span>
         <span className="rm-time">{where} · {text}</span>
         <b className="rm-pct">{pct}%</b>
       </div>
-      <div className="rm-track"><div className={`rm-fill${e.over ? ' over' : ''}`} style={{ width: `${pct}%` }} /></div>
+      {!p.approx && p.stages.length > 0 && <RunStepper stages={p.stages} now={now} usualMs={e.usualMs} stopping={stopping} />}
+      {(p.approx || !p.stages.length) && <div className="rm-track"><div className={`rm-fill${e.over ? ' over' : ''}`} style={{ width: `${pct}%` }} /></div>}
       {caption && <div className="rm-cap" title={caption}>{caption}</div>}{/* V1.5.20: the Auto run caption lives here, not in the dock */}
     </div>
   );

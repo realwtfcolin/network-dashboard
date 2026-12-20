@@ -16,6 +16,16 @@ declare module '*/core/livelevel.js' {
   };
   export default m;
 }
+declare module '*/core/stages.js' {
+  interface Stage { id: string; label: string; startedAt: number; endedAt?: number; status: 'running' | 'done' | 'failed' | 'skipped' }
+  const m: {
+    applyStep(stages: Stage[], step: string, round: string | undefined, now: number): Stage[];
+    endStages(stages: Stage[], now: number, failed?: boolean): Stage[];
+    stageFill(stage: Stage, now: number, usualMs: number): number;
+    stageMs(stage: Stage, now: number): number | null;
+  };
+  export default m;
+}
 declare module '*/core/usagelog.js' { const m: unknown; export default m; }
 declare module '*/art/avatars.js' { const m: unknown; export default m; }
 declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }

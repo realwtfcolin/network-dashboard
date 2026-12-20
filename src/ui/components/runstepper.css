@@ -1,0 +1,26 @@
+/* V1.5.35: the run stepper. Borders use --bw; no glow; tabular numbers; the project accent (--dc / --dx) colors the running node. */
+.rs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; align-items: flex-start; }
+.rs-node { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.rs-line { position: absolute; top: 11px; right: 50%; width: 100%; height: var(--bw); margin-top: calc(var(--bw) / -2); background: var(--line); }
+.rs-line.on { background: var(--dc, var(--text)); }
+.rs-dot { position: relative; z-index: 1; display: block; }
+.rs-ring { fill: var(--bg-2, #0E1117); stroke: var(--line); stroke-width: 2; }
+.rs-arc { fill: none; stroke: var(--dc, #fff); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.rs-mark { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rs-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-time { color: var(--muted); }
+.rs-node.running { color: var(--dx, var(--text)); font-weight: 600; }
+.rs-node.running .rs-ring { stroke: var(--line); }
+.rs-node.done { color: var(--muted); }
+.rs-node.done .rs-ring { fill: var(--dc, #fff); stroke: var(--dc, #fff); }
+.rs-node.done .rs-mark { stroke: #07090D; }
+.rs-node.skipped .rs-ring { stroke-dasharray: 3 3; }
+.rs-node.failed { color: var(--err, #FF6B6B); }
+.rs-node.failed .rs-ring { stroke: var(--err, #FF6B6B); }
+.rs-node.failed .rs-mark { stroke: var(--err, #FF6B6B); }
+.run-meter.instant .rs-arc, body.reduce .rs-arc { transition: none; }
+@media (prefers-reduced-motion: reduce) { .rs-arc { transition: none; } }
+@media (max-width: 759px) {
+  .rs-node:not(.running) .rs-name, .rs-node:not(.running) .rs-time { display: none; }
+  .rs-node.running { flex-grow: 2.2; }
+}
