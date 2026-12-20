@@ -26,7 +26,7 @@ export function RemoteGate({ children }: { children: ReactNode }) {
       {children}
       {isRemote && note && (
         <button type="button" className="chip" onClick={() => setNote(false)} title="Hide this note"
-          style={{ position: 'fixed', left: '50%', bottom: 12, transform: 'translateX(-50%)', zIndex: 50 }}>
+          style={{ position: 'fixed', left: '50%', top: 'calc(10px + env(safe-area-inset-top))', transform: 'translateX(-50%)', zIndex: 50, maxWidth: 'calc(100vw - 24px)', whiteSpace: 'normal' }}>
           Remote view: opening files and folders, full screen and Claude Code stay on the PC.
         </button>
       )}

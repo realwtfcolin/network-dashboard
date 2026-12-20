@@ -6,7 +6,7 @@ import { Gate, type GateCheck } from '../core';
 import { isVault, projectOf, stepWord, type LiveStep, type VaultData } from './model';
 
 export interface FeedItem { id: number; text: string; project: string; t: number }
-interface RunEvent { type?: string; step?: string; round?: string; edge?: { from: string; to: string } }
+interface RunEvent { type?: string; step?: string; round?: string; effort?: string; edge?: { from: string; to: string } }
 interface RunLine { line?: string; project?: string | null; event?: RunEvent | null }
 interface LiveMsg { events?: RunEvent[]; locks?: string[] }
 
@@ -34,108 +34,149 @@ const DEBOUNCE_MS = 300;
 
 export interface LiveHooks { onExit?: (r: RunExit) => void }
 
+// V1.5.8: the per-run state is ONE module-level store, so every view (Graph, Projects, Overview, Roles) sees the same running
+// projects, steps and feed. Cause of the old bug: each useLive() kept its own `mine`/`steps`, so a run started in Projects was
+// only known to Projects. Events update the store once (not once per view); views subscribe and re-render.
+interface Shared { steps: Map<string, LiveStep>; feed: FeedItem[]; mine: Set<string> }
+let shared: Shared = { steps: new Map(), feed: [], mine: new Set() };
+let lastData: VaultData | null = null;
+let storeWired = false;
+const subs = new Set<() => void>();
+const levels = new Map<string, string>();
+const patch = (p: Partial<Shared>) => { shared = { ...shared, ...p }; subs.forEach((f) => f()); };
+/** Store access for the selfTest and subscribers. */
+export const liveStore = {
+  get: () => shared,
+  subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  setData: (d: VaultData | null) => { lastData = d; },
+  reset: () => { shared = { steps: new Map(), feed: [], mine: new Set() }; lastData = null; levels.clear(); subs.forEach((f) => f()); },
+};
+
+function sharedNote(project: string, text: string) {
+  patch({ feed: [{ id: ++feedId, text, project, t: Date.now() }, ...shared.feed].slice(0, 40) });
+}
+function findProject(d: VaultData | null, name: string) {
+  return projectOf(d, name) || (name.startsWith('General tasks') ? d?.projects.find((x) => x.general) : undefined);
+}
+/** A step event moves that project's pulse to the step's edge; `end` removes it. */
+export function applyRunEvent(ev: RunEvent | null | undefined, name: string, d: VaultData | null = lastData) {
+  if (!ev) return;
+  const p = findProject(d, name);
+  if (!p) return;
+  if (ev.type === 'step' && ev.edge) {
+    const r = (n: string) => (n === '{project}' ? p.id : n);
+    const lv = levels.get(name) || (d?.priorities && d.priorities[p.name]) || 'medium';
+    const next = new Map(shared.steps), old = next.get(name);
+    next.set(name, { project: name, step: ev.step || '', round: ev.round || old?.round || p.currentRound || '', since: Date.now(), from: r(ev.edge.from), to: r(ev.edge.to), level: lv === 'auto' ? 'medium' : lv });
+    patch({ steps: next });
+    sharedNote(name, `${stepWord(ev.step || '')} step started${ev.round ? ' · ' + ev.round : ''}`);
+  } else if (ev.type === 'round') {
+    const o = shared.steps.get(name); if (!o) return;
+    const n = new Map(shared.steps); n.set(name, { ...o, round: ev.round || o.round }); patch({ steps: n });
+  } else if (ev.type === 'end') {
+    if (!shared.steps.has(name)) return;
+    const n = new Map(shared.steps); n.delete(name); patch({ steps: n });
+  }
+}
+export function sharedMarkStarted(name: string, level: string) { levels.set(name, level); patch({ mine: new Set(shared.mine).add(name) }); }
+export function sharedMarkEnded(name: string) {
+  if (!shared.mine.has(name)) return;
+  const n = new Set(shared.mine); n.delete(name); patch({ mine: n });
+}
+export function sharedExit(r: RunExit) {
+  const name = String(r.project || '');
+  if (shared.steps.has(name)) { const n = new Map(shared.steps); n.delete(name); patch({ steps: n }); }
+  sharedMarkEnded(name);
+  sharedNote(name, r.error ? `Failed to run: ${String(r.error)}` : r.stopped ? 'Stopped (forced)' : r.code === 0 ? 'Run finished OK' : r.code === 4 ? 'Stopped by you at a safe point' : `Run ended (exit ${String(r.code)})`);
+}
+let wasLive = false;
+function wireStore() {
+  if (storeWired) return;
+  storeWired = true;
+  join(bus.line, (m) => {
+    const name = m.project || '';
+    if (!name) return;
+    applyRunEvent(m.event, name);
+    const line = String(m.line || '');
+    if (/^(Parked|Left): /.test(line)) sharedNote(name, line.slice(0, 140));
+  });
+  join(bus.exit, sharedExit);
+  // Runs started outside the dashboard: the log tail cannot tell projects apart, so only one lock is followed.
+  join(bus.live, ({ events = [], locks = [] }) => {
+    const d = lastData;
+    if (!d) return;
+    const live = locks.length > 0;
+    const p = locks.length === 1 ? d.projects.find((x) => locks.includes((x as { slug?: string }).slug || '')) : undefined;
+    if (p && !shared.mine.has(p.name)) for (const ev of events) applyRunEvent(ev, p.name, d);
+    if (wasLive && !live) { const n = new Map(shared.steps); for (const k of n.keys()) if (!shared.mine.has(k)) n.delete(k); patch({ steps: n }); }
+    wasLive = live;
+  });
+}
+/** A reload that shows a project no longer running drops its stale pulse (unless this window is running it). */
+function pruneStale(data: VaultData) {
+  let changed = false; const n = new Map(shared.steps);
+  for (const k of shared.steps.keys()) {
+    const p = findProject(data, k);
+    if (!shared.mine.has(k) && (!p || !p.running)) { n.delete(k); changed = true; }
+  }
+  if (changed) patch({ steps: n });
+}
+
+/** V1.5.8-3: a run started in one place is seen by another subscriber, and ends clear it. Returns failures. */
+export function selfTest(): string[] {
+  const f: string[] = [];
+  const saved = { s: shared, d: lastData };
+  liveStore.reset();
+  const d = { projects: [{ name: 'P', id: 'p:P', running: true, currentRound: 'R1' }], priorities: {} } as unknown as VaultData;
+  liveStore.setData(d);
+  let seen: Shared | null = null;
+  const off = liveStore.subscribe(() => { seen = liveStore.get(); });
+  sharedMarkStarted('P', 'high');
+  applyRunEvent({ type: 'step', step: 'build', edge: { from: 'Assistant', to: '{project}' } }, 'P', d);
+  if (!seen || !(seen as Shared).mine.has('P') || !(seen as Shared).steps.has('P')) f.push('a started run is not visible to another subscriber');
+  sharedExit({ project: 'P', code: 0 } as RunExit);
+  if (liveStore.get().steps.has('P') || liveStore.get().mine.has('P')) f.push('an ended run is not cleared');
+  off(); liveStore.reset(); shared = saved.s; lastData = saved.d;
+  return f;
+}
+
 export function useLive(hooks: LiveHooks) {
-  const [data, setData] = useState<VaultData | null>(null);
+  const [data, setData] = useState<VaultData | null>(lastData);
   const [error, setError] = useState('');
-  const [steps, setSteps] = useState<Map<string, LiveStep>>(() => new Map());
-  const [feed, setFeed] = useState<FeedItem[]>([]);
-  const [mine, setMine] = useState<Set<string>>(() => new Set());
-  const dataRef = useRef(data); dataRef.current = data;
-  const mineRef = useRef(mine); mineRef.current = mine;
+  const [snap, setSnap] = useState<Shared>(shared);
   const hooksRef = useRef(hooks); hooksRef.current = hooks;
-  const levels = useRef(new Map<string, string>());
 
   const load = useCallback(async () => {
     try {
       const d = await api.loadVault();
-      if (isVault(d)) { setData(d); setError(''); return; }
+      if (isVault(d)) { lastData = d; setData(d); setError(''); pruneStale(d); return; }
       const msg = d && typeof d === 'object' ? (d as VaultData).error : '';
       setError(msg || 'Could not read the vault (open this view inside the dashboard window).');
     } catch (e) { setError(String((e as Error).message || e)); }
   }, []);
 
-  const note = useCallback((project: string, text: string) => {
-    setFeed((f) => [{ id: ++feedId, text, project, t: Date.now() }, ...f].slice(0, 40));
-  }, []);
-
-  // A step event moves that project's pulse to the step's edge; `end` removes it.
-  const apply = useCallback((ev: RunEvent | null | undefined, name: string) => {
-    if (!ev) return;
-    const d = dataRef.current;
-    const p = projectOf(d, name) || (name.startsWith('General tasks') ? d?.projects.find((x) => x.general) : undefined);
-    if (!p) return;
-    if (ev.type === 'step' && ev.edge) {
-      const r = (n: string) => (n === '{project}' ? p.id : n);
-      const lv = levels.current.get(name) || (d?.priorities && d.priorities[p.name]) || 'medium';
-      setSteps((m) => {
-        const old = m.get(name), next = new Map(m);
-        next.set(name, { project: name, step: ev.step || '', round: ev.round || old?.round || p.currentRound || '', since: Date.now(), from: r(ev.edge!.from), to: r(ev.edge!.to), level: lv === 'auto' ? 'medium' : lv });
-        return next;
-      });
-      note(name, `${stepWord(ev.step || '')} step started${ev.round ? ' · ' + ev.round : ''}`);
-    } else if (ev.type === 'round') {
-      setSteps((m) => { const o = m.get(name); if (!o) return m; const n = new Map(m); n.set(name, { ...o, round: ev.round || o.round }); return n; });
-    } else if (ev.type === 'end') {
-      setSteps((m) => { if (!m.has(name)) return m; const n = new Map(m); n.delete(name); return n; });
-    }
-  }, [note]);
-
   useEffect(() => {
+    wire(); wireStore();
+    setSnap(shared);
+    const off = liveStore.subscribe(() => setSnap(shared));
     void load();
     let t: ReturnType<typeof setTimeout> | undefined;
+    let lastWasLive = false;
     const offVault = join(bus.vault, () => { clearTimeout(t); t = setTimeout(() => void load(), DEBOUNCE_MS); });
-    const offLine = join(bus.line, (m) => {
-      const name = m.project || '';
-      if (!name) return;
-      apply(m.event, name);
-      const line = String(m.line || '');
-      if (/^(Parked|Left): /.test(line)) note(name, line.slice(0, 140));
-    });
-    const offExit = join(bus.exit, (r) => {
-      const name = String(r.project || '');
-      setSteps((m) => { if (!m.has(name)) return m; const n = new Map(m); n.delete(name); return n; });
-      setMine((s) => { if (!s.has(name)) return s; const n = new Set(s); n.delete(name); return n; });
-      note(name, r.error ? `Failed to run: ${String(r.error)}` : r.stopped ? 'Stopped (forced)' : r.code === 0 ? 'Run finished OK' : r.code === 4 ? 'Stopped by you at a safe point' : `Run ended (exit ${String(r.code)})`);
-      hooksRef.current.onExit?.(r);
-      void load();
-    });
-    // Runs started outside the dashboard: the log tail cannot tell projects apart, so only one lock is followed.
-    let wasLive = false;
-    const offLive = join(bus.live, ({ events = [], locks = [] }) => {
-      const d = dataRef.current;
-      if (!d) return;
+    const offExit = join(bus.exit, (r) => { hooksRef.current.onExit?.(r); void load(); });
+    const offLive = join(bus.live, ({ locks = [] }) => {
       const live = locks.length > 0;
-      const p = locks.length === 1 ? d.projects.find((x) => locks.includes((x as { slug?: string }).slug || '')) : undefined;
-      if (p && !mineRef.current.has(p.name)) for (const ev of events) apply(ev, p.name);
-      if (wasLive && !live) { setSteps((m) => { const n = new Map(m); for (const k of n.keys()) if (!mineRef.current.has(k)) n.delete(k); return n; }); void load(); }
-      wasLive = live;
+      if (lastWasLive && !live) void load();
+      lastWasLive = live;
     });
-    return () => { clearTimeout(t); offVault(); offLine(); offExit(); offLive(); };
-  }, [load, apply, note]);
+    return () => { clearTimeout(t); off(); offVault(); offExit(); offLive(); };
+  }, [load]);
 
-  // A reload that shows a project no longer running drops its stale pulse (unless this window is running it).
-  useEffect(() => {
-    if (!data) return;
-    setSteps((m) => {
-      let changed = false; const n = new Map(m);
-      for (const k of m.keys()) {
-        const p = projectOf(data, k) || (k.startsWith('General tasks') ? data.projects.find((x) => x.general) : undefined);
-        if (!mineRef.current.has(k) && (!p || !p.running)) { n.delete(k); changed = true; }
-      }
-      return changed ? n : m;
-    });
-  }, [data]);
+  const note = useCallback((project: string, text: string) => sharedNote(project, text), []);
+  const markStarted = useCallback((name: string, level: string) => { wireStore(); sharedMarkStarted(name, level); }, []);
+  const markEnded = useCallback((name: string) => sharedMarkEnded(name), []);
 
-  const markStarted = useCallback((name: string, level: string) => {
-    levels.current.set(name, level);
-    setMine((s) => new Set(s).add(name));
-  }, []);
-
-  const markEnded = useCallback((name: string) => {
-    setMine((s) => { if (!s.has(name)) return s; const n = new Set(s); n.delete(name); return n; });
-  }, []);
-
-  return { data, error, steps, feed, mine, note, markStarted, markEnded, reload: load };
+  return { data, error, steps: snap.steps, feed: snap.feed, mine: snap.mine, note, markStarted, markEnded, reload: load };
 }
 
 /** Startup gate (same rule as the old Setup tab): runs stay locked until every check has finished and none failed. */

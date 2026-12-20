@@ -7,7 +7,17 @@
   const LABEL = { lesson: 'Lessons', change: 'Changes', finding: 'Findings', note: 'Notes' };
   const MARK = /\[hq (lesson|change|finding|note) ([a-z0-9]+)\]/;
   const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const keyOf = (h) => { let x = 5381; const s = one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
+  // V1.5.2-1: a parked-item chain line is told apart by round, hop and item ids only (the "queue moved on to X" part changes
+  // every time the round is parked again and used to make a new task each time).
+  const hopInfo = (h) => {
+    const t = one(h && h.text), hm = /\bhop (\d+)\/\d+\b/.exec(t), rm = /Parked item needs you \(([^)]+)\)/i.exec(t);
+    if (!hm || !rm) return null;
+    const ids = [...new Set(t.split(/Title:/)[0].match(/V\d[\d.]*-\d+/g) || [])];
+    if (!ids.length) return null;
+    const dm = /Details:\s*(.*)$/i.exec(t);
+    return { hop: +hm[1], round: rm[1], ids, why: dm ? dm[1] : '' };
+  };
+  const keyOf = (h) => { let x = 5381; const hi = hopInfo(h); const s = hi ? one(h.from) + '>' + one(h.to) + ':hop' + hi.hop + ':' + hi.round + ':' + hi.ids.join(',') : one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
   const kindOf = (h) => (KINDS.includes(h && h.tag) ? h.tag : 'finding');
   const kindOfTask = (text) => { const m = String(text || '').match(MARK); return m ? m[1] : 'other'; };
   // V1.2.56-1: THE one rule for "open": under ## Open, text not starting DONE/APPROVED, addressed to a role (not Colin: that is the Owner Inbox).
@@ -27,8 +37,10 @@
     return /\b(research|look up|web search|search the web)\b/i.test(h.text || '') ? 'Researcher' : one(h.to);
   }
   function taskFor(h) {
-    const k = kindOf(h);
-    return { role: roleFor(h), kind: k, key: keyOf(h),
+    const k = kindOf(h), hi = hopInfo(h), role = roleFor(h);
+    if (hi && role === 'Debugger') return { role, kind: k, key: keyOf(h),
+      text: `Fix a Report: round ${hi.round} has parked items ${hi.ids.join(', ')} (hop ${hi.hop}/2, from ${one(h.from) || 'a role'}). Reason: ${hi.why.slice(0, 260) || 'see the handoff'} (see [[Handoffs]]) [hq ${k} ${keyOf(h)}]` };
+    return { role, kind: k, key: keyOf(h),
       text: `Handle this open handoff from ${one(h.from) || 'a role'} to ${one(h.to)}: ${one(h.summary || h.text).slice(0, 300)} (see [[Handoffs]]) [hq ${k} ${keyOf(h)}]` };
   }
   // Tasks to add: open, queueable handoffs whose key is not anywhere in Tasks.md yet (New or Done).
@@ -135,9 +147,15 @@
     if (toQueue([pk], `## New\n- ${pq[0].text} | role: Debugger\n`).length) f.push('parked line queued twice');
     if (roleFor(H({ from: 'Debugger', text: 'x hop 2/2' })) !== 'Project Manager' || roleFor(H({ from: 'Project Manager', to: 'Debugger', text: 'y hop 2/2' })) !== 'Debugger') f.push('hop routing');
     if (toQueue([H({ to: 'Debugger', text: 'z hop 3/2' })], '').length) f.push('hop past 2 queued');
+    // V1.5.2-3: the Debugger task names the round and every id with the reason, and a re-park (different "moved on to") adds no second task.
+    const pk1 = H({ to: 'Debugger', text: 'In short: V9-1, V9-2 parked; the queue moved on to V8; hop 1/2. Title: Parked item needs you (V9) Asking you to: fix. Details: build denied' });
+    const pk2 = H({ to: 'Debugger', text: 'In short: V9-1, V9-2 parked; the queue moved on to V7; hop 1/2. Title: Parked item needs you (V9) Asking you to: fix. Details: build denied' });
+    const t1 = toQueue([pk1], '')[0];
+    if (!/^Fix a Report: round V9 has parked items V9-1, V9-2 /.test(t1.text) || !/Reason: build denied/.test(t1.text)) f.push('Debugger task text');
+    if (toQueue([pk2], `## New\n- ${t1.text} | role: Debugger\n`).length || toQueue([pk1, pk2], '').length !== 1) f.push('re-parked round queued twice');
     return f;
   }
 
-  const api = { open, closedText, keyOf, openList, countOpen, badgeFor, KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
+  const api = { hopInfo, open, closedText, keyOf, openList, countOpen, badgeFor, KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HQueue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

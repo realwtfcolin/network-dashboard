@@ -35,7 +35,8 @@ function addTask(file, text, role) {
     // runs is no longer overwritten by our older copy of the file, which made the finished task run again.
     const line = buildTaskLine(text, role);
     let duplicate = false;
-    const r = rewrite(file, (raw) => { duplicate = hasOpen(raw, line); return duplicate ? null : addToNew(raw, line); });
+    const vc = /\[vault-check \d{4}-\d{2}-\d{2}\]/.exec(line);   // V1.5.4: a day's Vault check is never queued again, even after it is done
+    const r = rewrite(file, (raw) => { duplicate = hasOpen(raw, line) || (!!vc && raw.includes(vc[0])); return duplicate ? null : addToNew(raw, line); });
     if (!r.ok) return { ok: false, error: r.error };
     return duplicate ? { ok: true, duplicate: true } : { ok: true };
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }

@@ -93,6 +93,12 @@ export function Projects() {
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
+        {p.general && (() => {
+          const vc = (p as { vaultCheck?: { date: string; state: string; summary: string; ideas: number } | null }).vaultCheck;
+          if (!vc) return null;
+          const line = vc.state === 'done' ? `Vault check ${vc.date}: ${vc.summary || 'done'}. ${vc.ideas} optimization idea${vc.ideas === 1 ? '' : 's'} handed off.` : `Vault check ${vc.date}: waiting in the queue.`;
+          return <div className="muted" style={{ fontSize: 12, marginTop: 6 }} title={line}>{line}</div>;
+        })()}
         <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : `Usage this week: ${pct(u?.week)}`}>
           <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.week || 0))}%` }} />
         </div>

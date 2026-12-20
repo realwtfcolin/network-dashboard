@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { springs } from '../tokens';
 import { useMotionPrefs } from '../motionPrefs';
@@ -32,20 +33,42 @@ export function Modal({ open, onClose, title, children, width = 400, from }: Mod
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);   // capture: still fires although the modal stops the React key event below
+    // V1.5.12-5: the page behind does not scroll while open; focus goes back to the opener on close.
+    const opener = document.activeElement as HTMLElement | null;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = prev;
+      if (opener && opener.isConnected) opener.focus();
+    };
   }, [open]);
+  // Keep Tab inside the pop-up.
+  const trap = (e: React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key !== 'Tab' || !box.current) return;
+    const f = Array.from(box.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'));
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1], at = document.activeElement;
+    if (e.shiftKey && (at === first || !box.current.contains(at))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (at === last || !box.current.contains(at))) { e.preventDefault(); first.focus(); }
+  };
   // The box is centred in a fixed full-screen layer, so its layout offset is also its screen offset.
   useLayoutEffect(() => {
     const b = box.current;
     if (open && b && from) b.style.transformOrigin = `${from.x - b.offsetLeft}px ${from.y - b.offsetTop}px`;
   }, [open, from]);
   const t = reduce ? { duration: 0 } : morph ? { duration: 0.4, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] } : springs.pop;
-  return (
+  // Rendered through a portal to document.body so no card (overflow, transform) can clip or trap it; clicks and keys
+  // are stopped here so they never reach a card that React still sees as the parent.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
           className="modal-back"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={trap}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -68,6 +91,7 @@ export function Modal({ open, onClose, title, children, width = 400, from }: Mod
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

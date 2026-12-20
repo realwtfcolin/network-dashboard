@@ -67,6 +67,11 @@ try {
   const dn = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'denials.mjs')).href);
   for (const msg of dn.selfTest()) failures.push(`selfTest denials: ${msg}`);
 } catch (e) { failures.push(`load: denials: ${e.message}`); }
+// V1.5.11-5: the runner's UI build rule (UI round builds dist-ui; dry, stopped and failed-check runs do not).
+try {
+  const ub = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'uibuild.mjs')).href);
+  for (const msg of ub.selfTest()) failures.push(`selfTest uibuild: ${msg}`);
+} catch (e) { failures.push(`load: uibuild: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

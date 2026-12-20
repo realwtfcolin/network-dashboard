@@ -4,7 +4,7 @@
 // A needs-you finish is calm, never red. A failed or parked run also offers "Fix this issue" (FixIssue.tsx).
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Hand, X } from 'lucide-react';
+import { Check, Hand, RotateCw, X } from 'lucide-react';
 import { api, type ReportItem } from '../api';
 import { isVault, type VaultData } from '../graph/model';
 import { onVaultChange } from '../graph/useLive';
@@ -14,11 +14,14 @@ import { springs } from '../tokens';
 import { beepIfOn, tabNotice } from '../remote/TabNotice';
 import { FixIssue, type IssueRef } from './FixIssue';
 import { finishLine, kindOf, plainSentence, type RunKind } from './report';
+import { needsRestart, RESTART_TEXT } from './restartRule';
 import './notices.css';
 
-interface Notice { id: number; text: string; line: string; kind: RunKind; issue: IssueRef | null }
+interface Notice { id: number; text: string; line: string; kind: RunKind; issue: IssueRef | null; restart?: boolean }
 const SHOW_MS = 9000;
 let seq = 0;
+const STARTED = performance.timeOrigin || Date.now();   // V1.5.11-3: when this window (page) started
+let restartShown = 0;                                    // dist-ui build time already shown, so the note shows once per build
 
 // Same soft two-note chime as alert.js (lower for a real failure); one shared audio context.
 let ctx: AudioContext | null = null;
@@ -73,6 +76,11 @@ export function RunNotices() {
       if (a.sound !== false) chime(kind !== 'failed', Number.isFinite(a.volume) ? (a.volume as number) : 60);
       api.flash();
       tabNotice(name, kind === 'needs'); beepIfOn();   // V1.4.3-1: web mode only
+      if (needsRestart(d.uiBuiltAt, STARTED, restartShown)) {   // V1.5.11-3: calm note, stays until "Got it"
+        restartShown = Number(d.uiBuiltAt);
+        const r: Notice = { id: ++seq, kind: 'needs', line: RESTART_TEXT, text: RESTART_TEXT, issue: null, restart: true };
+        setNotes((xs) => [...xs, r].slice(-4));
+      }
     };
     const load = async () => {
       const d = await api.loadVault().catch(() => null);
@@ -103,13 +111,13 @@ export function RunNotices() {
               initial={reduce ? false : { opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 40 }} transition={springs.pop}>
               <span className="nt-ico" aria-label={n.kind === 'failed' ? 'Failed' : n.kind === 'needs' ? 'Needs you' : 'Passed'}>
-                {n.kind === 'failed' ? <X size={16} strokeWidth={2.4} /> : n.kind === 'needs' ? <Hand size={15} strokeWidth={2} /> : <Check size={16} strokeWidth={2.4} />}
+                {n.restart ? <RotateCw size={15} strokeWidth={2} /> : n.kind === 'failed' ? <X size={16} strokeWidth={2.4} /> : n.kind === 'needs' ? <Hand size={15} strokeWidth={2} /> : <Check size={16} strokeWidth={2.4} />}
               </span>
               <div className="nt-body">
                 <div>{n.text}</div>
                 <div className="nt-acts">
                   {n.issue && <button type="button" className="nt-link" onClick={(e) => { setFrom(originOf(e.currentTarget)); setIssue(n.issue); dismiss(n.id); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
-                  <button type="button" className="nt-link nt-quiet" onClick={() => dismiss(n.id)}>Dismiss</button>
+                  <button type="button" className="nt-link nt-quiet" onClick={() => dismiss(n.id)}>{n.restart ? 'Got it' : 'Dismiss'}</button>
                 </div>
               </div>
             </motion.div>

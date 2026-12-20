@@ -12,4 +12,6 @@
 .nt-quiet { font-weight: 400; color: var(--muted); }
 .nt-where { font-weight: 600; }
 .nt-list { margin: 6px 0 0 18px; padding: 0; list-style: disc; display: flex; flex-direction: column; gap: 4px; }
-@media (max-width: 700px) { .nt-stack { bottom: calc(90px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .nt-stack { bottom: calc(90px + env(safe-area-inset-bottom)); }
+  /* V1.5.13: the short toast keeps the 90 px spot; the notice stack moves above it while it shows */
+  body:has(.toast) .nt-stack { bottom: calc(144px + env(safe-area-inset-bottom)); } }

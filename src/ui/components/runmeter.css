@@ -13,11 +13,15 @@ body.reduce .claude-dot { animation: none; }
 .rm-phases i.cur { color: var(--dx, var(--text)); font-weight: 600; }
 .rm-time { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .rm-pct { font-weight: 600; color: var(--text); min-width: 34px; text-align: right; }
-.rm-track { margin-top: 8px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.rm-track { margin-top: 8px; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: visible; }
 .rm-fill { position: relative; height: 100%; border-radius: 6px; background: var(--dc, #fff); box-shadow: 0 0 12px var(--dg, rgba(255, 255, 255, .4)); transition: width 1s linear; overflow: hidden; }
 .rm-fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .5), transparent 70%); transform: translateX(-100%); animation: g-sheen 2.2s infinite; }
 .rm-fill.over { opacity: .75; }
 .run-meter.instant .rm-fill, body.reduce .rm-fill { transition: none; }
 body.reduce .rm-fill::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rm-fill { transition: none; } .rm-fill::after { animation: none; } }
-@media (max-width: 759px) { .run-meter { bottom: 138px; } .rm-phases { display: none; } }
+@media (max-width: 759px) { .run-meter { bottom: 138px; } .rm-phases { display: none; }
+  /* V1.5.13: on the phone Graph the meter sits under the Right now strip, clear of the legend, dock and detail sheet;
+     it hides while Right now is open (that panel shows the same progress bar) */
+  .g-view .run-meter { bottom: auto; top: 64px; }
+  .g-view:has(.g-now.open) .run-meter { display: none; } }

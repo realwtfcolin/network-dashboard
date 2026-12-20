@@ -53,7 +53,8 @@
 .tline .r, .ov-dr-row .r { flex: none; color: var(--muted); font-size: 12px; }
 
 /* slide-over drawer */
-.ov-dr-back { position: fixed; inset: 0; z-index: 45; background: rgba(5, 6, 10, .35); }
+.ov-dr-back { position: fixed; inset: 0; z-index: 45; background: rgba(5, 6, 10, var(--modal-dim));
+  backdrop-filter: blur(var(--modal-blur)) saturate(110%); -webkit-backdrop-filter: blur(var(--modal-blur)) saturate(110%); }
 .ov-drawer { position: absolute; top: 12px; right: 12px; bottom: 12px; width: min(520px, calc(100vw - 24px)); display: flex; flex-direction: column; padding: 16px; background: rgba(22, 25, 33, .86); }
 .ov-dr-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .ov-dr-x { margin-left: auto; padding: 6px 12px; font-size: 12px; }
@@ -87,6 +88,12 @@
 .ov-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 .ov-side > * { min-height: 0; }
 .ov-turn { flex: 1 1 0; min-height: 90px; }
+/* V1.5.12-3: inside the Inbox box, above the list; the Inbox keeps its size, this part is capped and scrolls, one quiet line when empty */
+.ov-turn.ov-turn-in { flex: none; min-height: 0; max-height: 38%; display: flex; flex-direction: column; margin-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ov-turn-h { margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; }
+.ov-turn-h .ov-turn-empty { margin: 0; font-weight: 400; font-size: 12px; color: var(--faint); }
+.ov-turn.ov-turn-in.quiet { padding-bottom: 6px; }
+.ov-turn.ov-turn-in .ov-turn-list { flex: 1; min-height: 0; }
 .ov-turn-n { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--muted); }
 .ov-turn-empty { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 .ov-turn-list { margin-top: 8px; overflow-y: auto; min-height: 0; font-size: 12.5px; }

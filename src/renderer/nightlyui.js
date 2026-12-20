@@ -19,7 +19,7 @@ const NightlyUI = (() => {
 
   async function start(manual) {
     if (typeof RunUI === 'undefined') return;
-    const r = await RunUI.runNightly(Nightly.PROMPT, Nightly.ROLE);
+    const r = await RunUI.runNightly(Nightly.taskText(new Date().toLocaleDateString('sv-SE')), Nightly.ROLE);
     if (r && r.ok) { save({ ...load(), lastRun: Date.now() }); active = true; seen = false; startedAt = Date.now(); }
     else if (manual) { RunUI.openConsole(); RunUI.addLine('Nightly check not started: ' + ((r && r.error) || 'unknown'), 'General tasks'); }
     fill();

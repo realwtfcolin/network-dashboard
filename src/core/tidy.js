@@ -56,13 +56,27 @@
   // V1.2.5: Colin above one Assistant; three mode hats in a row below it; specialists as small tools to its left and right; projects below.
   function assistantLayout(nodes) {
     const MODES = ['Project Manager', 'Builder', 'Vault Librarian'];
-    const def = { Colin: { x: 0, y: -330 }, Assistant: { x: 0, y: -170 } };
+    // V1.5.8: the Assistant sits in the centre; the three important roles circle it close by, every other role on an outer ring,
+    // projects in a row below the rings and Colin on the outside above them. All angles are fixed, so the layout never jumps.
+    const R1 = 260, deg = Math.PI / 180;
     const modes = MODES.filter((m) => nodes.some((n) => n.id === m)), spec = nodes.filter((n) => n.type === 'agent' && !MODES.includes(n.id));
-    modes.forEach((m, i) => { def[m] = { x: Math.round((i - (modes.length - 1) / 2) * 240), y: 0 }; });
-    spec.forEach((n, i) => { const k = Math.floor(i / 2); def[n.id] = { x: (i % 2 ? 1 : -1) * (270 + k * 150), y: -170 + (k % 2) * 90 }; });
+    const R2 = Math.max(430, Math.ceil(spec.length > 1 ? 160 / (2 * Math.sin(Math.PI / spec.length)) : 0));
+    const def = { Assistant: { x: 0, y: 0 }, Colin: { x: 0, y: -(R2 + 190) } };
+    const at = (r, a) => ({ x: Math.round(Math.cos(a * deg) * r), y: Math.round(Math.sin(a * deg) * r) });
+    const modeAngles = modes.map((m, i) => (360 * i) / modes.length);
+    modes.forEach((m, i) => { def[m] = at(R1, modeAngles[i]); });
+    // Spread the other roles evenly; pick the turn that keeps their spokes farthest from the modes and the vertical Colin/project spokes.
+    const away = modeAngles.concat([90, -90]), far = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return 180 - d; };
+    let off = 0, best = -1;
+    for (let o = 0; o < 360 / Math.max(spec.length, 1); o += 1) {
+      let m = 360;
+      spec.forEach((n, i) => { const a = o + (360 * i) / spec.length; for (const b of away) m = Math.min(m, far(a, b)); });
+      if (m > best + 1e-9) { best = m; off = o; }
+    }
+    spec.forEach((n, i) => { def[n.id] = at(R2, off + (360 * i) / spec.length); });
     const gen = nodes.filter((n) => n.type === 'project' && n.data && n.data.general), proj = nodes.filter((n) => n.type === 'project' && !(n.data && n.data.general));
-    gen.forEach((n, i) => { def[n.id] = { x: Math.round((i - (gen.length - 1) / 2) * 120), y: 170 }; });
-    proj.forEach((n, i) => { def[n.id] = { x: Math.round((i - (proj.length - 1) / 2) * PROJ_GAP), y: 340 }; });
+    const row = gen.concat(proj);
+    row.forEach((n, i) => { def[n.id] = { x: Math.round((i - (row.length - 1) / 2) * PROJ_GAP), y: R2 + 190 }; });
     return def;
   }
 
@@ -190,7 +204,11 @@
     for (const p of ['Network Dashboard', 'Clip N Farm', 'Third']) an.push({ id: 'p:' + p, type: 'project', data: {}, label: p });
     check(an, g, 'assistant', f);
     const ad = tidyLayout(an, g);
-    if (ad.Assistant.y <= ad.Colin.y || ['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ad[m].y <= ad.Assistant.y)) f.push('assistant layout: Colin, Assistant, modes not top to bottom');
+    // V1.5.8: Colin is farther from the Assistant than every role; the three modes are closer in than the other roles.
+    const dist = (id) => Math.hypot(ad[id].x - ad.Assistant.x, ad[id].y - ad.Assistant.y);
+    if (ORDER.some((r) => dist('Colin') <= dist(r))) f.push('assistant layout: Colin is not outside every role');
+    if (['Project Manager', 'Builder', 'Vault Librarian'].some((m) => ORDER.filter((r) => !['Project Manager', 'Builder', 'Vault Librarian'].includes(r)).some((r) => dist(m) >= dist(r)))) f.push('assistant layout: modes are not on the inner ring');
+    if (JSON.stringify(ad) !== JSON.stringify(tidyLayout(an, g))) f.push('assistant layout is not stable between runs');
     // V1.2.19: every edge goes through the Assistant: no mode-to-mode, mode-to-project or specialist-to-project edges.
     const hubEdges = [E('Colin', 'Assistant'), ...ORDER.map((r) => E('Assistant', r)), ...['p:General tasks', 'p:Network Dashboard', 'p:Clip N Farm', 'p:Third'].map((p) => E('Assistant', p)), E('Builder', 'Assistant')];
     if (hubEdges.some((e) => e.from !== 'Assistant' && e.to !== 'Assistant' && e.from !== 'Colin')) f.push('hub edges must touch the Assistant');

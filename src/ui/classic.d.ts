@@ -9,3 +9,5 @@ declare module '*/core/gate.js' { const m: unknown; export default m; }
 declare module '*/core/usagelog.js' { const m: unknown; export default m; }
 declare module '*/art/avatars.js' { const m: unknown; export default m; }
 declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }
+declare module '*/core/gtauto.js' { const m: unknown; export default m; }
+declare module '*/core/colinnotice.js' { const m: unknown; export default m; }

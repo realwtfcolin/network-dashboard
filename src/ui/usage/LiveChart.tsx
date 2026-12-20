@@ -137,7 +137,7 @@ export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onTogg
           </svg>
         )}
         {hov && ok && (
-          <div className="glass ov-tip" style={{ left: hx > w - 210 ? hx - 196 : hx + 16, top: Math.max(0, y(hv) - 20) }}>
+          <div className="glass ov-tip" style={{ left: hx > w - 210 ? hx - 196 : hx + 16, top: Math.max(0, Math.min(h - (56 + layers.length * 20), y(hv) - 20)) }}>
             <div className="ov-tip-t">{timeFmt(hov.t, week)}{hov.live ? ' · live' : hov.est ? ' · est.' : ''}</div>
             {layers.map((l) => (
               <div key={l.name} className="ov-tip-r"><i style={{ background: colorOf(l.name) }} />{l.name}<span>{(hov.parts[l.name] || 0).toFixed(1)}%</span></div>

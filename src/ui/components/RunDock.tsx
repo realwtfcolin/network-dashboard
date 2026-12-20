@@ -11,6 +11,10 @@ import { HoldRun } from './HoldRun';
 import { RunMeter } from './RunMeter';
 import { Modal, originOf, type Origin } from './Modal';
 import { Segmented } from './Segmented';
+import { priorityOptions } from './priorityOptions';
+import { runRule, queuedCount } from './runRule';
+import { startTaskAuto, haltTaskAuto, useTaskAuto } from './taskAuto';
+import { useActivity } from '../runprogress';
 import type { ProjectColor } from '../tokens';
 import type { Project, VaultData } from '../graph/model';
 
@@ -41,7 +45,7 @@ export function useConfirm() {
 /** The round Run round would run, or why there is none. */
 export function nextRun(p: Project | undefined): { label: string; can: boolean; why: string } {
   if (!p) return { label: 'Run round', can: false, why: 'No project' };
-  if (p.general) return (p as PProject).waiting ? { label: 'Run next task', can: true, why: '' } : { label: 'Run next task', can: false, why: 'No task waiting' };
+  if (p.general) return (p as PProject).waiting ? { label: 'Run task', can: true, why: '' } : { label: 'Run task', can: false, why: 'No task waiting' };
   const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '';
   return r ? { label: `Run ${r}`, can: true, why: '' } : { label: 'Run round', can: false, why: 'No round queued' };
 }
@@ -69,6 +73,18 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const [autoOffLocal, setAutoOffLocal] = useState<Set<string>>(() => new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const { confirm, el: confirmEl } = useConfirm();
+  // V1.5.5: how many rounds are queued for the target (queue:list, full) decides whether holding may turn on Auto run.
+  const [qRows, setQRows] = useState<{ name: string; rows: { id: string }[]; current: string } | null>(null);
+  const tName = target && !target.general ? target.name : '';
+  useEffect(() => {
+    if (!tName) { setQRows(null); return; }
+    let live = true;
+    void Promise.resolve(api.queueList(true)).then((r) => {
+      const it = r && r.ok ? r.items[tName] : null;
+      if (live) setQRows(it ? { name: tName, rows: it.rows, current: it.current } : null);
+    }).catch(() => { if (live) setQRows(null); });
+    return () => { live = false; };
+  }, [tName, data, target?.currentRound]);
 
   const levelOf = (p: Project): Lv => picks[p.name] || ((data?.priorities && data.priorities[p.name]) as Lv) || 'auto';
   const isRunning = (p: Project) => !!p.running || mine.has(p.name);
@@ -120,8 +136,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   // one confirm and the High confirm, and every stop rule of the run script unchanged.
   async function autoStart() {
     if (!target || isRunning(target)) return;
-    if (target.general) { toast('Auto run by holding is for projects. General tasks: use Run next task.'); return; }
     if (!gate.unlocked) { toast(gate.line); return; }
+    if (target.general) { await taskAutoStart(target); return; }
     const ok = await confirm(`Turn on Auto run: ${target.name}?`, <>
       <p>The Project Manager plans a round, the Builder builds and checks it, and the Project Manager compares the result with the definition of done, round after round, until no round is left.</p>
       <p className="g-muted">Before each round the run script makes a local git checkpoint (commit and tag, never a push).</p>
@@ -138,10 +154,31 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     toast(`Auto run on: ${p.name} runs rounds until none are left`);
   }
 
+  // V1.5.15: Auto run for the General tasks: one confirm (same wording as the classic card), then the taskAuto loop.
+  async function taskAutoStart(p: Project) {
+    const waiting = (p as PProject).waiting ?? 0;
+    const max = Number((data?.config as { GT_AUTO_MAX_TASKS?: number } | undefined)?.GT_AUTO_MAX_TASKS) || 25;
+    const ok = await confirm('Auto run the General tasks?', <>
+      <p>Works through the {waiting} waiting task{waiting === 1 ? '' : 's'} one after another, until none are left.</p>
+      <p className="g-muted">It stops when no task is left, after {max} tasks, after 2 failed tasks in a row, at about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading), or when a task needs you. Before any push, deploy or real delete it asks you first.</p>
+      <p className="g-muted">A stuck task is parked in your Owner Inbox and the task run ends. One summary goes to your Owner Inbox. Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(p)]}.</p>
+    </>, 'Auto run');
+    if (!ok || !(await highOk(p, false)) || isRunning(p)) return;
+    toast('Auto run on: General tasks run one after another');
+    await startTaskAuto({ level: levelOf(p), reload, toast });
+  }
+
   // Clicking while Auto is on: the existing graceful stop (Stop stays the hard stop).
   async function autoStop() {
     if (!target) return;
     const name = target.name;
+    if (target.general) {
+      haltTaskAuto();
+      const r0 = (await (mine.has(name) ? api.runStop(name) : api.runStopExternal(name))) as Res | null;
+      if (r0 && r0.graceful) setStopping((s) => new Set(s).add(name));
+      toast('Auto run off: the task in progress finishes, then it stops');
+      return;
+    }
     const r = (await (mine.has(name) ? api.runStop(name) : api.runStopExternal(name))) as Res | null;
     if (!r || !r.ok) { toast(`Could not turn off Auto run for ${name}: ${(r && r.error) || 'not running'}`); return; }
     if (r.graceful) setStopping((s) => new Set(s).add(name));   // V1.4.5: the meter reads Stopping until the run ends
@@ -202,9 +239,16 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   }
 
   const tRun = target ? isRunning(target) : false;
-  const tAuto = target ? autoOn(target) : false;
+  const taskAuto = useTaskAuto();
+  const tAuto = target ? (target.general ? taskAuto.active : autoOn(target)) : false;
+  // While a run is on Auto, a second box marks the level (1, 2 or 3 bolts) its current step is really using.
+  const act = useActivity();
+  const stepEffort = target ? act.progress.get(target.name)?.effort : undefined;
+  const liveLv: Lv | null = tRun && !!target && levelOf(target) === 'auto' && (stepEffort === 'low' || stepEffort === 'medium' || stepEffort === 'high') ? stepEffort : null;
   const paused = !!target && !!target.paused && !tRun;
   const next = nextRun(target);
+  const qn = target?.general ? ((target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
+  const rule = runRule(qn, !!target?.general);
   const lv = target ? levelOf(target) : 'auto';
   const gateTip = gate.unlocked ? '' : gate.line;
   const noTarget = !target || !data;
@@ -224,23 +268,21 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
         ariaLabel="Priority"
         value={lv}
         disabled={noTarget || tRun}
+        live={liveLv}
         onChange={(v) => { if (!target) return; setPicks((m) => ({ ...m, [target.name]: v })); void api.setPriority(target.name, v); }}
-        options={(['low', 'medium', 'high'] as Lv[]).map((v) => ({
-          value: v, label: LV_LABEL[v],
-          title: tRun ? 'The level is locked until this run finishes' : target && target.suggested && target.suggested.level === v ? `${LV_LABEL[v]} (suggested for this round)` : LV_LABEL[v],
-        }))}
+        options={priorityOptions(tRun, lv, target?.suggested?.level, reduce, targetColor.base)}
       />
       {paused ? (
         <Button variant="primary" disabled={noTarget || !gate.unlocked} title={gateTip || `Clear the pause of ${target!.name}; then ${next.label} is available`} onClick={() => void resume()}>Resume</Button>
       ) : (
-        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can} auto={tAuto} reduce={reduce}
-          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? 'Running…' : next.can ? `Click to run one round. Hold to turn on Auto run.` : next.why)}
-          ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : 'Click to run one round. Hold to turn on Auto run.'}
+        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can} auto={tAuto} reduce={reduce} holdAuto={rule.many}
+          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? 'Running…' : next.can ? rule.title : next.why)}
+          ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : rule.aria}
           onRun={() => void run(false)} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
-          {tAuto ? (target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && !target!.general && <small className="hr-hint"> (hold for auto)</small>}</> : next.why}
+          {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
-      {tAuto && <span className="g-dock-caption">Auto run: runs rounds until none are left</span>}
+      {tAuto && <span className="g-dock-caption">{target?.general ? `Auto run: ${taskAuto.progress}` : 'Auto run: runs rounds until none are left'}</span>}
       <Button disabled={noTarget || tRun || paused || !gate.unlocked} title={gateTip || (paused ? 'Resume first' : 'Test run: nothing is changed')} onClick={() => void run(true)}>Dry run</Button>
       <Button disabled={!data || !gate.unlocked} title={gateTip || 'One round of every project with work, together'} onClick={() => void runAll()}>Run all</Button>
       <Button disabled={!runningNames.length} title={stopping.size ? 'End the runs right away (forced stop)' : 'Stop every run after its current step'} onClick={() => void stopAll()}>

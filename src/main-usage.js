@@ -2,7 +2,7 @@
 // IPC `usage:*` (Electron side). Local files only, no network.
 //  usage:log      append one real reading to the central Usage Log note (earlier `est.` lines are replaced), then refit.
 //  usage:model    refit (Refresh), roll over passed resets, return model + resets + current bars.
-//  usage:setResets  keep each window's next reset time.   usage:estRun  add an `est.` line after a run.   usage:preview  cost-based estimate before a run.
+//  usage:setResets  keep each window's next reset time.   usage:tokens  real token counts from the Claude Code session logs (V1.5.0).
 const { ipcMain, app } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -89,51 +89,15 @@ function register(getWin, getVault) {
     saveState(st);
     return refresh();
   }));
-  // After a round or task run: newest Run Log line with a cost -> `est.` entry; both bars move by the estimate.
-  ipcMain.handle('usage:estRun', (_e, name) => safe(() => {
-    const p = loadVault(getVault()).projects.find((x) => x.name === name);
-    if (!p) return { ok: false, error: 'Unknown project.' };
-    const lines = read(path.join(p.dir, 'notes', 'History', 'Run Log.md')).split(/\r?\n/).filter((x) => /^\s*-\s+\d{4}-\d{2}-\d{2}/.test(x));
-    const last = lines[lines.length - 1] || '';
-    const cols = last.split('|').map((s) => s.trim());
-    const cost = M.parseCost(cols[7]);
-    const st = loadState();
-    if (!last || !cost || st.lastRun === name + '|' + cols[0]) return { ok: true, skipped: true };
-    // V1.2.26-1: the estimate is the newest REAL reading plus all runs since it (never stacked on an earlier estimate).
-    const pts = points(), real = M.lastReal(pts), model = scaledModel(pts, st);
-    // V1.2.28-3: the run script already logged a fresh REAL reading: recalibrate against it (from the reading before), no est. line.
-    // (A reading already calibrated, e.g. typed in before this run, takes the normal est. path below.)
-    if (real && Date.now() - real.t <= 10 * 60000 && !(st.since && st.since.at === real.t)) {
-      const prev = M.lastReal(pts.filter((x) => x.t < real.t));
-      if (prev && M.estimate(model, cost)) st.scale = M.recalibrate(st.scale, M.estimateNow(prev, model, sinceCost(st, prev) + cost, real.t, st.resets), real);
-      st.since = { at: real.t, cost: 0 };
-      st.lastRun = name + '|' + cols[0];
-      saveState(st);
-      changed();
-      return { ok: true, real: true };
-    }
-    if (!M.estimate(model, cost) || !real) return { ok: true, skipped: true, why: 'no model yet' };
-    const total = sinceCost(st, real) + cost;
-    const n = M.estimateNow(real, model, total, Date.now(), st.resets);
-    append([M.estLine(new Date(), n.five, n.weekly, `after ${cols[1] || name}: real reading ${M.stampLine(new Date(real.t))} plus about $${total.toFixed(2)} of runs since`)]);
-    st.since = { at: real.t, cost: total };
-    st.lastRun = name + '|' + cols[0];
-    saveState(st);
-    changed();
-    return { ok: true, est: n };
-  }));
-  // V1.0.32-4: per-run estimate text for the History rows (one string per cost; '' when there is no model or no cost).
-  ipcMain.handle('usage:estCosts', (_e, costs) => safe(() => {
-    const model = scaledModel(points());
-    const out = (Array.isArray(costs) ? costs : []).map((c) => { const e = M.estimate(model, M.parseCost(c)); return e ? `usage ~${e.five}% (5h) / ~${e.week}% (week)` : ''; });
-    return { ok: true, list: out };
-  }));
-  ipcMain.handle('usage:preview',(_e, name) => safe(() => {
-    const p = loadVault(getVault()).projects.find((x) => x.name === name);
-    const costs = p ? read(path.join(p.dir, 'notes', 'History', 'Run Log.md')).split(/\r?\n/).map((ln) => M.parseCost(ln.split('|')[7])).filter((c) => c > 0).slice(-5) : [];
-    const avg = costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : 0;
-    const st = loadState(), pts = points(), l = latest(pts);
-    return { ok: true, text: M.preview(scaledModel(pts, st), avg, l && { weekly: l.weekly }) };
+  // V1.5.0-2: real token counts from Claude Code's session logs (read-only): per day, per session (run) and per project.
+  ipcMain.handle('usage:tokens', () => safe(() => {
+    const v = loadVault(getVault());
+    const r = require('./core/sessionusage').scan({
+      cacheFile: path.join(app.getPath('userData'), 'session-usage-cache.json'),
+      projects: (v.projects || []).filter((p) => !p.general).map((p) => ({ name: p.name, dir: p.dir })),
+      generalDir: paths(getVault()).BRAIN,
+    });
+    return { ok: true, days: r.days, sessions: r.sessions, projects: r.projects, total: r.total };
   }));
   // V1.3.2-2: read-only data for the new UI's Overview usage row. Log points (real and est.), the newest status-line
   // reading from notes/usage-live.json (any age; the renderer labels stale readings), the saved resets, and which

@@ -7,6 +7,7 @@ import { UsageLog } from '../core';
 import { Button } from '../components/Button';
 import { Modal, originOf, type Origin } from '../components/Modal';
 import { Segmented } from '../components/Segmented';
+import { priorityOptions } from '../components/priorityOptions';
 import type { ProjectColor } from '../tokens';
 import type { Project, VaultData } from './model';
 
@@ -144,10 +145,7 @@ export function Dock({ data, target, targetColor, mine, gate, toast, markStarted
         value={lv}
         disabled={noTarget || tRun}
         onChange={(v) => { if (!target) return; setPicks((m) => ({ ...m, [target.name]: v })); void api.setPriority(target.name, v); }}
-        options={(['low', 'medium', 'high'] as Lv[]).map((v) => ({
-          value: v, label: LV_LABEL[v],
-          title: tRun ? 'The level is locked until this run finishes' : target && target.suggested && target.suggested.level === v ? `${LV_LABEL[v]} (suggested for this round)` : LV_LABEL[v],
-        }))}
+        options={priorityOptions(tRun, lv, target?.suggested?.level, false, targetColor.base)}
       />
       <Button variant="primary" className={tRun ? 'g-running' : ''} disabled={noTarget || tRun || !gate.unlocked} title={gateTip || (tRun ? 'Running…' : 'Run one round of this project')} onClick={() => void run(false)}>
         {tRun ? 'Running…' : 'Run round'}

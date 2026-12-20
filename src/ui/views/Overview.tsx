@@ -13,7 +13,6 @@ import type { HandoffLine, UpdateItem } from '../api';
 import { useFanout } from '../fanout/useFanout';
 import { Inbox } from '../overview/Inbox';
 import { Activity } from '../overview/Activity';
-import { YourTurn } from '../overview/YourTurn';
 import { useRuns, useUpdates } from '../overview/hooks';
 import { decisionRows } from '../overview/model';
 import { OwnerInbox } from '../core';
@@ -22,6 +21,7 @@ import { Gauge, type Arc } from '../usage/Gauge';
 import { LiveChart, type RangeKey } from '../usage/LiveChart';
 import { RoundBars } from '../usage/RoundBars';
 import { Greeting } from '../usage/Greeting';
+import { TokenCard } from '../usage/TokenCard';
 import '../usage/usage.css';
 
 const OTHER_COLOR = '#B8BEC9';
@@ -103,7 +103,6 @@ export function Overview() {
         <Inbox handoffs={handoffs} projects={projNames} updates={updates} clearUpdate={clearUpdate} reduce={reduce} />
         <div className="ov-side">
           <Activity handoffs={handoffs} runs={runs} projects={projNames} reduce={reduce} fanout={fo} />
-          <YourTurn />
         </div>
       </div>
       <div className="ov-usage">
@@ -113,7 +112,10 @@ export function Overview() {
         </div>
         <LiveChart r={rangeKey === 'five' ? f : w} rangeKey={rangeKey} onRange={setRangeKey} names={view.names} colorOf={colorOf}
           hidden={hidden} onToggle={toggle} now={now} last={view.last} reduce={reduce} />
-        <RoundBars rounds={view.rounds} avg={view.avg} colorOf={colorOf} reduce={reduce} />
+        <div className="ov-right">
+          <RoundBars rounds={view.rounds} avg={view.avg} colorOf={colorOf} reduce={reduce} />
+          <TokenCard colorOf={colorOf} />
+        </div>
       </div>
       {error && !res && <div className="ov-err">{error}</div>}
     </div>

@@ -44,9 +44,9 @@ export function YourTurn() {
     return n;
   });
   return (
-    <div className="glass ov-frame ov-turn">
-      <h2 className="ov-h2">Waiting on you{turns.length > 0 && <span className="ov-turn-n">{open}</span>}</h2>
-      {!turns.length && <div className="ov-turn-empty">Nothing waiting in the latest reports.</div>}
+    <div className={`ov-turn ov-turn-in${turns.length ? '' : ' quiet'}`}>
+      <h3 className="ov-turn-h">Waiting on you{turns.length > 0 && <span className="ov-turn-n">{open}</span>}
+        {!turns.length && <span className="ov-turn-empty">Nothing waiting in the latest reports.</span>}</h3>
       <div className="ov-turn-list">
         {turns.map((t) => (
           <div key={t.project} className="ov-turn-grp">

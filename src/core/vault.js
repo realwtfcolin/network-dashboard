@@ -156,7 +156,8 @@ function generalProject(P) {
   const pauseText = read(path.join(P.AUTOMATION, `PAUSED-${slug}.txt`));
   const running = lockRunning(path.join(P.AUTOMATION, `.lock-${slug}`), CONFIG.LOCK_MAX_MS);
   return { id: 'p:General tasks', name: 'General tasks', slug, dir: P.BRAIN, general: true, currentRound: null, suggested: null, inboxNew: 0, queuedNew: 0, paused: pauseText != null, pauseText, running,
-    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last };
+    lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last,
+    vaultCheck: require('./vaultcheck').summarize(read(path.join(P.BRAIN, 'notes', 'Tasks.md')), read(path.join(P.BRAIN, 'notes', 'History', 'Project Timeline.md')), read(path.join(P.AGENTS, 'Handoffs.md'))) };   // V1.5.4-4: read only
 }
 
 // Parses the "Priority levels" table of the Model and Effort Guide: { "<Role>": { low: {model, effort}, medium, high } }.
@@ -223,7 +224,10 @@ function loadVault(vaultPath) {
     // the central log has no heading of its own: read it whole
     const c = texts[0]; if (c && !/^##\s+Usage log\s*$/im.test(c)) usagePoints = require('./usagelog').parseAll([c], true).concat(usagePoints).sort((a, b) => a.t - b.t);
   } catch { usagePoints = []; }
-  return { vaultPath, brain: P.BRAIN, automation: P.AUTOMATION, agents, projects, handoffs, nodes, edges, priorityTable, usage, usagePoints };
+  // V1.5.11-3: when dist-ui was last built (read only), so the window can say a restart shows a new UI build.
+  let uiBuiltAt = 0;
+  try { uiBuiltAt = fs.statSync(path.resolve(__dirname, '..', '..', 'dist-ui', 'index.html')).mtimeMs; } catch { uiBuiltAt = 0; }
+  return { vaultPath, brain: P.BRAIN, automation: P.AUTOMATION, agents, projects, handoffs, nodes, edges, priorityTable, usage, usagePoints, uiBuiltAt };
 }
 
 function selfTest() {

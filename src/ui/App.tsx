@@ -15,6 +15,7 @@ import { Projects } from './views/Projects';
 import { Reports } from './views/Reports';
 import { SelectionProvider } from './selection';
 import { RunNotices } from './notices/RunNotices';
+import { ColinNotice } from './notices/ColinNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
 import { ClaudeChip } from './components/ClaudeChip';
@@ -124,6 +125,7 @@ export default function App() {
         </div>
       </main>
       <RunNotices />
+      <ColinNotice onOpenInbox={() => setView('Overview')} />
     </div>
   );
 }

@@ -163,7 +163,6 @@ const RunUI = (() => {
     if (window.RunAlert) RunAlert.markDry(name, !!opts.dryRun);
     setBusy(name, true);
     if (opts.untilDone && window.AutoLook) AutoLook.start(name);
-    if (!opts.dryRun && window.api.usagePreview) { try { const pv = await window.api.usagePreview(name); if (pv && pv.ok) addLine(pv.text, name); } catch {} }
     const r = await window.api.runStart(opts);
     if (!r.ok) { addLine('Could not start: ' + r.error, name); if (window.AutoLook) AutoLook.end(name); setBusy(name, false); return { code: -1 }; }
     return new Promise((res) => { waiters.set(name, res); });
@@ -575,7 +574,6 @@ const RunUI = (() => {
       if (r.stopped) addLine('Stopped by you (forced). Click Resume to continue from where it stopped.', r.project);
       else if (byYou) addLine('Click Resume to continue from where it stopped.', r.project);
       const ri = runInfo.get(r.project); runInfo.delete(r.project);
-      if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && window.api.usageEstRun) window.api.usageEstRun(r.project).catch(() => {}); // V1.0.31: est. log entry
       if (!r.install && !r.publish && !r.deploy && !r.dryRun && !r.stopped && !byYou && !nothing && window.Banner) {
         const okRun = !r.error && r.code === 0;
         const show = (summary) => {

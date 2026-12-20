@@ -7,7 +7,7 @@ const R = require('./remote');
 const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Reports', 'Admin', 'Setup'];
 // The only invoke channels the hidden window may call. Anything else is refused and recorded.
 const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git', 'setup:projgit', 'obsidian:status', 'report:list', 'runlog:list',
-  'runlog:detail', 'usage:model', 'usage:overview', 'usage:estRun', 'usage:preview', 'overview:updates', 'reports:all', 'reports:read', 'brain:data',
+  'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
   'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status']);
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
 const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
@@ -81,6 +81,18 @@ function selfTest() {
   if (!/^1 problem: Graph /.test(headline([{ view: 'Graph', ok: false, errors: ['boom'] }]))) f.push('headline problem');
   if (!/tried to change/.test(headline([], ['run:start']))) f.push('headline refused');
   if (!/\| Graph \| FAIL \|/.test(reportMd({ when: '2026-12-19 02:10', results: [{ view: 'Graph', ok: false, errors: ['a|b'] }] }))) f.push('report row');
+  try { // V1.5.14: every pop-up backdrop blurs the page behind it
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const css = fs.readFileSync(path.join(ui, 'styles.css'), 'utf8');
+    const blur = css.match(/--modal-blur:\s*(\d+)px/);
+    if (!blur || +blur[1] < 12) f.push('--modal-blur must be at least 12px');
+    if (!/\.modal-back\s*\{[^}]*blur\(var\(--modal-blur\)\)/.test(css)) f.push('.modal-back must use --modal-blur');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
+    for (const p of walk(ui)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const body = m[2], sel = m[1].trim().split('\n').pop();
+      if (/position:\s*fixed/.test(body) && /inset:\s*0/.test(body) && !/pointer-events:\s*none/.test(body) && !/blur\(var\(--modal-blur\)\)/.test(body)) f.push('full-screen fixed layer without modal blur: ' + sel);
+    }
+  } catch (e) { f.push('modal blur check failed: ' + e.message); }
   return f;
 }
 

@@ -13,15 +13,16 @@ type Phase = 'idle' | 'press' | 'fill' | 'full' | 'drain';
 interface Props {
   disabled: boolean; auto: boolean; reduce: boolean; title: string; ariaLabel: string; className?: string; children: ReactNode;
   onRun: () => void; onAutoOn: () => void; onAutoOff: () => void;
+  holdAuto?: boolean;   // V1.5.5: false = holding does nothing extra (one item queued): a press runs once, the ring never fills
 }
 
 const near = (r: DOMRect | null, x: number, y: number, m: number) => !!r && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
 
-export function HoldRun({ disabled, auto, reduce, title, ariaLabel, className = '', children, onRun, onAutoOn, onAutoOff }: Props) {
+export function HoldRun({ disabled, auto, reduce, title, ariaLabel, className = '', children, onRun, onAutoOn, onAutoOff, holdAuto = true }: Props) {
   const ring = useRef<SVGRectElement>(null);
   const s = useRef({ phase: 'idle' as Phase, t0: 0, p: 0, raf: 0, timers: [] as ReturnType<typeof setTimeout>[], key: '', rect: null as DOMRect | null, lastEnd: 0 });
-  const cb = useRef({ onRun, onAutoOn, onAutoOff, auto, reduce });
-  cb.current = { onRun, onAutoOn, onAutoOff, auto, reduce };
+  const cb = useRef({ onRun, onAutoOn, onAutoOff, auto, reduce, holdAuto });
+  cb.current = { onRun, onAutoOn, onAutoOff, auto, reduce, holdAuto };
 
   const paint = (p: number) => {
     s.current.p = p;
@@ -47,7 +48,7 @@ export function HoldRun({ disabled, auto, reduce, title, ariaLabel, className = 
     const g = s.current;
     clear(); paint(0);
     g.phase = 'press'; g.t0 = performance.now();
-    if (cb.current.auto) return;   // while Auto is on only a click counts (it turns Auto off)
+    if (cb.current.auto || !cb.current.holdAuto) return;   // while Auto is on only a click counts (it turns Auto off); with one queued there is no hold
     later(TAP_MS, () => {
       g.phase = 'fill'; tween(0, 1, FILL_MS, 'fill');
       later(FILL_MS, () => { if (g.phase === 'fill') { g.phase = 'full'; cancelAnimationFrame(g.raf); paint(1); } });
@@ -67,8 +68,11 @@ export function HoldRun({ disabled, auto, reduce, title, ariaLabel, className = 
     const g = s.current, ph = g.phase, dt = performance.now() - g.t0;
     if (ph === 'idle' || ph === 'drain') return;
     g.lastEnd = performance.now(); g.key = '';
-    if (fire && ph === 'press' && dt < TAP_MS) { clear(); g.phase = 'idle'; paint(0); (cb.current.auto ? cb.current.onAutoOff : cb.current.onRun)(); return; }
-    if (fire && ph === 'full') { clear(); g.phase = 'idle'; paint(0); cb.current.onAutoOn(); return; }
+    const plain = !cb.current.auto && !cb.current.holdAuto;   // V1.5.5: any press on a one-item queue is one click
+    if (fire && ph === 'press' && (dt < TAP_MS || plain)) { clear(); g.phase = 'idle'; paint(0); (cb.current.auto ? cb.current.onAutoOff : cb.current.onRun)(); return; }
+    // The count is re-checked on release: a run that dropped to one item runs once and never starts Auto.
+    if (fire && ph === 'full') { clear(); g.phase = 'idle'; paint(0); (cb.current.holdAuto ? cb.current.onAutoOn : cb.current.onRun)(); return; }
+    if (plain && ph === 'fill') { clear(); g.phase = 'idle'; paint(0); return; }
     if (ph === 'press') { clear(); g.phase = 'idle'; paint(0); return; }
     drain();
   }

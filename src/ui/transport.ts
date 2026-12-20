@@ -200,6 +200,7 @@ function makeWebApi(): DashboardApi {
     adminHistory: () => call('admin:history', []),
     adminState: () => call('admin:state', []),
     usageOverview: () => call('usage:overview', []),
+    usageTokens: () => call('usage:tokens', []),
     runLogList: (name: string) => call('runlog:list', [name]),
     runLogDetail: (name: string, file: string) => call('runlog:detail', [name, file]),
     agentsList: () => call('agents:list', []),

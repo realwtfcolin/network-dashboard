@@ -106,7 +106,8 @@ export function Graph() {
       <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
         toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} />
       <AnimatePresence>
-        {hovNode && hover && <HoverCard key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)} />}
+        {hovNode && hover && <HoverCard key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)}
+          stageW={box.current ? box.current.clientWidth : undefined} stageH={box.current ? box.current.clientHeight : undefined} />}
       </AnimatePresence>
       <AnimatePresence>
         {selNode && sel && (

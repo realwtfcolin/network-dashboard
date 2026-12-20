@@ -9,6 +9,7 @@ import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine, type UpdateItem } fro
 import { Segmented } from '../components/Segmented';
 import { Modal, originOf, type Origin } from '../components/Modal';
 import { decisionRows, updateRows, type InboxRow } from './model';
+import { YourTurn } from './YourTurn';
 
 type Filter = 'all' | 'decision' | 'update';
 const READ_KEY = 'inboxRead';   // shared with the old Owner Inbox (src/renderer/fixui.js)
@@ -51,6 +52,7 @@ export function Inbox({ handoffs, projects, updates, clearUpdate, reduce }: Prop
           ]} />
         </span>
       </h2>
+      <YourTurn />
       <div className="ov-ilist">
         <AnimatePresence initial={false}>
           {rows.map((r) => (

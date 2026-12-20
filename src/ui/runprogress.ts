@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from './api';
 import { onRunExitEvent, onRunLineEvent } from './graph/useLive';
 
-export interface RunProg { project: string; startedAt: number; round: string; step: string; seen: string[]; approx: boolean }
+export interface RunProg { project: string; startedAt: number; round: string; step: string; seen: string[]; approx: boolean; effort?: string }
 export interface ActivitySnapshot { running: string[]; progress: Map<string, RunProg> }
 
 const POLL_MS = 15000, USUAL_FALLBACK_MIN = 12;
@@ -35,10 +35,11 @@ function wire() {
     if (ev.type === 'step') {
       const step = ev.step || '';
       let p = progress.get(name);
+      const lastEffort = p?.effort;   // the level the run last used; kept across rounds until a step reports a new one
       // A new Builder or planning step after the review means the next round of an Auto run: start the meter again.
       if (p && (step === 'builder' || step === 'pm-plan') && (p.seen.includes('pm-review') || p.seen.includes('build-check'))) p = undefined;
       if (!p) p = { project: name, startedAt: Date.now(), round: '', step, seen: [], approx: false };
-      progress.set(name, { ...p, round: ev.round || p.round, step, seen: p.seen.includes(step) ? p.seen : [...p.seen, step] });
+      progress.set(name, { ...p, effort: ev.effort || lastEffort, round: ev.round || p.round, step, seen: p.seen.includes(step) ? p.seen : [...p.seen, step] });
       publish();
     } else if (ev.type === 'round') {
       const p = progress.get(name);

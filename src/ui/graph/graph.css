@@ -35,7 +35,7 @@
 .gnode.proj .gnode-face { background: radial-gradient(circle at 32% 28%, var(--t), rgba(255, 255, 255, .04) 70%); }
 .gnode.working .gnode-ring { border-color: var(--c); box-shadow: 0 0 16px var(--g); animation: g-breathe 2.4s ease-in-out infinite; }
 @keyframes g-breathe { 0%, 100% { box-shadow: 0 0 6px var(--g); } 50% { box-shadow: 0 0 26px var(--g), 0 0 4px var(--c); } }
-.gnode-lab { position: absolute; left: 0; white-space: nowrap; font-size: 12px; color: var(--muted); transform: translateX(-50%); text-shadow: 0 1px 8px #000; pointer-events: none; transition: color .3s; }
+.gnode-lab { position: absolute; left: 0; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--muted); transform: translateX(-50%); text-shadow: 0 1px 8px #000; pointer-events: none; transition: color .3s; }
 .gnode:hover .gnode-lab, .gnode.sel .gnode-lab, .gnode.working .gnode-lab { color: var(--text); }
 .gnode.dim { opacity: .25; }
 .gnode.sel .gnode-face { box-shadow: 0 10px 30px rgba(0, 0, 0, .45), 0 0 0 2px rgba(255, 255, 255, .6), inset 0 1px 0 rgba(255, 255, 255, .18); }
@@ -71,7 +71,8 @@ body.reduce .gnode-ripple { display: none; }
 .g-legend i { width: 9px; height: 9px; border-radius: 50%; }
 
 /* dock */
-.g-dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; z-index: 5; white-space: nowrap; }
+.g-dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; z-index: 5; white-space: nowrap;
+  max-width: calc(100% - 36px); flex-wrap: wrap; justify-content: center; } /* V1.5.13: wraps instead of running past a narrow stage */
 .g-dock-target { display: flex; align-items: center; gap: 7px; padding: 0 8px; font-size: 12.5px; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .g-dock-target i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, #fff); box-shadow: 0 0 8px var(--dg, rgba(255,255,255,.4)); }
 /* V1.3.8: the dock takes the target project's color (dot, glow, border, primary button); about 300 ms, instant with Reduce motion. */
@@ -104,6 +105,24 @@ body.reduce .gnode-ripple { display: none; }
 .g-hlist li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-row { display: flex; gap: 8px; }
 .g-row .btn { flex: 1; padding: 9px 10px; font-size: 12.5px; }
+
+/* V1.5.13: one bottom stack on desktop, in a set order from the bottom up: dock, run meter, worker chips, toast.
+   On the left: legend, then the worker panel (raised above the meter and chips while they show). */
+@media (min-width: 760px) {
+  .g-view:has(.run-meter) .fo-chips { bottom: 144px; }
+  .g-view:has(.fo-chips) .toast { bottom: 140px; }
+  .g-view:has(.run-meter) .toast { bottom: 160px; }
+  .g-view:has(.run-meter):has(.fo-chips) .toast { bottom: 200px; }
+  .g-view .fo-panel { max-height: calc(50% - var(--fo-b, 96px) - 14px); overflow-y: auto; }
+  .g-view:has(.fo-chips) .fo-panel, .g-view:has(.run-meter) .fo-panel { --fo-b: 150px; }
+  .g-view:has(.fo-chips):has(.run-meter) .fo-panel { --fo-b: 194px; }
+  .g-view:has(.fo-panel) .g-now { max-height: calc(50% - 30px); }
+}
+/* V1.5.13: tablet widths (window 760 to 1100 px): the legend moves to the top right, away from the dock */
+@media (min-width: 760px) and (max-width: 1100px) {
+  .g-now { width: 290px; }
+  .g-legend { top: 18px; right: 18px; left: auto; bottom: auto; max-width: calc(100% - 344px); min-width: 0; }
+}
 
 /* confirm pop-up text */
 .g-confirm { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45; max-height: 50vh; overflow-y: auto; margin: 10px 0 14px; }

@@ -10,8 +10,9 @@ const { pathToFileURL } = require('url');
 const { paths } = require('./core/vault');
 const { loadVault } = require('./services/vaultstore');
 const { roundTitle } = require('./core/titles');
+const { detailOf, statusOf } = require('./core/queuedetail');
 
-const MAX_ROWS = 6;
+const MAX_ROWS = 3;
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
 const CUR_RE = /\*\*CURRENT ROUND:\s*([^*]+?)\s*\*\*/;
 const isNone = (r) => !r || /^(none|n\/a|na)$/i.test(String(r).trim());
@@ -22,14 +23,24 @@ function tagsOf(dir) {
 const automation = async (v, file) => import(pathToFileURL(path.join(paths(v).AUTOMATION, file)).href);
 
 // { current, rows: [{ id, title, open }] } for one TWEAKS.md text.
-function queueOf(text, tags, pending) {
+function queueOf(text, tags, pending, full) {
   const current = (CUR_RE.exec(text) || [, ''])[1].trim();
-  const rows = pending(text, tags).slice(0, MAX_ROWS).map((r) => ({ id: r.id, title: roundTitle(text, r.id), open: r.open }));
-  return { current: isNone(current) ? 'none' : current, rows };
+  let all = pending(text, tags);
+  if (!isNone(current)) all = all.filter((r) => r.id === current).concat(all.filter((r) => r.id !== current)); // V1.4.9: CURRENT ROUND first (V1.5.7: card too)
+  let other = 0;
+  const rows = (full ? all : all.slice(0, MAX_ROWS)).map((r) => {
+    const base = { id: r.id, title: roundTitle(text, r.id), open: r.open };
+    if (!full) return base;
+    // V1.5.12-6: the timeline detail (full list only; the card keeps the small shape).
+    const d = detailOf(text, r.id), isCurrent = !isNone(current) && r.id === current;
+    const isFirstOther = !isCurrent && other++ === 0;
+    return { ...base, summary: d.summary, priority: d.priority, itemsTotal: d.total, status: statusOf({ parked: d.parked, needsColin: d.needsColin, isCurrent, isFirstOther }) };
+  });
+  return { current: isNone(current) ? 'none' : current, rows, total: all.length };
 }
 
 function register(getVault, notifyChanged) {
-  ipcMain.handle('queue:list', async () => {
+  ipcMain.handle('queue:list', async (_e, full) => {
     try {
       const v = getVault();
       if (!v) return { ok: true, items: {} };
@@ -37,7 +48,7 @@ function register(getVault, notifyChanged) {
       const items = {};
       for (const p of loadVault(v).projects || []) {
         if (p.general || !p.dir) continue;
-        try { items[p.name] = queueOf(fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'), tagsOf(p.dir), pendingRounds); } catch { items[p.name] = { current: 'none', rows: [] }; }
+        try { items[p.name] = queueOf(fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'), tagsOf(p.dir), pendingRounds, full === true); } catch { items[p.name] = { current: 'none', rows: [], total: 0 }; }
       }
       return { ok: true, items };
     } catch (e) { return fail(e); }

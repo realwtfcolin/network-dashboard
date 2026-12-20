@@ -17,7 +17,27 @@
 /* usage row: gauges 190 px, chart flexible, rounds 300 px; the rounds card hides below 1100 px wide */
 .ov-usage { display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 12px; min-height: 0; }
 .ov-usage > * { min-height: 0; }
-@media (max-width: 1099px) { .ov-usage { grid-template-columns: 190px minmax(0, 1fr); } .ov-rounds { display: none !important; } }
+/* V1.5.12-2: Usage per round (top) and Tokens used (below) share one right-hand column; gauges, chart and column all reach the bottom edge */
+.ov-gauges { grid-row: 1; }
+.ov-right { display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
+.ov-right > * { min-height: 0; min-width: 0; }
+/* narrower than 1100 px: the column drops under the chart (side by side), the gauges run down the whole left side */
+@media (max-width: 1099px) {
+  .ov-usage { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+  .ov-gauges { grid-row: 1 / span 2; }
+  .ov-right { grid-column: 2; grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* V1.5.13: tablet width (760 to 900 px, e.g. 768x1024): a wider next-round frame, and Usage per round and Tokens used
+   take a full-width row under the gauges and chart so neither card is squeezed to about 230 px */
+@media (min-width: 760px) and (max-width: 900px) {
+  .ov-top { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .ov-gauges { grid-row: 1; }
+  .ov-right { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) { .ov-right { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
+.ov-card > .ov-empty { height: auto; flex: 1; min-height: 0; }
+.ov-tkx { flex: none; max-height: 42%; overflow-y: auto; font-size: 12px; color: var(--muted); }
+.ov-tkx p { margin: 6px 0 0; }
 
 .ov-card { padding: 12px 16px; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .ov-h2 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; }

@@ -19,8 +19,6 @@ const HistRuns = (() => {
         for (const e of r.all) rows.push({ ...e, project: p.name, roundNum: p.general ? 'Task' : Roundid.isRoundId(e.version) ? 'Round: ' + (order.indexOf(e.version) + 1) : 'Round: N/A' });
       }
       rows.sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : 0));
-      // V1.0.32-4: per-run usage estimate from the learned model (hidden when there is none).
-      try { const u = await window.api.usageEstCosts(rows.map((e) => e.cost)); if (u && u.ok) rows.forEach((e, i) => { e.usage = u.list[i] || ''; }); } catch {}
       all = rows; more = Math.max(0, rows.length - 50);
     } catch {}
     loading = false;

@@ -47,9 +47,7 @@ contextBridge.exposeInMainWorld('api', {
   usageLog: (five, weekly) => ipcRenderer.invoke('usage:log', five, weekly),
   usageModel: () => ipcRenderer.invoke('usage:model'),
   usageSetResets: (five, week) => ipcRenderer.invoke('usage:setResets', five, week),
-  usageEstCosts: (costs) => ipcRenderer.invoke('usage:estCosts', costs),
-  usageEstRun:(name) => ipcRenderer.invoke('usage:estRun', name),
-  usagePreview: (name) => ipcRenderer.invoke('usage:preview', name),
+  usageTokens: () => ipcRenderer.invoke('usage:tokens'),
   usageOverview: () => ipcRenderer.invoke('usage:overview'),
   fanoutPlan: (input) => ipcRenderer.invoke('fanout:plan', input),               // V1.3.9: parallel workers
   fanoutStart: (input) => ipcRenderer.invoke('fanout:start', input),
@@ -60,7 +58,7 @@ contextBridge.exposeInMainWorld('api', {
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
-  queueList: () => ipcRenderer.invoke('queue:list'),                              // V1.4.4: Projects queue list
+  queueList: (full) => ipcRenderer.invoke('queue:list', full === true),                            // V1.4.4: Projects queue list
   queueNext: (name) => ipcRenderer.invoke('queue:next', String(name)),
   reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list
   reportsRead: (name, file, archived) => ipcRenderer.invoke('reports:read', String(name), String(file), archived === true),

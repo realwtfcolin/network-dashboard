@@ -16,6 +16,7 @@ export interface VaultData {
   nodes: VaultNode[]; edges: VaultEdge[]; projects: Project[]; handoffs?: Handoff[];
   priorities?: Record<string, string>; config?: { GRAPH?: unknown; CAPS?: { builderUsd?: number; pmUsd?: number } };
   usagePoints?: unknown[];
+  uiBuiltAt?: number;   // V1.5.11-3: dist-ui/index.html build time (ms), 0 when not built
   autoRuns?: string[];   // V1.3.18: projects with an Auto run (Run until done) on, from the main process
 }
 

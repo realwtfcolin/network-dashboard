@@ -25,11 +25,22 @@ function openHandoffs(d: VaultData | null, id: string) {
   return (d?.handoffs || []).filter((h) => h.status === 'open' && (h.from === id || h.to === id) && !/^\s*(DONE|APPROVED)\b/.test(String(h.text || '')));
 }
 
-export function HoverCard({ n, spot, steps, work }: { n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null }) {
+const TIP_W = 220, TIP_H = 120;
+
+/** V1.5.13: the hover card opens right of the node, flips to the left near the right edge and stays inside the stage. */
+function tipPos(spot: Spot, stageW: number, stageH: number) {
+  let left = spot.x + spot.w + 12;
+  if (left + TIP_W > stageW - 8) left = spot.x - 12 - TIP_W;
+  left = Math.max(8, Math.min(stageW - TIP_W - 8, left));
+  const top = Math.max(8, Math.min(stageH - TIP_H - 8, spot.y - 4));
+  return { left, top };
+}
+
+export function HoverCard({ n, spot, steps, work, stageW = 1e5, stageH = 1e5 }: { n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null; stageW?: number; stageH?: number }) {
   return (
     <motion.div
       className="glass g-tip"
-      style={{ left: spot.x + spot.w + 12, top: spot.y - 4 }}
+      style={tipPos(spot, stageW, stageH)}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 6 }}

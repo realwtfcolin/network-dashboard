@@ -102,7 +102,9 @@
     return f;
   }
 
-  const U = { PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, denyFor, runNowView, selfTest };
+  // V1.5.4: one fixed text per local day; the daily Vault check task (vaultcheck.js) and the nightly pass queue the same line, so a day never runs twice.
+  const taskText = (date) => PROMPT + ' (daily Vault check ' + date + ') [vault-check ' + date + ']';
+  const U = { taskText, PROMPT, ROLE, MAX_FIVE, WINDOW_MIN, DEFAULTS, clean, inWindow, ranThisNight, dueNow, nextRun, fmt, toolsFor, denyFor, runNowView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = U;
   else if (typeof window !== 'undefined') window.Nightly = U;
 })();

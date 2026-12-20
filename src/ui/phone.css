@@ -17,6 +17,9 @@
   .btn, .seg button, .g-legend button, .g-x, .chip-btn, .ov-ibf .seg button, .mx .acts .btn, .g-row .btn, .ov-dr-x { min-height: 44px; }
   .g-x { min-width: 44px; right: 4px; top: 4px; }
   .mhead { min-height: 44px; }
+  /* V1.5.13: tap targets missing from the list above */
+  button.sb, a.sb { width: 44px; height: 44px; }
+  .fo-chip, button.gh-chip, a.gh-chip { min-height: 44px; }
   .ov-gname, .ov-est, .ov-count, .mt, .mp, .ov-route, .ov-msg, .ov-note-in, .mx p, .mx .acts .btn, .tline, .tline .r, .ov-dr-row, .ov-dr-row .r,
   .ov-va, .ov-gpct small, .ov-faint, .g-now-chip, .g-feed li, .g-dock-target, .g-dock-why, .g-legend button, .g-role, .g-detail dl, .g-hlist,
   .g-row .btn, .gnode-paused, .ov-empty code, .ov-note code, .ms b, .ov-ibf .seg button { font-size: 13px; }
@@ -29,7 +32,9 @@
   .ov-gauges { flex-direction: row; }
   .ov-gauge { min-height: 150px; }
   .ov-usage .glass { min-height: 230px; }
-  .ov-rounds { display: block !important; }
+  .ov-usage { grid-template-rows: none; }
+  .ov-gauges { grid-row: auto; }
+  .ov-right { grid-column: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .ov-drawer { top: 8px; right: 8px; bottom: 8px; width: calc(100vw - 16px); }
 
   /* Graph: touch pan and pinch (no hover cards); Right now is one line until tapped; compact dock */
@@ -42,7 +47,7 @@
   .g-now-head { display: none; }
   .g-now.open .g-now-head { display: -webkit-box; }
   .g-now:not(.open) .g-now-sub, .g-now:not(.open) .g-bar, .g-now:not(.open) .g-feed, .g-now:not(.open) .g-now-sub { display: none; }
-  .g-dock { left: 10px; right: 10px; bottom: 10px; transform: none; padding: 6px; gap: 6px; overflow-x: auto; }
+  .g-dock { left: 10px; right: 10px; bottom: 10px; transform: none; padding: 6px; gap: 6px; overflow-x: auto; max-width: none; flex-wrap: nowrap; justify-content: flex-start; }
   .g-dock-target { max-width: 110px; }
   .g-legend { left: 10px; right: 10px; bottom: 74px; max-width: none; min-width: 0; padding: 4px; }
   .g-detail { left: 10px; right: 10px; top: auto; bottom: 74px; width: auto; max-height: 55%; }

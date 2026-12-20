@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type QueueInfo } from '../api';
 import { onVaultChange } from '../graph/useLive';
+import { Modal } from '../components/Modal';
+import { projectColor } from '../tokens';
+import { QueueTimeline } from './QueueTimeline';
 
 export function useQueues(): { queues: Record<string, QueueInfo>; reload: () => void } {
   const [queues, setQueues] = useState<Record<string, QueueInfo>>({});
@@ -22,7 +25,15 @@ interface Props { name: string; info: QueueInfo | undefined; busy: boolean; toas
 
 export function QueueList({ name, info, busy, toast, reload }: Props) {
   const [working, setWorking] = useState(false);
+  const [full, setFull] = useState<QueueInfo['rows'] | null>(null);
   if (!info) return null;
+  async function openFull() {
+    try {
+      const r = await api.queueList(true);
+      const mine = r && r.ok ? r.items[name] : undefined;
+      if (mine) setFull(mine.rows); else toast('Could not load the queue.');
+    } catch { toast('Could not load the queue.'); }
+  }
   const queued = info.current !== 'none';
   const rows = info.rows;
   const why = busy ? 'A run is going.' : queued ? `${info.current} is already queued.` : !rows.length ? 'No open round to queue.' : '';
@@ -50,9 +61,20 @@ export function QueueList({ name, info, busy, toast, reload }: Props) {
           })}
         </ol>
       ) : <div className="pq-empty">Nothing waiting.</div>}
-      <button type="button" className="btn pq-btn" disabled={!!why || working} title={why || `Set CURRENT ROUND to ${rows[0]?.id}. No run starts.`} onClick={() => void queueNext()}>
-        {working ? 'Queuing…' : 'Queue next round'}
-      </button>
+      {(info.total ?? rows.length) > rows.length && <div className="pq-empty">{(info.total ?? rows.length) - rows.length} more</div>}
+      <div className="pq-btns">
+        <button type="button" className="btn pq-btn" disabled={!!why || working} title={why || `Set CURRENT ROUND to ${rows[0]?.id}. No run starts.`} onClick={() => void queueNext()}>
+          {working ? 'Queuing…' : 'Queue next round'}
+        </button>
+        <button type="button" className="btn pq-btn" disabled={!rows.length && !queued} title={!rows.length && !queued ? 'The queue is empty.' : 'Show every open round. Read-only.'} onClick={() => void openFull()}>
+          Open queue
+        </button>
+      </div>
+      {/* Modal renders through a portal to document.body (V1.5.12-5), so the card never clips it. */}
+      <Modal open={full !== null} onClose={() => setFull(null)} title={`${name}: queue`} width={560}>
+        <QueueTimeline name={name} color={projectColor(name).base} info={info} rows={full || []} />
+        <button type="button" className="btn" autoFocus onClick={() => setFull(null)}>Close</button>
+      </Modal>
     </div>
   );
 }

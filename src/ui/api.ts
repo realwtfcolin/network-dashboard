@@ -30,7 +30,10 @@ export interface UpdateItem { key: string; project: string; file: string; stamp:
 /** `runlog:list` entry (src/core/runlog.js); missing fields are 'n/a'. */
 export interface RunLogEntry { date: string; stamp: string; version: string; result: string; role: string; model: string; effort: string; minutes: string; cost: string; files: string; summary: string; file: string }
 /** V1.4.4 `queue:list` (src/main-queue.js): CURRENT ROUND and the open rounds of one project, in the order the runner takes them. */
-export interface QueueInfo { current: string; rows: { id: string; title: string; open: number }[] }
+export type QueueStatus = 'queued' | 'next' | 'later' | 'parked' | 'needs-colin';
+/** V1.5.12-6: with `full`, each row also carries summary, priority, itemsTotal and status (src/core/queuedetail.js). */
+export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus }
+export interface QueueInfo { current: string; total?: number; rows: QueueRow[] }
 
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
 export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
@@ -120,16 +123,14 @@ export interface DashboardApi {
   usageLog(five: number, weekly: number): Promise<unknown>;
   usageModel(): Promise<unknown>;
   usageSetResets(five: unknown, week: unknown): Promise<unknown>;
-  usageEstCosts(costs: unknown): Promise<unknown>;
-  usageEstRun(name: string): Promise<unknown>;
-  usagePreview(name: string): Promise<unknown>;
+  usageTokens(): Promise<unknown>;
   usageOverview(): Promise<UsageOverviewResult | null>;
   overviewUpdates(): Promise<{ ok: true; items: UpdateItem[] } | { ok: false; error: string } | null>;
   clearUpdate(key: string): Promise<ApiResult>;
   toggleFullscreen(): Promise<boolean | null>;
   onFullscreenChanged(cb: (on: boolean) => void): void;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
-  queueList(): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
+  queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
   reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string } | { ok: false; error: string } | null>;

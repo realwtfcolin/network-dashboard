@@ -29,6 +29,8 @@
 .br-hint { position: absolute; left: 16px; bottom: 12px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
 .br-tip { position: absolute; pointer-events: none; z-index: 5; padding: 9px 12px; width: 220px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .br-tip b { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
+/* V1.5.13: no hover tip on touch screens (it would stay stuck over the brain after a tap) */
+@media (hover: none) { .br-tip { display: none; } }
 
 .br-leg { position: absolute; right: 12px; bottom: 12px; z-index: 3; padding: 10px 12px; font-size: 12px; color: var(--muted); width: 262px; }
 .br-leg .lh { display: flex; align-items: center; width: 100%; color: var(--text); font-weight: 600; font-size: 12px; }
@@ -86,5 +88,22 @@
 .br-sug textarea:focus { border-color: rgba(255,255,255,.55); }
 .br-sug .btn { padding: 7px 12px; font-size: 12px; }
 @media (max-width: 1100px) { .br-row, .br-head { grid-template-columns: 26px 36px 1fr 1fr 120px; } .br-row .tk3, .br-head span:nth-child(5) { display: none; } .br-steps { width: 220px; } }
+/* V1.5.13: tablet, the legend takes at most 40% of the brain; phone, one scrolling column (steps scroll sideways,
+   brain at a fixed height, legend and search in the flow so nothing covers the graph) */
+@media (max-width: 1100px) { .br-leg { width: min(262px, 40%); } }
+@media (max-width: 759px) {
+  .br-wrap { overflow-y: auto; }
+  .br-panel { flex: none; flex-direction: column; min-height: 0; }
+  .br-steps { width: auto; flex-direction: row; justify-content: flex-start; overflow-x: auto; padding: 10px; gap: 8px; }
+  .br-steps .br-src { flex: none; align-self: center; margin: 0; max-width: 120px; }
+  .br-card { flex: 0 0 180px; transform: none; }
+  .br-card + .br-card::before { display: none; }
+  .br-3d { flex: none; height: 320px; }
+  .br-leg { position: static; width: auto; margin: 0 10px 10px; }
+  .br-table { flex: none; min-height: 420px; }
+  .br-th input { width: 100%; flex: 1 1 100%; }
+  .br-row, .br-head { grid-template-columns: 22px 34px minmax(0, 1fr) minmax(0, .8fr) auto; gap: 4px 8px; }
+  .br-row .btn { min-height: 44px; }
+}
 body.reduce .br-card, body.reduce .br-row, body.reduce .br-row .us .f { animation: none !important; transition-duration: .01s !important; }
 @media (prefers-reduced-motion: reduce) { .br-card, .br-row, .br-row .us .f { animation: none !important; transition-duration: .01s !important; } }
