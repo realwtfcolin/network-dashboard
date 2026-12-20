@@ -2,6 +2,7 @@
 import { Glass } from '../components/Glass';
 import { isRemote } from '../api';
 import { RemotePanel } from '../remote/RemotePanel';
+import { DeviceHelp } from '../setup/DeviceHelp';
 import { SetupChecks } from '../setup/SetupChecks';
 
 export function Setup() {
@@ -19,6 +20,7 @@ export function Setup() {
     <div className="flex max-w-[760px] flex-col gap-4">
       <SetupChecks />
       <RemotePanel />
+      <DeviceHelp />
     </div>
   );
 }

@@ -1,0 +1,14 @@
+/* V1.4.3-2: keyboard and touch pass (applies to the Electron window too, but only adds focus rings and prevents sideways scroll). */
+a:focus-visible, [role="button"]:focus-visible, [role="switch"]:focus-visible, [tabindex]:not([tabindex="-1"]):focus-visible,
+input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+html, body, #root { max-width: 100%; overflow-x: hidden; }
+.app-main { min-width: 0; }
+.modal-box { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+@media (max-width: 759px) {
+  a, input, select, textarea, summary, [role="button"], [role="switch"], .pcard, .gh-ic { min-height: 44px; }
+  .gh-ic { min-width: 44px; }
+  .modal-back { padding: 12px; }
+  .modal-box { width: calc(100vw - 24px); max-width: calc(100vw - 24px); padding: 18px; }
+  .rp-pre, .rp-tablewrap { max-width: 100%; }
+}

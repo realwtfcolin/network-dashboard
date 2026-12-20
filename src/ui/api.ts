@@ -29,6 +29,9 @@ export interface HandoffLine extends HandoffRef {
 export interface UpdateItem { key: string; project: string; file: string; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
 /** `runlog:list` entry (src/core/runlog.js); missing fields are 'n/a'. */
 export interface RunLogEntry { date: string; stamp: string; version: string; result: string; role: string; model: string; effort: string; minutes: string; cost: string; files: string; summary: string; file: string }
+/** V1.4.4 `queue:list` (src/main-queue.js): CURRENT ROUND and the open rounds of one project, in the order the runner takes them. */
+export interface QueueInfo { current: string; rows: { id: string; title: string; open: number }[] }
+
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
 export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string }
 export type ApiResult = { ok: true; [k: string]: unknown } | { ok: false; error?: string } | null;
@@ -126,6 +129,8 @@ export interface DashboardApi {
   toggleFullscreen(): Promise<boolean | null>;
   onFullscreenChanged(cb: (on: boolean) => void): void;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
+  queueList(): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
+  queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
   reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string } | { ok: false; error: string } | null>;
   brainData(): Promise<BrainDataResult>;

@@ -11,6 +11,7 @@ import { onVaultChange } from '../graph/useLive';
 import { originOf, type Origin } from '../components/Modal';
 import { useMotionPrefs } from '../motionPrefs';
 import { springs } from '../tokens';
+import { beepIfOn, tabNotice } from '../remote/TabNotice';
 import { FixIssue, type IssueRef } from './FixIssue';
 import { finishLine, kindOf, plainSentence, type RunKind } from './report';
 import './notices.css';
@@ -71,6 +72,7 @@ export function RunNotices() {
       const a = d.alert || {};
       if (a.sound !== false) chime(kind !== 'failed', Number.isFinite(a.volume) ? (a.volume as number) : 60);
       api.flash();
+      tabNotice(name, kind === 'needs'); beepIfOn();   // V1.4.3-1: web mode only
     };
     const load = async () => {
       const d = await api.loadVault().catch(() => null);

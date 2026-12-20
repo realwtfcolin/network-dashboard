@@ -266,6 +266,7 @@ require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel worke
 require('./src/main-handoff').register(currentVault, notifyChanged);
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
+require('./src/main-queue').register(currentVault, notifyChanged);   // V1.4.4: Projects queue list (local window only)
 require('./src/main-reports').register(currentVault);   // V1.3.11: Reports tab
 require('./src/main-admin').register(currentVault);   // V1.3.15: Admin > History (local window only)
 require('./src/main-brain').register(currentVault, notifyChanged);   // V1.3.14: Roles & Skills tab (local window only)

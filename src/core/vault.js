@@ -131,7 +131,7 @@ function loadProjects(P) {
     let lastReport = null, lastReportInfo = null;
     try {
       const rd = path.join(dir, 'notes', 'Reports');
-      lastReport = fs.readdirSync(rd).map((n) => ({ n, t: fs.statSync(path.join(rd, n)).mtimeMs })).sort((a, b) => b.t - a.t)[0]?.n || null;
+      lastReport = fs.readdirSync(rd).map((n) => ({ n, k: (n.match(/^Round Report (\d{4}-\d{2}-\d{2}) (\d{4})\.md$/) || [])[0] ? n.slice(13, 28) : '' })).filter((x) => x.k).sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0))[0]?.n || null;   // newest by the date and time in the name; ignores Archive and other files
       if (lastReport) lastReportInfo = readReport(rd, lastReport);
     } catch {}
     const color = CONFIG.COLORS.projectByName[d.name] || CONFIG.COLORS.projectCycle[unknown++ % CONFIG.COLORS.projectCycle.length];

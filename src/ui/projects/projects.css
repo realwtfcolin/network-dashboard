@@ -73,3 +73,16 @@
 body.reduce .gh-spin { animation: none; }
 @media (prefers-reduced-motion: reduce) { .gh-spin { animation: none; } }
 @media (max-width: 759px) { .gh-ic { width: 44px; height: 44px; } }
+
+/* V1.4.4: queue list on a project card */
+.pq { position: relative; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); cursor: default; }
+.pq-hd { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+.pq-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; max-height: 150px; overflow-y: auto; }
+.pq-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; font-size: 12.5px; min-width: 0; }
+.pq-list li b { font-weight: 600; color: var(--text); }
+.pq-list li span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pq-list li em { font-style: normal; font-size: 11.5px; color: var(--faint); }
+.pq-list li.on b, .pq-list li.on em { color: var(--c); }
+.pq-empty { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.pq-btn { min-height: 32px; font-size: 12.5px; }
+.pq-btn:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }

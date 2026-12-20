@@ -71,6 +71,8 @@ const CHANNELS = {
   'usage:overview': { remote: true, kind: 'invoke', owner: 'src/main-usage.js', does: 'Usage numbers for the new Overview page: gauges, live chart and per-round bars.' },
   'overview:updates': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Finished-round notices for the new Overview inbox (minus the cleared ones).' },
   'overview:clearUpdate': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Remember one finished-round notice as cleared ("Got it").' },
+  'queue:list': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Open rounds per project for the Projects queue list (read-only, local window only).' },
+  'queue:next': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Queue the next open round: set CURRENT ROUND in TWEAKS.md (safe-write). Starts no run. Local window only.' },
   'reports:all': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Round Reports and Archive reports across projects for the new Reports tab (read-only, also over the web).' },
   'reports:read': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (read-only, also over the web).' },
   'brain:data': { remote: true, kind: 'invoke', owner: 'src/main-brain.js', does: 'Roles, vault and plugin skills, and usage estimates for the new Roles & Skills tab (read-only, also over the web).' },

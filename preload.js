@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld('api', {
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
+  queueList: () => ipcRenderer.invoke('queue:list'),                              // V1.4.4: Projects queue list
+  queueNext: (name) => ipcRenderer.invoke('queue:next', String(name)),
   reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list
   reportsRead: (name, file, archived) => ipcRenderer.invoke('reports:read', String(name), String(file), archived === true),
   brainData: () => ipcRenderer.invoke('brain:data'),                              // V1.3.14: Roles & Skills tab

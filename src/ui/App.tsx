@@ -20,6 +20,7 @@ import { Chip } from './components/Chip';
 import { ClaudeChip } from './components/ClaudeChip';
 import { springs } from './tokens';
 import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/ConnectionStatus';
+import { BeepToggle } from './remote/TabNotice';
 
 type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Reports' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
@@ -99,7 +100,7 @@ export default function App() {
           </div>
           <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
           {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}
-          {isRemote && <div style={NO_DRAG} className="flex items-center gap-2"><ConnectionChip /><SignOutButton /></div>}
+          {isRemote && <div style={NO_DRAG} className="flex items-center gap-2"><ConnectionChip /><BeepToggle /><SignOutButton /></div>}
         </header>
         <ConnectionBanner />
 

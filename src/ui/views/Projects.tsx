@@ -17,6 +17,7 @@ import { StatusIcon } from '../overview/StatusIcon';
 import { useSelection } from '../selection';
 import { initials } from '../overview/model';
 import { GitRow, type GitLimits } from '../projects/GitRow';
+import { QueueList, useQueues } from '../projects/QueueList';
 import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, versionOf, type PProject } from '../projects/model';
 import '../graph/graph.css';
 import '../overview/overview.css';
@@ -52,6 +53,7 @@ export function Projects() {
   const { res } = useUsage();
   const { data } = live;
   const { selected, setSelected } = useSelection();
+  const { queues, reload: reloadQueues } = useQueues();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
 
@@ -94,6 +96,7 @@ export function Projects() {
         <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : `Usage this week: ${pct(u?.week)}`}>
           <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.week || 0))}%` }} />
         </div>
+        {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
         {!p.general && <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />}
       </div>
     );
