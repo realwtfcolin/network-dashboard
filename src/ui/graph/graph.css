@@ -5,7 +5,7 @@
 .g-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 
 /* stage and world */
-.g-stage { position: absolute; inset: 0; border-radius: var(--r-stage); border: 1px solid rgba(255, 255, 255, .06); overflow: hidden; touch-action: none; cursor: default;
+.g-stage { position: absolute; inset: 0; border-radius: var(--r-stage); border: var(--bw) solid var(--line); overflow: hidden; touch-action: none; cursor: default;
   background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .035), transparent 65%),
               linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 44px 44px,
               linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 44px 44px; }
@@ -26,13 +26,13 @@
 .gnode:active { cursor: grabbing; }
 .gnode-face { position: absolute; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; letter-spacing: .3px; overflow: hidden;
   background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .20), rgba(255, 255, 255, .05) 60%);
-  border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: var(--bw) solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .45); transition: transform .35s var(--ease-back), box-shadow .3s; }
 .gnode-face svg { opacity: .95; pointer-events: none; }
 .gnode:hover .gnode-face, .gnode:focus-visible .gnode-face { transform: scale(1.07); }
-.gnode-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .14); pointer-events: none; transition: border-color .5s; }
+.gnode-ring { position: absolute; border-radius: 50%; border: var(--bw) solid rgba(255, 255, 255, .22); pointer-events: none; transition: border-color .5s; }
 .gnode-prog { position: absolute; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--fo) var(--p), rgba(255, 255, 255, .08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); transition: background .4s; }
-.gnode.proj .gnode-ring { border: 1px solid var(--c); opacity: .55; }
+.gnode.proj .gnode-ring { border: var(--bw) solid var(--c); opacity: .55; }
 .gnode.proj .gnode-face { background: radial-gradient(circle at 32% 28%, var(--t), rgba(255, 255, 255, .04) 70%); }
 .gnode.working .gnode-ring { border-color: var(--c); opacity: 1; animation: g-breathe 2.4s ease-in-out infinite; }
 @keyframes g-breathe { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
@@ -85,7 +85,7 @@ body.reduce .gnode-ripple { display: none; }
 .g-dock.tinted .btn-primary:hover:not(:disabled) { background: var(--dc); filter: brightness(1.08); }
 .g-dock-why { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--warn); padding: 0 4px; }
 .gnode-paused { position: absolute; left: 50%; transform: translateX(-50%); padding: 1px 7px; border-radius: 999px; font-size: 10.5px; white-space: nowrap;
-  background: rgba(11,13,18,.82); border: 1px solid var(--line); color: var(--warn); pointer-events: none; }
+  background: rgba(11,13,18,.82); border: var(--bw) solid var(--line); color: var(--warn); pointer-events: none; }
 .g-running { position: relative; overflow: hidden; }
 .g-running::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55), transparent 70%); transform: translateX(-100%); animation: g-sheen 1.8s infinite; }
 @keyframes g-sheen { to { transform: translateX(100%); } }
@@ -95,7 +95,7 @@ body.reduce .gnode-ripple { display: none; }
 .g-x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 9px; color: var(--muted); display: grid; place-items: center; transition: background .2s; }
 .g-x:hover { background: var(--glass2); color: #fff; }
 .g-big { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; margin-bottom: 12px; overflow: hidden;
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 60%); border: 1.5px solid rgba(255, 255, 255, .16); }
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 60%); border: var(--bw) solid var(--line); }
 .g-big.proj { border-color: var(--c); }
 .g-detail h3 { font-size: 17px; font-weight: 600; margin-bottom: 2px; }
 .g-role { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-bottom: 14px; }

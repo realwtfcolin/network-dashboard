@@ -82,11 +82,11 @@
 .ov-tip-r { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
 .ov-tip-r i { width: 8px; height: 8px; border-radius: 50%; }
 .ov-tip-r span { margin-left: auto; font-weight: 600; }
-.ov-tip-sum { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 6px; }
+.ov-tip-sum { border-top: var(--bw-hair) solid var(--line); padding-top: 6px; margin-top: 6px; }
 
 /* usage per round */
-.ov-bars { position: relative; flex: 1; min-height: 0; margin-top: 22px; padding-left: 44px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--line); }
-.ov-gl { position: absolute; left: 44px; right: 0; border-top: 1px dashed rgba(255, 255, 255, .08); pointer-events: none; }
+.ov-bars { position: relative; flex: 1; min-height: 0; margin-top: 22px; padding-left: 44px; display: flex; align-items: flex-end; gap: 6px; border-bottom: var(--bw) solid var(--line); }
+.ov-gl { position: absolute; left: 44px; right: 0; border-top: var(--bw-hair) dashed rgba(255, 255, 255, .12); pointer-events: none; }
 .ov-gl span { position: absolute; left: -44px; top: -8px; font-size: 11px; color: var(--faint); }
 .ov-gl.avg { border-top-color: rgba(255, 255, 255, .4); }
 .ov-gl.avg span { left: auto; right: 0; top: -17px; color: var(--muted); }

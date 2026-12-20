@@ -1,12 +1,12 @@
 /* V1.3.11: Reports tab. The view fits one screen; the list and the reader scroll inside their own panels. */
 .rp-root { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; height: 100%; min-height: 0; }
 .rp-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.rp-tools { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+.rp-tools { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 10px; border-bottom: var(--bw-hair) solid var(--line); }
 .rp-scroll-x { overflow-x: auto; max-width: 100%; }
-.rp-search { width: 100%; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: var(--r-btn); padding: 7px 11px; font-size: 13px; color: var(--text); outline: none; }
+.rp-search { width: 100%; background: rgba(0, 0, 0, .25); border: var(--bw) solid var(--line); border-radius: var(--r-btn); padding: 7px 11px; font-size: 13px; color: var(--text); outline: none; }
 .rp-search:focus { border-color: rgba(255, 255, 255, .3); }
 .rp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.rp-row { display: flex; gap: 10px; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid transparent; width: 100%; }
+.rp-row { display: flex; gap: 10px; text-align: left; padding: 9px 10px; border-radius: 12px; border: var(--bw) solid transparent; width: 100%; }
 .rp-row:hover { background: var(--glass); }
 .rp-row.on { background: var(--glass2); border-color: var(--line); }
 .rp-ico { flex: none; margin-top: 1px; }
@@ -15,7 +15,7 @@
 .rp-sum { margin-top: 3px; font-size: 13px; line-height: 1.35; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rp-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--glass2); color: var(--faint); }
 .rp-reader { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; font-size: 13.5px; line-height: 1.55; }
-.rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: var(--bw-hair) solid var(--line); flex-wrap: wrap; }
 .rp-h { font-weight: 600; margin: 16px 0 6px; }
 .rp-h1 { font-size: 19px; } .rp-h2 { font-size: 16px; } .rp-h3 { font-size: 14.5px; } .rp-h4 { font-size: 13.5px; color: var(--muted); }
 .rp-p { margin: 6px 0; overflow-wrap: anywhere; }
@@ -23,12 +23,12 @@
 .rp-reader ul.rp-ul { list-style: disc; } .rp-reader ol.rp-ul { list-style: decimal; }
 .rp-reader li { margin: 2px 0; overflow-wrap: anywhere; }
 .rp-code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; background: rgba(0, 0, 0, .3); padding: 1px 5px; border-radius: 6px; }
-.rp-pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: rgba(0, 0, 0, .3); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; overflow-x: auto; white-space: pre; }
+.rp-pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: rgba(0, 0, 0, .3); border: var(--bw) solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0; overflow-x: auto; white-space: pre; }
 .rp-quote { border-left: 3px solid var(--line); margin: 8px 0; padding: 2px 12px; color: var(--muted); }
-.rp-hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.rp-hr { border: 0; border-top: var(--bw-hair) solid var(--line); margin: 14px 0; }
 .rp-tablewrap { overflow-x: auto; margin: 8px 0; }
 .rp-table { border-collapse: collapse; font-size: 12.5px; }
-.rp-table th, .rp-table td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
+.rp-table th, .rp-table td { border: var(--bw-hair) solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
 .rp-table th { background: var(--glass); }
 .rp-empty { flex: 1; display: grid; place-items: center; color: var(--faint); font-size: 13px; padding: 24px; text-align: center; }
 @media (max-width: 900px) {

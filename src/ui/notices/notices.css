@@ -3,11 +3,11 @@
 .nt-wrap { position: relative; max-width: 100%; min-width: 0; display: flex; justify-content: center; }
 .nt-fallback { position: fixed; right: 18px; bottom: 18px; z-index: 45; }
 .nt-pill, .nt-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 1; }
-.nt-pill { height: 36px; max-width: 100%; padding: 0 12px; border-radius: 18px; border: 1px solid var(--ok); background: var(--glass); }
+.nt-pill { height: 36px; max-width: 100%; padding: 0 12px; border-radius: 18px; border: var(--bw) solid var(--ok); box-sizing: border-box; background: var(--glass); }
 .nt-pill.nt-needs, .nt-pill.nt-stopped { border-color: var(--line); }
 .nt-pill.nt-failed { border-color: var(--error); }
 .nt-text { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-more, .nt-hist { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 6px; border-radius: 10px; border: 1px solid var(--line); }
+.nt-more, .nt-hist { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 6px; border-radius: 10px; border: var(--bw) solid var(--line); }
 .nt-panel { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 46; width: min(420px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .nt-row { padding: 8px 10px; border-radius: 10px; border-left: 2px solid var(--ok); }
 .nt-row.nt-needs, .nt-row.nt-stopped { border-left-color: var(--line); }

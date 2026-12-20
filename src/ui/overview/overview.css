@@ -1,7 +1,7 @@
 /* V1.3.5 (R7d): Overview inbox, Activity tickers, drawer and pass/fail icons. Values follow notes/mockup/R7 Mockup.html.
    Both boxes keep their share of the height (.ov-top row); lists scroll inside. */
 .ov-count { font-size: 11.5px; font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
-  background: var(--glass2); border: 1px solid var(--line); color: var(--text); }
+  background: var(--glass2); border: var(--bw) solid var(--line); color: var(--text); }
 .ov-ibf { margin-left: auto; }
 .ov-ibf .seg button { padding: 4px 10px; font-size: 12px; }
 .ov-ilist { flex: 1; min-height: 0; overflow-y: auto; margin-top: 10px; padding-right: 4px; }
@@ -13,7 +13,7 @@
 .mhead { display: grid; grid-template-columns: 38px 1fr; gap: 4px 12px; padding: 10px 12px; cursor: pointer; outline: none; }
 .mhead:focus-visible { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4); border-radius: 12px; }
 .mic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600;
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 65%); border: 1px solid rgba(255, 255, 255, .16); }
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 65%); border: var(--bw) solid var(--line); }
 .mb { min-width: 0; }
 .ms { display: flex; gap: 10px; align-items: baseline; }
 .ms b { font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -26,7 +26,7 @@
 .mx p b { color: var(--text); font-weight: 500; }
 .ov-sugg.yes b { color: #CFE3D6; } .ov-sugg.no b { color: var(--text); }
 .ov-route { font-size: 11.5px; color: var(--faint); margin-bottom: 8px; }
-.ov-note-in { width: 100%; resize: none; font: inherit; font-size: 12.5px; color: var(--text); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; }
+.ov-note-in { width: 100%; resize: none; font: inherit; font-size: 12.5px; color: var(--text); background: rgba(0, 0, 0, .25); border: var(--bw) solid var(--line); border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; }
 .ov-msg { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .ov-msg.err { color: #F29A94; }
 .mx .acts { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
@@ -39,11 +39,11 @@
 /* Activity: two one-line tickers */
 .ov-activity { gap: 0; }
 .trow { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
-.trow + .trow { border-top: 1px solid rgba(255, 255, 255, .07); }
+.trow + .trow { border-top: var(--bw-hair) solid var(--line); }
 .tl { display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 .ov-link { background: none; border: 0; padding: 0; cursor: pointer; }
 .ov-link:hover { color: var(--text); text-decoration: underline; }
-.tk { position: relative; height: 44px; flex: none; overflow: hidden; border-radius: 11px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); cursor: pointer; transition: background .2s; }
+.tk { position: relative; height: 44px; flex: none; overflow: hidden; border-radius: 11px; background: rgba(0, 0, 0, .22); border: var(--bw) solid var(--line); cursor: pointer; transition: background .2s; }
 .tk:hover { background: rgba(0, 0, 0, .32); }
 .tline { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 12.5px; }
 .tline i, .ov-dr-row i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
@@ -66,7 +66,7 @@
 .ov-dr-btn:disabled { cursor: default; }
 
 /* pass/fail status icons (mockup sbadge) */
-.sb { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); color: var(--text); }
+.sb { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: var(--bw) solid var(--line); background: rgba(255, 255, 255, .06); color: var(--text); }
 .sb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .sb .ring { stroke-opacity: .4; }
 .sb .dt { fill: currentColor; stroke: none; animation: ov-blink 1.6s ease-in-out infinite; }
@@ -89,7 +89,7 @@
 .ov-side > * { min-height: 0; }
 .ov-turn { flex: 1 1 0; min-height: 90px; }
 /* V1.5.12-3: inside the Inbox box, above the list; the Inbox keeps its size, this part is capped and scrolls, one quiet line when empty */
-.ov-turn.ov-turn-in { flex: none; min-height: 0; max-height: 38%; display: flex; flex-direction: column; margin-top: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ov-turn.ov-turn-in { flex: none; min-height: 0; max-height: 38%; display: flex; flex-direction: column; margin-top: 8px; padding-bottom: 8px; border-bottom: var(--bw-hair) solid var(--line); }
 .ov-turn-h { margin: 0; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none; }
 .ov-turn-h .ov-turn-empty { margin: 0; font-weight: 400; font-size: 12px; color: var(--faint); }
 .ov-turn.ov-turn-in.quiet { padding-bottom: 6px; }

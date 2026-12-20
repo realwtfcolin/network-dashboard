@@ -131,6 +131,24 @@ function selfTest() {
       if (/>\s*\{[^}]*effort\}\s*</.test(src) || />\s*\{LV_LABEL\[[^}]*\}\s*</.test(src.replace(/<p[^>]*>[\s\S]*?<\/p>|<li[^>]*>[\s\S]*?<\/li>/g, ''))) f.push('effort shown as a word in ' + d + '/' + n);
     }
   } catch (e) { f.push('V1.5.16 look check failed: ' + e.message); }
+  try { // V1.5.33-5: bold borders by token: --bw >= 2px, --bw-strong >= 3px, --line alpha >= .18, no raw 1px / 1.5px borders
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
+    const st = fs.readFileSync(path.join(ui, 'styles.css'), 'utf8');
+    const px = (n) => { const m = new RegExp('--' + n + ':\\s*([\\d.]+)px').exec(st); return m ? parseFloat(m[1]) : 0; };
+    if (px('bw') < 2) f.push('--bw must be at least 2px');
+    if (px('bw-strong') < 3) f.push('--bw-strong must be at least 3px');
+    const ln = /--line:\s*rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*([\d.]+)\s*\)/.exec(st);
+    if (!ln || parseFloat(ln[1]) < 0.18) f.push('--line alpha must be at least .18');
+    for (const p of walk(ui)) {
+      css: for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+        for (const m of line.matchAll(/(?:border(?!-radius)[a-z-]*|outline):[^;}]*\b1(?:\.5)?px\b/g)) {
+          if (/var\(--bw-hair\)/.test(m[0])) continue;
+          f.push('raw 1px border in ' + path.basename(p) + ': ' + m[0].slice(0, 40)); break css;
+        }
+      }
+    }
+  } catch (e) { f.push('V1.5.33 border check failed: ' + e.message); }
   try { // V1.5.18-3: no clickable control rule sets cursor: default unless it is disabled
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
