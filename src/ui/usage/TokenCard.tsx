@@ -18,7 +18,7 @@ export function TokenCard({ colorOf }: { colorOf: (project: string) => string })
     let tm: ReturnType<typeof setTimeout> | undefined;
     const load = async () => { try { const r = (await api.usageTokens()) as Tokens | { ok: false } | null; if (r && r.ok) setT(r); } catch { /* keep the last numbers */ } };
     void load();
-    const off = onVaultChange(() => { clearTimeout(tm); tm = setTimeout(() => void load(), 3000); });
+    const off = onVaultChange(() => { clearTimeout(tm); tm = setTimeout(() => void load(), 3000); }, load);
     return () => { clearTimeout(tm); off(); };
   }, []);
   if (!t) return <div className="glass ov-card"><h2 className="ov-h2">Tokens used</h2><div className="ov-empty"><p>No token counts yet.</p></div></div>;

@@ -80,6 +80,7 @@ const CHANNELS = {
   'usage:tokens': { kind: 'invoke', owner: 'src/main-usage.js', does: 'Real token counts per day, session and project from the Claude Code session logs (read-only).' },
   'window:fullscreen': { kind: 'invoke', owner: 'src/main-window.js', does: 'Toggle full screen (new UI) and return the new state.' },
   'window:fullscreenChanged': { kind: 'event', owner: 'src/main-window.js', does: 'Full screen turned on or off (button, F11 or system).' },
+  'window:refreshKey': { kind: 'event', owner: 'src/main-window.js', does: 'F5 or Ctrl+R was pressed: the window refreshes its data in place (no reload).' },
   'usage:overview': { remote: true, kind: 'invoke', owner: 'src/main-usage.js', does: 'Usage numbers for the new Overview page: gauges, live chart and per-round bars.' },
   'overview:updates': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Finished-round notices for the new Overview inbox (minus the cleared ones).' },
   'overview:clearUpdate': { remote: true, kind: 'invoke', owner: 'src/main-overview.js', does: 'Remember one finished-round notice as cleared ("Got it").' },

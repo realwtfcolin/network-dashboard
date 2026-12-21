@@ -48,7 +48,7 @@ async function start(vault) {
     if (!fs.existsSync(index)) { result.fatal = 'dist-ui is not built (run npm run ui:build)'; clearTimeout(guardTimer); return finish(1); }
     const win = new BrowserWindow({
       width: SIZE[0], height: SIZE[1], show: false, backgroundColor: '#14121c',
-      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+      webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, offscreen: true },   // V1.5.61: offscreen so the switch animations really run (a hidden window never painted them: views stayed at opacity 0)
     });
     const wc = win.webContents;
     let errors = [];
@@ -92,7 +92,21 @@ async function start(vault) {
         }
       } catch (e) { r.ok = false; r.errors.push('check error: ' + String(e && e.message || e).slice(0, 160)); }
       for (const e of errors) { r.ok = false; r.errors.push(e); }
+      // V1.5.61: the picture must show THIS view. A safe click can navigate away (a card link), so the heading is checked first and
+      // the sidebar button pressed again when it differs; if it still differs the view is reported, never photographed as another one.
       if (SHOTS) {
+        try {
+          const head = () => js('(document.querySelector("main h1")||{}).innerText||""');
+          // the previous view must have left (the switch animation waits for it): exactly one view section, then a short settle
+          for (let i = 0; i < 20 && (await js('document.querySelectorAll("main section").length')) > 1; i++) await sleep(500);
+          await sleep(400);
+          r.dom = await js('(()=>{const m=document.querySelector("main section");const cs=m?getComputedStyle(m):null;return {sections:document.querySelectorAll("main section").length,opacity:cs?cs.opacity:null,text:m?m.innerText.trim().length:0,kids:m?m.querySelectorAll("*").length:0,h:m?m.getBoundingClientRect().height:0,alert:!!document.querySelector("main [role=alert]")};})()');
+          if ((await head()) !== view) {
+            await js(`(()=>{const b=document.querySelector('nav[aria-label=Main] button[aria-label^=${q(view)}]');if(b)b.click();})()`);
+            await sleep(1800);
+            if ((await head()) !== view) { r.ok = false; r.errors.push('the window showed "' + (await head()) + '" instead of this view'); }
+          }
+        } catch {}
         try { const img = await wc.capturePage(); const f = view.replace(/[^A-Za-z]+/g, '-') + '.png'; fs.writeFileSync(path.join(SHOTS, f), img.toPNG()); result.shots[view] = f; } catch {}
       }
       result.results.push(r);

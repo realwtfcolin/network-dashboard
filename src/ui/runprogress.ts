@@ -3,7 +3,7 @@
 // window already receives and, as a fallback for runs started elsewhere, polls `admin:state` (lock files) every 15 s.
 import { useSyncExternalStore } from 'react';
 import { api } from './api';
-import { onRunExitEvent, onRunLineEvent } from './graph/useLive';
+import { onRunExitEvent, onRunLineEvent, onRefresh } from './graph/useLive';
 import stagesMod from '../core/stages.js';
 
 // V1.5.35-2: one stepper node per stage of the run (Plan, Build, Check, UI build, Review, delegated tasks)
@@ -52,6 +52,7 @@ function wire() {
     }
   });
   onRunExitEvent((r) => { if (progress.delete(String(r.project || ''))) publish(); void poll(); });
+  onRefresh(poll);   // V1.5.61: the Refresh button re-reads the running projects too
 }
 
 async function poll() {

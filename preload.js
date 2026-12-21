@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('api', {
   overviewUpdates: () => ipcRenderer.invoke('overview:updates'),                 // V1.3.5: finished-round notices
   clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  onRefreshKey: (cb) => { ipcRenderer.on('window:refreshKey', () => cb()); },
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
   queueList: (full) => ipcRenderer.invoke('queue:list', full === true),                            // V1.4.4: Projects queue list

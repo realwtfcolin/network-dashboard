@@ -148,6 +148,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       <p>The Project Manager plans a round, the Builder builds and checks it, and the Project Manager compares the result with the definition of done, round after round, until no round is left.</p>
       <p className="g-muted">Before each round the run script makes a local git checkpoint (commit and tag, never a push).</p>
       <p className="g-muted">It stops and asks you when the definition of done is met, after 8 rounds, at the 5-hour usage stop, after 2 failed rounds in a row, when it is paused or locked, or before any push, deploy or delete. A summary goes to your Owner Inbox.</p>
+      <p className="g-muted">A round that fails is parked and handed to the Debugger once; Auto goes on with the next round and never runs the failed one again on its own.</p>
       <p className="g-muted">Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(target)]}.</p>
     </>, 'Turn on Auto run');
     if (!ok || !(await highOk(target, false)) || isRunning(target)) return;
@@ -166,8 +167,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     const max = Number((data?.config as { GT_AUTO_MAX_TASKS?: number } | undefined)?.GT_AUTO_MAX_TASKS) || 25;
     const ok = await confirm('Auto run the General tasks?', <>
       <p>Works through the {waiting} waiting task{waiting === 1 ? '' : 's'} one after another, until none are left.</p>
-      <p className="g-muted">It stops when no task is left, after {max} tasks, after 2 failed tasks in a row, at about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading), or when a task needs you. Before any push, deploy or real delete it asks you first.</p>
-      <p className="g-muted">A stuck task is parked in your Owner Inbox and the task run ends. One summary goes to your Owner Inbox. Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(p)]}.</p>
+      <p className="g-muted">It stops when no task is left, after {max} tasks, at about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading), or when Claude Code cannot run at all. Before any push, deploy or real delete it asks you first.</p>
+      <p className="g-muted">A task that fails is parked and handed to the Debugger once, and the run goes on with the next task; it is never run again on its own. One summary goes to your Owner Inbox. Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(p)]}.</p>
     </>, 'Auto run');
     if (!ok || !(await highOk(p, false)) || isRunning(p)) return;
     toast('Auto run on: General tasks run one after another');

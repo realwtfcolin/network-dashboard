@@ -91,6 +91,13 @@ for (const n of ['report-pair', 'archive-reports', 'delete-old']) {
     for (const msg of m.selfTest()) failures.push(`selfTest ${n}: ${msg}`);
   } catch (e) { failures.push(`load: ${n}: ${e.message}`); }
 }
+// V1.5.62: failures never repeat. An end-to-end simulation in a throw-away temp vault with a stub `claude` (never the real vault,
+// never a real round): a failing round and a failing task are parked once, give one Debugger line, the next item starts, nothing
+// is paused and nothing runs twice; the dashboard's own queue rules then make exactly one Debugger task from that line.
+try {
+  const fsim = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', 'failskip-selftest.mjs')).href);
+  for (const msg of await fsim.selfTest()) failures.push(`selfTest failskip: ${msg}`);
+} catch (e) { failures.push(`load: failskip-selftest: ${e.message}`); }
 // V1.0.2: every child-process call in src/ and Automation/ must pass windowsHide (or be marked `visible-window`).
 import { readFileSync } from 'node:fs';
 const AUTO = join(ROOT, '..', '..', 'Claude', 'Automation');

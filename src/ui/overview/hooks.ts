@@ -12,7 +12,7 @@ function useVaultReload(load: () => void) {
   useEffect(() => {
     load();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, DEBOUNCE_MS); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, DEBOUNCE_MS); }, load);
     return () => { clearTimeout(t); off(); };
   }, [load]);
 }

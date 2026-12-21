@@ -23,7 +23,15 @@ function wire() {
 }
 function join<T>(set: Set<T>, f: T) { wire(); set.add(f); return () => { set.delete(f); }; }
 /** V1.3.2: listen to `vault:changed` (shared listener); returns the unsubscribe. */
-export const onVaultChange = (f: () => void) => join(bus.vault, f);
+// V1.5.61: every vault listener also joins the Refresh list. `now` is the loader to run at once (no debounce); without it the
+// debounced listener itself is called. So any panel that reloads on vault changes is refreshed by the Refresh button too.
+const refreshers = new Set<{ run: () => unknown }>();
+export function onRefresh(now: () => unknown): () => void { const e = { run: now }; refreshers.add(e); return () => { refreshers.delete(e); }; }
+export const onVaultChange = (f: () => void, now?: () => unknown) => { const off = join(bus.vault, f); const offR = onRefresh(now || f); return () => { off(); offR(); }; };
+/** Runs every registered loader once; resolves when all have settled. Reads only. */
+export function runRefreshers(): Promise<PromiseSettledResult<unknown>[]> {
+  return Promise.allSettled([...refreshers].map((e) => Promise.resolve().then(() => e.run())));
+}
 
 /** V1.3.15: listen to `run:line` / `run:exit` (shared listeners); return the unsubscribe. */
 export const onRunLineEvent = (f: (m: RunLine) => void) => join(bus.line, f);
@@ -162,7 +170,7 @@ export function useLive(hooks: LiveHooks) {
     void load();
     let t: ReturnType<typeof setTimeout> | undefined;
     let lastWasLive = false;
-    const offVault = join(bus.vault, () => { clearTimeout(t); t = setTimeout(() => void load(), DEBOUNCE_MS); });
+    const offVault = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), DEBOUNCE_MS); }, load);
     const offExit = join(bus.exit, (r) => { hooksRef.current.onExit?.(r); void load(); });
     const offLive = join(bus.live, ({ locks = [] }) => {
       const live = locks.length > 0;

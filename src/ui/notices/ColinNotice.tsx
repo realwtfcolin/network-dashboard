@@ -30,7 +30,7 @@ export function ColinNotice({ onOpenInbox }: { onOpenInbox: () => void }) {
       setRows((cur) => (cur.length === next.length && cur.every((r, i) => r.key === next[i].key) ? cur : next));
     };
     void load();
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), 600); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), 600); }, load);
     return () => { alive = false; clearTimeout(t); off(); };
   }, []);
 

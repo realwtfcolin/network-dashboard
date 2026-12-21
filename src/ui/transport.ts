@@ -209,7 +209,7 @@ function makeWebApi(): DashboardApi {
     onRunLine: (cb: (m: unknown) => void) => listen('run:line', cb),
     onRunExit: (cb: (m: never) => void) => listen('run:exit', cb as (m: unknown) => void),
   };
-  const QUIET = new Set(['onFullscreenChanged', 'flash', 'saveAlert', 'saveLayout', 'savePanels', 'savePositions']);
+  const QUIET = new Set(['onFullscreenChanged', 'onRefreshKey', 'flash', 'saveAlert', 'saveLayout', 'savePanels', 'savePositions']);
   if (!token) setTimeout(signOut, 0);
   return new Proxy({} as DashboardApi, {
     get: (_t, prop) => calls[prop as keyof DashboardApi] ?? (QUIET.has(String(prop)) ? () => undefined : () => Promise.resolve(null)),

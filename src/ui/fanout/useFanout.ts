@@ -1,6 +1,7 @@
 // V1.3.9-5: live state of a parallel-workers run. Reads `fanout:status` on mount and whenever the vault watcher fires
 // (the runner rewrites Claude/notes/fan-out-status.json as workers finish); the only timer is the 1-second elapsed clock.
 import { useCallback, useEffect, useState } from 'react';
+import { onVaultChange } from '../graph/useLive';
 import { api, type FanoutStatus } from '../api';
 
 export function useFanout() {
@@ -11,7 +12,7 @@ export function useFanout() {
       if (r && r.ok) setStatus(r.status);
     } catch { /* keep the last status */ }
   }, []);
-  useEffect(() => { void reload(); api.onVaultChanged(() => { void reload(); }); }, [reload]);
+  useEffect(() => { void reload(); return onVaultChange(() => { void reload(); }, reload); }, [reload]);
   const active = !!status && (status.state === 'running' || status.state === 'merging');
   return { status, active, reload };
 }

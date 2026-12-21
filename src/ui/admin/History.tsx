@@ -57,7 +57,7 @@ function RunsAndErrors({ openReport }: { openReport: (project: string, file: str
   useEffect(() => {
     load();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, 800); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, 800); }, load);
     return () => { clearTimeout(t); off(); };
   }, [load]);
 

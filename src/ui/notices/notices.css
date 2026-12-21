@@ -1,27 +1,17 @@
-/* V1.3.13: run-end toasts and the Fix this issue pop-up. Needs-you is calm (neutral), only a real failure uses the error colour. */
-/* V1.5.24: one compact pill in the top bar (slot .app-notice); .nt-fallback keeps the old bottom-right place when there is no slot. */
-.nt-wrap { position: relative; max-width: 100%; min-width: 0; display: flex; justify-content: center; }
-.nt-fallback { position: fixed; right: 18px; bottom: 18px; z-index: 45; }
-.nt-pill, .nt-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; line-height: 1; }
-.nt-pill { height: 36px; max-width: 100%; padding: 0 12px; border-radius: 18px; border: var(--bw) solid var(--ok); box-sizing: border-box; background: var(--glass); }
-.nt-pill.nt-needs, .nt-pill.nt-stopped { border-color: var(--line); }
-.nt-pill.nt-failed { border-color: var(--error); }
-.nt-text { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-more, .nt-hist { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 2px 6px; border-radius: 10px; border: var(--bw) solid var(--line); }
-.nt-panel { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 46; width: min(420px, calc(100vw - 24px)); max-height: 60vh; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
-.nt-row { padding: 8px 10px; border-radius: 10px; border-left: 2px solid var(--ok); }
-.nt-row.nt-needs, .nt-row.nt-stopped { border-left-color: var(--line); }
-.nt-row.nt-failed { border-left-color: var(--error); }
-.nt-row.nt-old { opacity: .6; }
-.nt-ico { flex: none; color: var(--ok); display: inline-flex; }
+/* V1.3.13: run-end cards. V1.5.37: back at the bottom right (undoes the V1.5.24 top-bar pill). Needs-you is calm (neutral), only a real failure uses the error colour. */
+.nt-stack { position: fixed; right: 18px; bottom: 18px; z-index: 45; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 36px)); pointer-events: none; }
+.nt-toast { pointer-events: auto; display: flex; gap: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.4; border-left: 3px solid var(--ok); }
+.nt-toast.nt-needs, .nt-toast.nt-stopped { border-left-color: var(--line); }
+.nt-toast.nt-failed { border-left-color: var(--error); }
+.nt-ico { flex: none; margin-top: 1px; color: var(--ok); }
 .nt-needs .nt-ico, .nt-stopped .nt-ico { color: var(--muted); }
 .nt-failed .nt-ico { color: var(--error); }
 .nt-body { min-width: 0; flex: 1; }
-.nt-acts { display: flex; flex: none; gap: 12px; margin-top: 4px; }
-.nt-pill .nt-acts, .nt-row .nt-acts { margin-top: 0; }
+.nt-acts { display: flex; gap: 12px; margin-top: 4px; }
 .nt-link { font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .nt-quiet { font-weight: 400; color: var(--muted); }
 .nt-where { font-weight: 600; }
 .nt-list { margin: 6px 0 0 18px; padding: 0; list-style: disc; display: flex; flex-direction: column; gap: 4px; }
-/* Under 760px the slot is a full-width row under the top bar (see .app-notice in styles.css). */
-@media (max-width: 760px) { .nt-pill { width: 100%; } .nt-fallback { bottom: calc(90px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .nt-stack { bottom: calc(90px + env(safe-area-inset-bottom)); }
+  /* the short toast keeps the 90 px spot; the notice stack moves above it while it shows */
+  body:has(.toast) .nt-stack { bottom: calc(144px + env(safe-area-inset-bottom)); } }

@@ -92,7 +92,7 @@ export function Projects() {
     const on = selected === p.name;
     const attn = att.projects.get(p.name);   // V1.5.23: needs you or failed, not opened yet
     return (
-      <div key={p.name} className={`glass pcard${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
+      <div key={p.name} className={`glass pcard${p.running ? ' is-working' : ''}${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
         title={`Pick ${p.name} as the run dock's target`}
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}

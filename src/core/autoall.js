@@ -4,7 +4,9 @@
 // Works in Node (selfTest) and the renderer (window.AutoAll).
 (() => {
   const STOPS = ['the definition of done is met (per project)', '8 rounds per project', 'two failed rounds in a row', 'about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading)', 'before any push, deploy or real delete it asks you first'];
-  const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)/i;
+  // V1.5.62: "Claude Code could not run" (the account limit, sign-in, network; NO_RUN in Claude/Automation/parking.mjs) halts the
+  // whole Auto run the same way: nothing was parked for it, and every next step would fail for the same reason.
+  const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)|Claude Code could not run/i;
   const one = (s) => String(s || '').replace(/[|\r\n]+/g, ' ').trim();
 
   // What is waiting: queued General tasks first, then each project with pending changes or a current round.
@@ -56,7 +58,7 @@
   function summaryLine(date, st) {
     const nv = needsYou(st), list = (a) => one(a.join(', ')) || 'nothing', lb = one(st.label) || 'Auto run (everything)';
     return `- ${date} | from Builder | to Colin | finding | In short: ${lb} ended: ${nv ? 'stopped, needs you' : 'nothing left'}. ` +
-      `Title: ${lb} ended Asking you to: ${nv ? 'read what stopped or was parked, then run again' : 'test the builds and mark this done'}. ` +
+      `Title: ${lb} ended Asking you to: ${nv ? 'read what stopped or was parked; each failure went to the Debugger once and nothing repeats on its own' : 'test the builds and mark this done'}. ` +
       `Suggested decision: ${nv ? 'Decline - Something was parked or stopped; check it first.' : 'Approve - Everything waiting was done.'} ` +
       `Details: Done: ${list(st.done)}. Parked: ${list(st.parked)}. Failed: ${list(st.failed)}.${st.halt ? ' Halted: ' + one(st.halt) + '.' : ''} Each project's own Run until done summary is in the Owner Inbox too. needs Colin`;
   }
@@ -109,6 +111,13 @@
     if (!USAGE.test('Stopped: needs you: Run until done stopped: 5-hour usage is about 80%') || !USAGE.test('Run until done ask: needs you: log a usage reading (estimate)') || USAGE.test('Run until done done: the definition of done is met')) f.push('usage regex');
     st = start(pl); s = next(st, { tasks: 0, has: () => true }); after(st, s, { stopped: true });
     if (next(st, live()) !== null) f.push('stop must halt the run');
+    // V1.5.62: failures never repeat. A project is taken once per Auto run whatever its result (parked exit 3, failed exit 1),
+    // and the next project still starts; "Claude Code could not run" (the account limit) halts everything like the usage rule.
+    st = start(pl); tasks = 0; const order = [];
+    for (let q = next(st, live()); q; q = next(st, live())) { order.push(q.name); after(st, q, { code: q.name === 'A' ? 1 : 3 }); }
+    if (order.join() !== 'A,B' || !st.failed.includes('A') || !st.parked.includes('B') || endLine(st) !== 'Stopped: needs you') f.push('a failed or parked project must run once and the next must start: ' + order.join());
+    if (!USAGE.test('STOPPED: Claude Code could not run: the account limit was reached. Nothing was parked.') || USAGE.test('V9.1.1 failed at the Builder step: sent to the Debugger once.')) f.push('could-not-run line must halt, a parked failure must not');
+    if (/run again/i.test(summaryLine('2026-12-20', { done: [], parked: ['A'], failed: [], halt: '' }))) f.push('the summary must not tell Colin to run a failure again');
     st = start(pl); tasks = 0; for (let q = next(st, live()); q; q = next(st, live())) after(st, q, { code: 0 });
     if (endLine(st) !== 'Finished: nothing left') f.push('clean end line');
     const sl = summaryLine('2026-12-18', st);

@@ -140,6 +140,7 @@ export interface DashboardApi {
   usageOverview(): Promise<UsageOverviewResult | null>;
   toggleFullscreen(): Promise<boolean | null>;
   onFullscreenChanged(cb: (on: boolean) => void): void;
+  onRefreshKey(cb: () => void): void;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
   queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
@@ -171,7 +172,7 @@ declare global {
 
 // Methods that are fire-and-forget (ipcRenderer.send) or event listeners: the stub does nothing for them.
 const VOID_METHODS = new Set<keyof DashboardApi>([
-  'onVaultChanged', 'onLive', 'onRunLine', 'onRunExit', 'onFullscreenChanged',
+  'onVaultChanged', 'onLive', 'onRunLine', 'onRunExit', 'onFullscreenChanged', 'onRefreshKey',
   'flash', 'saveAlert', 'saveLayout', 'savePanels', 'savePositions',
 ]);
 

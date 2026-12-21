@@ -20,11 +20,11 @@
 .pcard-ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: var(--bw) solid var(--c); background: rgba(255,255,255,.06); }
 .pcard-ver { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--text); padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.07); border: var(--bw) solid var(--c); z-index: 1; }
 .pcard h3 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vcl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 8px; padding-top: 8px; border-top: var(--bw) solid rgba(255,255,255,.12); }
+.vcl { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: var(--sp-card-divider); padding-top: var(--sp-card-divider); border-top: var(--bw) solid rgba(255,255,255,.12); }
 .vcl-hd { font-size: 12px; font-weight: 600; }
 .vcl-tx { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vcl .pcard-open { margin-top: 4px; }
-.dbc { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: var(--bw) solid rgba(255,255,255,.12); }
+.dbc { display: flex; flex-direction: column; gap: 4px; margin-top: var(--sp-card-divider); padding-top: var(--sp-card-divider); border-top: var(--bw) solid rgba(255,255,255,.12); }
 .dbc-hd { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .dbc-n { font-size: 11px; font-weight: 600; min-width: 18px; padding: 0 5px; text-align: center; border-radius: 9px; border: var(--bw) solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); }
 .dbc-tx, .dbc-m, .dbc-t { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -78,8 +78,13 @@
 @media (prefers-reduced-motion: reduce) { .pj-sec-body, .pj-sec-hd svg { transition: none; } }
 
 /* V1.3.20: GitHub controls on a project card */
-.gh-row { position: relative; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 12px; border-top: var(--bw) solid var(--line); cursor: default; }
+.gh-row { position: relative; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: var(--sp-card-divider); border-top: var(--bw) solid var(--line); cursor: default; }
 .pcard > .gh-row { margin-top: auto; }
+/* V1.5.63: queue and GitHub row form one block pinned to the card bottom; the divider between the queue buttons and "Open on GitHub"
+   has the same space above and below it (--sp-card-divider), however tall the card is. Cards without a queue keep the GitHub row at the bottom. */
+.pcard > .pq { margin-top: auto; margin-bottom: var(--sp-card-divider); }
+.pcard > .pq ~ .gh-row { margin-top: 0; }
+.pcard > :has(+ .pq) { margin-bottom: var(--sp-card-divider); }
 .gh-r1, .gh-r2, .gh-r3 { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; }
 .gh-r1 { height: 32px; }
 .gh-r1 .gh-connect { width: 100%; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; line-height: 1; white-space: nowrap; overflow: hidden; }  /* fix: icon and label on ONE centered line (the plain .btn is a block with 10px padding, which pushed the label out of the 32px box) */

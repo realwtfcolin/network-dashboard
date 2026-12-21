@@ -12,5 +12,5 @@ export function ClaudeChip() {
   const first = progress.get(running[0]);
   const phase = first && first.seen.length ? PHASE_LABELS[estimate(first, null, Date.now()).phase] : '';
   const label = running.length > 1 ? `Claude is working · ${running.length} projects` : `Claude is working · ${running[0]}${phase ? ' · ' + phase : ''}`;
-  return <Chip className="claude-live" title={`Running now: ${running.join(', ')}`}><i className="chip-dot claude-dot" />{label}</Chip>;
+  return <Chip className="claude-live is-working" title={`Running now: ${running.join(', ')}`}><i className="chip-dot claude-dot" />{label}</Chip>;
 }

@@ -109,6 +109,14 @@ function readReport(rd, n) {
   };
 }
 
+// Pending changes that still wait to be planned: the bullets under "## New" of a project's notes/Inbox.md. V1.5.62: a note that
+// run-round.mjs marked `needs Colin (parked` (its planning step failed) stays listed there but is not waiting work, so Auto does
+// not start the project again for it (same mark as Claude/Automation/parking.mjs).
+function newNoteCount(inbox) {
+  const m = String(inbox || '').match(/## New\s*\n([\s\S]*?)(?=\n## |\s*$)/);
+  return m ? m[1].replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /^\s*-\s*\S/.test(l) && !/needs Colin \(parked/i.test(l)).length : 0;
+}
+
 function loadProjects(P) {
   let dirs = [];
   try { dirs = fs.readdirSync(P.PROJECTS, { withFileTypes: true }).filter((d) => d.isDirectory() && path.join(P.PROJECTS, d.name) !== P.BRAIN); } catch {}
@@ -120,12 +128,7 @@ function loadProjects(P) {
     if (tweaks == null) continue;
     const slug = slugOf(d.name);
     const round = (tweaks.match(/\*\*CURRENT ROUND:\s*([^*]+?)\s*\*\*/) || [, null])[1];
-    const inbox = read(path.join(dir, 'notes', 'Inbox.md'));
-    let inboxNew = 0;
-    if (inbox) {
-      const m = inbox.match(/## New\s*\n([\s\S]*?)(?=\n## |\s*$)/);
-      if (m) inboxNew = m[1].replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /^\s*-\s*\S/.test(l)).length;
-    }
+    const inboxNew = newNoteCount(read(path.join(dir, 'notes', 'Inbox.md')));
     const pauseText = read(path.join(P.AUTOMATION, `PAUSED-${slug}.txt`));
     const running = lockRunning(path.join(P.AUTOMATION, `.lock-${slug}`), CONFIG.LOCK_MAX_MS);
     let lastReport = null, lastReportInfo = null;
@@ -243,6 +246,9 @@ function selfTest() {
     if (lockRunning(path.join(d, 'missing'), 60000)) f.push('missing lock counted as running');
     fs.rmSync(d, { recursive: true, force: true });
   } catch (e) { f.push('lock test threw ' + e.message); }
+  // V1.5.62: a pending change whose planning step failed is marked parked by run-round.mjs; it is listed but never waiting work.
+  if (newNoteCount('# Inbox\r\n\r\n## New\r\n<!-- one bullet per idea -->\r\n- one\r\n- two **needs Colin (parked 2026-12-20):** Planning step failed\r\n  more of two\r\n-\r\n\r\n## Processed\r\n- old\r\n') !== 1) f.push('a parked pending change must not count as waiting');
+  if (newNoteCount('## New\n- a\n- b\n\n## Processed\n- c\n') !== 2 || newNoteCount('') !== 0 || newNoteCount('# no sections') !== 0) f.push('pending change count');
   const vault = findVault(path.resolve(__dirname, '..', '..'), null);
   if (!vault) return ['real vault not found relative to the project'];
   const d = loadVault(vault);
@@ -283,4 +289,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { findVault, loadVault, isVault, paths, selfTest, parsePriorityTable, splitSummary, askParts };
+module.exports = { findVault, loadVault, isVault, paths, selfTest, parsePriorityTable, splitSummary, askParts, newNoteCount };

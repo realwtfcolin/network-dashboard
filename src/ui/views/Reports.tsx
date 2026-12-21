@@ -40,7 +40,7 @@ export function Reports() {
   useEffect(() => {
     load();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, 500); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(load, 500); }, load);
     return () => { clearTimeout(t); off(); };
   }, [load]);
 

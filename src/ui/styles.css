@@ -10,6 +10,8 @@
 }
 
 :root {
+  /* V1.5.63: the space on each side of a card divider (above and below it are equal); used by .pq and .gh-row in projects.css */
+  --sp-card-divider: 14px;
   /* V1.5.58: task-card accents (General tasks stays neutral); keep in step with VAULT_COLOR and DEBUGGER_COLOR in tokens.ts */
   --accent-vault: #8B5CF6; --accent-vault-hover: #A07CFA; --accent-vault-tint: rgba(139, 92, 246, .14); --accent-vault-text: #BBA3FF;
   --accent-debugger: #0F8FA3; --accent-debugger-hover: #18A9BF; --accent-debugger-tint: rgba(15, 143, 163, .16); --accent-debugger-text: #5CC8D6;
@@ -22,6 +24,7 @@
   --glass2: rgba(255, 255, 255, 0.07);
   --line: rgba(255, 255, 255, 0.22);
   --bw: 2px;
+  --working: #D97757;
   --bw-strong: 3px;
   --bw-hair: 1px;
   --text: #E6E9EF;
@@ -142,13 +145,8 @@ body.reduce .seg-livedot { animation: none; }
 .badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(255, 255, 255, .9);
   color: #0B0D12; font-size: 13px; font-weight: 700; margin-left: 6px; line-height: 1; }
 
-/* V1.5.24: notice slot in the middle of the top bar. no-drag on the slot only; min-width 0 keeps the chips in place. */
 .app-head { position: relative; }
-.app-notice { flex: 1 1 0; min-width: 0; display: flex; justify-content: center; align-items: center; gap: 8px; -webkit-app-region: no-drag; }
-.app-notice:empty { -webkit-app-region: drag; }
-.toast-slot { height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 18px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 760px) { .app-notice { position: absolute; top: 100%; left: 0; right: 0; margin-top: 6px; z-index: 44; } }
-/* toast (fallback place, only when there is no top-bar slot) */
+/* V1.5.37: toast at the bottom center (notices are the .nt-stack cards at the bottom right) */
 .toast { position: fixed; left: 50%; bottom: 90px; padding: 10px 16px; font-size: 13px; z-index: 50; pointer-events: none; }
 
 /* modal */
@@ -171,3 +169,15 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], sel
 .ov-ustatus.warn span { color: #e0b44c; }
 .ov-ustatus.bad span { color: #ef6b6b; }
 .ov-ustatus .ov-est { font-style: normal; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; border: var(--bw-hair) solid currentColor; opacity: .8; }
+
+/* V1.5.61: top-bar Refresh button. The icon spins while it runs; the note fades after. */
+.refresh-wrap { display: flex; align-items: center; gap: 8px; }
+.refresh-note { font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .6s ease; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.refresh-note.on { opacity: 1; transition-duration: .15s; }
+.refresh-note.err { opacity: 1; color: #FF8A8A; }
+.refresh-btn:disabled { cursor: default; opacity: .75; }
+.refresh-btn.spin svg { animation: nd-spin .9s linear infinite; }
+@keyframes nd-spin { to { transform: rotate(360deg); } }
+
+/* V1.5.41: Claude is working. The one shared look for the top-bar chip, the running project card and the running graph node: orange border plus a soft ring. Static (no flash), so reduced motion needs nothing extra. The only box-shadow allowed in the app (see uicheck). */
+.is-working { border-color: var(--working) !important; box-shadow: 0 0 12px 1px rgba(217, 119, 87, .45), inset 0 0 10px rgba(217, 119, 87, .25); }

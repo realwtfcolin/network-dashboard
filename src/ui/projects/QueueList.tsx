@@ -15,7 +15,7 @@ export function useQueues(): { queues: Record<string, QueueInfo>; reload: () => 
   useEffect(() => {
     reload();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(reload, 500); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(reload, 500); }, reload);
     return () => { clearTimeout(t); off(); };
   }, [reload]);
   return { queues, reload };

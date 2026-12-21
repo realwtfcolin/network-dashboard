@@ -1,6 +1,7 @@
 'use strict';
 // V1.3.4: window frame helpers for the NEW UI only (ND_UI=new). The old UI window is built exactly as before.
 //  window:fullscreen          toggle full screen, return the new state.
+//  window:refreshKey         event: F5 or Ctrl+R pressed; the page refreshes its data in place.
 //  window:fullscreenChanged  event: the state changed (button, F11 or the system), so the icon follows.
 const { ipcMain } = require('electron');
 const fs = require('fs');
@@ -28,6 +29,11 @@ function attach(win) {
   win.on('leave-full-screen', send);
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
+    // V1.5.61: F5 and Ctrl+R refresh the data in place (the Refresh button), never reload the window.
+    if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && !input.alt && !input.shift && String(input.key).toLowerCase() === 'r'))) {
+      e.preventDefault();
+      if (!win.isDestroyed()) win.webContents.send('window:refreshKey');
+    }
   });
 }
 

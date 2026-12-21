@@ -68,7 +68,7 @@ export function RankTable(p: Props) {
             <div className="ub"><div className="f" style={{ width: `${((u?.pct || 0) / mx) * 100}%` }}>{parts.map(([pr, s]) => <i key={pr} style={{ flex: s, background: p.colorOf(pr) }} />)}</div></div>
             <span>{u ? `${u.pct}%` : '—'}</span>
           </div>
-          <div className="tk3">{top.map((k) => <span key={k.n}>{k.n}</span>)}</div>
+          <div className="tk3" title="The skill this role uses most"><em>Top skill</em>{top.slice(0, 1).map((k) => <span key={k.n}>{k.n}</span>)}{!top.length && <span>—</span>}</div>
           {suggestBtn(id)}
           {p.sel === id && (
             <div className="more" onClick={(e) => e.stopPropagation()}>
@@ -120,13 +120,13 @@ export function RankTable(p: Props) {
         <div className="br-tabs"><Segmented<Tab> ariaLabel="Table" value={p.tab} onChange={p.onTab}
           options={[{ value: 'roles', label: `Roles (${p.roles.length})` }, { value: 'skills', label: `Skills (${p.skills.length})` }]} /></div>
         <input data-qa="safe" value={p.q} onChange={(e) => p.onQ(e.target.value)} placeholder="Search" autoComplete="off" aria-label="Search roles and skills" />
-        <span className="hint">Click a row or a node to link them.</span>
+        <span className="hint hide-narrow">Click a row or a node to link them.</span>
         <span className="est" title="From the cost and Skill: lines of this week's Round Reports, and the Usage Log">
           {hasUsage ? `Estimates from ${U!.reports} report${U!.reports === 1 ? '' : 's'} this week${U!.weekly != null ? ` · week ${U!.weekly}% used` : ''}` : 'Usage estimates'}
         </span>
       </div>
       {!hasUsage && <div className="br-empty">No finished round this week yet, so there is no usage to rank. The numbers fill in after the next round report.</div>}
-      {p.tab === 'roles' && <div className="br-head"><span /><span /><span>Role</span><span>Usage this week (est.)</span><span>Top skills</span><span /></div>}
+      {p.tab === 'roles' && <div className="br-head"><span /><span /><span>Role</span><span>Usage this week (est.)</span><span>Top skill</span><span /></div>}
       {p.tab === 'skills' && <div className="br-head"><span /><span /><span>Skill</span><span>Runs this week</span><span>Most used by</span><span /></div>}
       <div className="br-body" ref={body}>{rows}</div>
     </div>

@@ -1,7 +1,9 @@
 // V1.5.15: Auto run for the General tasks in the new UI. A module-level singleton (not component state), so switching
 // between the Graph and Projects views never kills the loop. It repeats the existing one-task run (run:start with
 // project 'General tasks', no untilDone) and decides after each task with the pure rules in src/core/gtauto.js
-// (no tasks left, task cap, 2 failed in a row, exit 3 = needs you, usage line, Stop). Same as src/renderer/gtautoui.js.
+// (no tasks left, task cap, usage line, Stop). Same as src/renderer/gtautoui.js. V1.5.62 failures never repeat: exit 3 = the
+// task failed, was parked and went to the Debugger once, so the loop goes on; any other bad ending (exit 1: Claude Code could
+// not run, or the task could not be parked) left it in the queue, so the loop stops instead of taking the same task again.
 import { useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { onRunExitEvent, onRunLineEvent } from '../graph/useLive';
@@ -9,7 +11,8 @@ import gtAutoMod from '../../core/gtauto.js';
 
 export const GT_NAME = 'General tasks';
 // The run script prints one of these when the 5-hour usage rule stops it (the limit itself, MAX_FIVE, lives in the run script).
-const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)/i;
+// V1.5.62: "Claude Code could not run" (account limit, sign-in, network) halts the loop the same way; nothing was parked for it.
+const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage reading)|Claude Code could not run/i;
 
 interface GtState { total: number; cap: number; runs: number; fails: number; done: number; parked: string[]; failed: string[]; halt: string }
 export interface GtAutoApi {
@@ -93,10 +96,11 @@ export function selfTest(): string[] {
   s = GtAuto.start(40, 25); w = 40; n = 0;
   while (GtAuto.next(s, w)) { GtAuto.after(s, { code: 0 }); w--; n++; }
   if (n !== 25 || !GtAuto.capLine(s, w)) f.push('cap');
-  s = GtAuto.start(5, 25); GtAuto.after(s, { code: 1 }); GtAuto.after(s, { code: 1 });
-  if (GtAuto.next(s, 5)) f.push('2 failures');
-  s = GtAuto.start(5, 25); GtAuto.after(s, { code: 3 });
-  if (!GtAuto.next(s, 4) || !s.parked.length) f.push('exit 3 parks and goes on');
+  s = GtAuto.start(5, 25); GtAuto.after(s, { code: 1 });
+  if (GtAuto.next(s, 5)) f.push('an unparked failure (exit 1) must stop the loop at once, or the same task would run again');
+  s = GtAuto.start(5, 25); GtAuto.after(s, { code: 3 }); GtAuto.after(s, { code: 3 });
+  if (!GtAuto.next(s, 3) || !s.parked.length) f.push('exit 3 parks and goes on, also twice in a row');
+  if (!USAGE.test('STOPPED: Claude Code could not run: the account limit was reached.')) f.push('could-not-run line must halt');
   s = GtAuto.start(5, 25); GtAuto.after(s, { code: 0, usage: true, usageText: 'x' });
   if (GtAuto.next(s, 5) || !/^usage/.test(s.halt)) f.push('usage');
   if (!USAGE.test('Run until done (stopped: 5-hour usage 91%)')) f.push('usage regex');

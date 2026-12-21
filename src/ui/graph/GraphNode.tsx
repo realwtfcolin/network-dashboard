@@ -50,7 +50,7 @@ export const GraphNode = memo(function GraphNode({ n, work, dim, sel, ripple, pr
       onPointerLeave={() => onHover(null)}
       onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(n.id); } }}
     >
-      <span className="gnode-ring" style={{ width: d + 8, height: d + 8, left: -n.r - 4, top: -n.r - 4 }} />
+      <span className={`gnode-ring${work ? ' is-working' : ''}`} style={{ width: d + 8, height: d + 8, left: -n.r - 4, top: -n.r - 4 }} />
       {progress !== undefined && <span className="gnode-prog" style={{ width: d + 14, height: d + 14, left: -n.r - 7, top: -n.r - 7, '--p': `${Math.round(progress * 360)}deg`, '--fo': '#FF9F43' } as CSSProperties} role="progressbar" aria-label="Worker progress" aria-valuenow={Math.round(progress * 100)} />}
       <div ref={face} className="gnode-face" style={box} />
       {ripple && !reduce && <span key={ripple} className="gnode-ripple" style={box} />}

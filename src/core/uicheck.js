@@ -107,7 +107,8 @@ function selfTest() {
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
     for (const p of walk(ui)) {
-      const css = fs.readFileSync(p, 'utf8'), name = path.basename(p);
+      // V1.5.41: the one shared .is-working rule in styles.css may hold the orange box-shadow; everywhere else stays shadow-free.
+      const css = fs.readFileSync(p, 'utf8').replace(/(^|\n)\.is-working\s*\{[^}]*\}/g, ''), name = path.basename(p);
       if (/glow|--dg\b|text-shadow|drop-shadow|var\(--g\)/.test(css)) f.push('glow left in ' + name);
       for (const m of css.matchAll(/box-shadow:\s*([^;}]+)/g)) {
         for (const part of m[1].split(/,(?![^()]*\))/)) {
@@ -116,6 +117,11 @@ function selfTest() {
           if (blur > 0 && !black) f.push('colored box-shadow with blur in ' + name + ': ' + part.trim().slice(0, 40));
         }
       }
+    }
+    const shared = fs.readFileSync(path.join(ui, 'styles.css'), 'utf8'); // V1.5.41-3: the working look is one token plus one class used in three places
+    if (!/--working:\s*#/.test(shared) || !/(^|\n)\.is-working\s*\{[^}]*box-shadow/.test(shared)) f.push('--working token or the shared .is-working rule is missing in styles.css');
+    for (const [rel, what] of [['components/ClaudeChip.tsx', 'the top-bar chip'], ['views/Projects.tsx', 'the project card'], ['graph/GraphNode.tsx', 'the graph node']]) {
+      if (!/is-working/.test(fs.readFileSync(path.join(ui, rel), 'utf8'))) f.push('.is-working is not used by ' + what);
     }
     const tok = fs.readFileSync(path.join(ui, 'tokens.ts'), 'utf8');
     if (/glow/.test(tok)) f.push('tokens.ts still has glow');
@@ -286,21 +292,18 @@ function selfTest() {
     if (!/file: info\.name/.test(rd('projects', 'model.ts'))) f.push('model.ts: reportOf must carry the report file name');
     if (!/readReport[\s\S]{0,400}name: n,/.test(fs.readFileSync(path.join(__dirname, 'vault.js'), 'utf8'))) f.push('vault.js: lastReportInfo must carry the report file name');
   } catch (e) { f.push('report attention check failed: ' + e.message); }
-  try { // V1.5.24: notices and toasts live in the top-bar slot; no stylesheet pins .nt-stack or .toast to the bottom except the fallback
+  try { // V1.5.37: notices are cards at the bottom right, short toasts at the bottom center; nothing in the top bar
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
     const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
-    const walkCss = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (e.name === 'node_modules' ? [] : walkCss(path.join(d, e.name))) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []);
-    for (const p of walkCss(ui)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-      const sel = m[1].trim().replace(/^\/\*[\s\S]*?\*\/\s*/, '');
-      if (/(^|[\s,])\.(nt-stack|toast)(\s|,|$)/.test(sel) && /position:\s*fixed/.test(m[2]) && /bottom:/.test(m[2]) && !/^\.toast$/.test(sel))
-        f.push('notices: ' + path.basename(p) + ' pins ' + sel + ' at the bottom (only the plain .toast fallback may)');
-    }
-    const nt = rd('notices', 'RunNotices.tsx'), app = rd('App.tsx'), toast = rd('components', 'Toast.tsx');
-    if (!/<NoticeSlot \/>/.test(app) || !/NoticeSlotContext\.Provider/.test(app)) f.push('App: the top-bar notice slot is missing');
-    if (!/<InSlot>/.test(nt) || !/<InSlot>/.test(toast)) f.push('notices: RunNotices and Toast must render through InSlot');
-    if (!/role=\{top\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
-    if (!/\.app-notice[^{]*\{[^}]*no-drag/.test(rd('styles.css'))) f.push('styles.css: .app-notice must be no-drag');
-    if (!/\.nt-pill\s*\{[^}]*height:\s*36px/.test(rd('notices', 'notices.css'))) f.push('notices.css: the pill must be 36px high');
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(path.join(d, e.name))) : /\.(css|tsx?)$/.test(e.name) ? [path.join(d, e.name)] : []);
+    for (const p of walk(ui)) if (!/slot\.tsx$/.test(p) && /app-notice|NoticeSlot|InSlot/.test(fs.readFileSync(p, 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''))) f.push('notices: ' + path.basename(p) + ' still uses the top-bar notice slot');
+    const stack = (rd('notices', 'notices.css').match(/\.nt-stack\s*\{([^}]*)\}/) || [])[1] || '';
+    if (!/position:\s*fixed/.test(stack) || !/right:/.test(stack) || !/bottom:/.test(stack)) f.push('notices.css: .nt-stack must be position: fixed with right and bottom');
+    const nt = rd('notices', 'RunNotices.tsx'), app = rd('App.tsx');
+    if (!/className="nt-stack"/.test(nt)) f.push('notices: RunNotices must render the .nt-stack card stack');
+    if (!/role=\{n\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
+    if (!/Live<\/span>\s*<div className="flex-1" \/>/.test(app)) f.push('App: the spacer between Live and the Claude chip is missing');
+    if (!/\.toast\s*\{[^}]*position:\s*fixed[^}]*bottom:/.test(rd('styles.css'))) f.push('styles.css: .toast must be fixed at the bottom');
     if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
   } catch (e) { f.push('notice slot check failed: ' + e.message); }
   try { // V1.5.34: the sidebar Reports tab is now the owner Inbox; reports live in Admin > History (inboxModel.ts selfTest runs in the UI harness)
@@ -348,11 +351,25 @@ function selfTest() {
       if (!/pcard-hd/.test(shell) || !/pcard-ic/.test(shell) || !/pcard-st/.test(shell) || !/<dl>/.test(shell) || !/pcard-bar five/.test(shell) || /GitRow|QueueList/.test(shell)) f.push('CardShell: needs the avatar, status line, stat rows and both usage bars, and no GitHub row or queue');
       if (!/<CardShell/.test(card) || !/<CardShell/.test(vcl)) f.push('The Debugger and Nightly vault check cards must use CardShell');
       if (!/slice\(0, 3\)/.test(card) || !/and \{n - 3\} more/.test(card) || !/dbc-all/.test(card)) f.push('Debugger card: first three rows, then `and N more` opening the full list in a pop-up');
+      // V1.5.58: task-card accents live in the tokens and the shared shell, never as one-off styling on a card
+      const tok = rd('tokens.ts'), css = rd('styles.css');
+      if (!/VAULT_COLOR/.test(tok) || !/DEBUGGER_COLOR/.test(tok) || !/--accent-vault:/.test(css) || !/--accent-debugger:/.test(css) || !/--accent-vault-hover:/.test(css) || !/--accent-debugger-hover:/.test(css)) f.push('accent tokens for the Nightly vault check and the Debugger must exist (tokens.ts and styles.css)');
+      if (!/accent = NEUTRAL_COLOR/.test(shell) || !/accent=\{VAULT_COLOR\}/.test(vcl) || !/accent=\{DEBUGGER_COLOR\}/.test(card)) f.push('CardShell takes an accent (neutral by default); the vault card is violet and the Debugger card aqua');
+      if (/style=\{\{[^}]*(#[0-9a-f]{3,6}|rgb)/i.test(vcl + card)) f.push('the task cards must not set colours inline');
       const tk = require('fs').readFileSync(require('path').join(__dirname, 'tasks.js'), 'utf8'), md = rd('projects', 'model.ts');
       if (!/ownWaiting/.test(tk) || !/p\.ownWaiting \?\? p\.waiting/.test(md)) f.push('General tasks must count only its own tasks (ownWaiting), not the Debugger or vault check tasks');
     }
     if (!/debugcard:start/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'main-tasks.js'), 'utf8')) || !/queued/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'main-tasks.js'), 'utf8'))) f.push('main-tasks: debugcard:start must never queue a second task for the same row');
   } catch (e) { f.push('debugger card check failed: ' + e.message); }
+  try { // V1.5.61: one shared Refresh (button, F5, Ctrl+R) that only reads and reloads data in place
+    const fs3 = require('fs'), p3 = require('path'), ui = (...x) => fs3.readFileSync(p3.join(__dirname, '..', 'ui', ...x), 'utf8');
+    const rf = ui('refresh.ts'), btn = ui('components', 'RefreshButton.tsx'), app = ui('App.tsx'), live = ui('graph', 'useLive.ts');
+    if (!/export function refreshAll/.test(rf) || !/runRefreshers/.test(rf) || /location\.reload|window\.location/.test(rf + btn)) f.push('Refresh: one refreshAll() that re-runs the loaders; it must never reload the window');
+    if (!/<RefreshButton/.test(app) || !/disabled=\{busy\}/.test(btn) || !/F5/.test(btn) || !/aria-label="Refresh"/.test(btn)) f.push('Refresh: the top bar needs the Refresh button (disabled while it runs, F5 and Ctrl+R)');
+    if (!/export function runRefreshers/.test(live) || !/offR = onRefresh\(now \|\| f\)/.test(live)) f.push('Refresh: onVaultChange must register every vault listener with the refresh list');
+    const win = fs3.readFileSync(p3.join(__dirname, '..', 'main-window.js'), 'utf8');
+    if (!/window:refreshKey/.test(win) || !/F5/.test(win)) f.push('main-window: F5 and Ctrl+R must send window:refreshKey instead of reloading');
+  } catch (e) { f.push('refresh check failed: ' + e.message); }
   try { // V1.5.59-5: the nightly pass runs three steps in order, skips on a run, Stop or pause file, and never edits, commits or deletes
     for (const m of require('./nightlypass').selfTest()) f.push('nightlypass: ' + m);
     const fs = require('fs'), path = require('path'), file = path.join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation', 'ui-check.mjs');

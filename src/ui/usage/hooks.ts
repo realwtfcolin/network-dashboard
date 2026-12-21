@@ -17,7 +17,7 @@ export function useUsage() {
   useEffect(() => {
     void load();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), 300); });
+    const off = onVaultChange(() => { clearTimeout(t); t = setTimeout(() => void load(), 300); }, load);
     // V1.5.40: also every 30 s and when a run ends, so a changed usage-live.json never waits for a vault event.
     const tick = setInterval(() => void load(), 30000);
     const offExit = onRunExitEvent(() => void load());

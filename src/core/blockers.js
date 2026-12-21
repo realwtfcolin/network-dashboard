@@ -37,7 +37,9 @@ function list(input) {
         resolve: { action: 'delete', file: f.name, text: `Delete ${f.name} in Claude/Automation so ${p.name} can run again` }, fix: '' });
     }
     const r = p.lastReportInfo;
-    if (r && r.problem && /build/i.test(r.result || '') && /fail|error|did not pass|broke/i.test(r.result || ''))
+    // V1.5.62: a failed round already went to the Debugger once from the run itself (one Handoffs line, shown on the Debugger card);
+    // listing it here too would offer "Send to Debugger" a second time for the same failure.
+    if (r && r.problem && /build/i.test(r.result || '') && /fail|error|did not pass|broke/i.test(r.result || '') && !/(went|sent|handed) to the Debugger/i.test(r.result || ''))
       add({ id: `failed-build:${p.slug}:${hash(r.name)}`, kind: 'failed-build', project: p.name, slug: p.slug, why: `The build failed in ${r.round || 'the last round'}`,
         reasonText: one(r.result), file: r.name || '', round: r.round || round, since: r.date ? `${r.date} ${r.time || ''}`.trim() : '', resolve: null, fix: 'Send it to the Debugger, or fix the build yourself and run the round again.' });
   }
@@ -109,6 +111,9 @@ function selfTest() {
   if (k('permission')[0].resolve !== null || !/Bash\(npm run ui:build\)/.test(k('permission')[0].fix)) f.push('permission: no resolve, exact setting shown');
   if (!k('pause')[0].resolve || k('pause')[0].resolve.file !== 'PAUSED-Proj.txt') f.push('pause resolve names its file');
   if (list({ projects: [P()], files, handled: [{ id: k('pause')[0].id }] }).some((b) => b.kind === 'pause')) f.push('handled blocker still listed');
+  // V1.5.62: a failed build that the run already sent to the Debugger (one Handoffs line) is not a second blocker to send again.
+  const sent = { ...rep, result: 'NEEDS YOU. Stopped: needs you. 1 round or step failed and went to the Debugger; nothing is run again on its own. The build check failed.' };
+  if (list({ projects: [P({ lastReportInfo: sent })], files: [] }).some((b) => b.kind === 'failed-build')) f.push('a failure that went to the Debugger must not be listed again as a failed build');
   // checkRemove: only this project's PAUSED-/STOP- file, inside the folder, never while running
   if (!checkRemove('PAUSED-Proj.txt', 'Proj', dir, false).ok || !checkRemove('STOP-Proj.txt', 'Proj', dir, false).ok) f.push('own pause/stop file refused');
   for (const bad of ['.lock-Proj', '../PAUSED-Proj.txt', 'sub/PAUSED-Proj.txt', 'sub\\PAUSED-Proj.txt', 'PAUSED-Other.txt', 'notes.txt', '', 'PAUSED-Proj.txt.bak'])

@@ -16,7 +16,6 @@ import { InboxView } from './inbox/InboxView';
 import { useInbox } from './inbox/useInbox';
 import { SelectionProvider } from './selection';
 import { RunNotices } from './notices/RunNotices';
-import { NoticeSlot, NoticeSlotContext } from './notices/slot';
 import { ColinNotice } from './notices/ColinNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
@@ -25,6 +24,7 @@ import { springs } from './tokens';
 import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/ConnectionStatus';
 import { BeepToggle } from './remote/TabNotice';
 import { SoundMute } from './soundUi';
+import { RefreshButton } from './components/RefreshButton';
 import { useLive } from './graph/useLive';
 import { registerNav } from './nav';
 import { attentionOf, badgeText, useSeen } from './projects/attention';
@@ -89,7 +89,6 @@ export default function App() {
   const [view, setView] = useState<View>('Overview');
   const { reduce, setReduce } = useMotionPrefs();
   const isFull = useIsFull();
-  const [slotEl, setSlotEl] = useState<HTMLElement | null>(null);   // V1.5.24: the top-bar notice slot
   useEffect(() => { registerNav((v) => setView(v as View)); return () => registerNav(null); }, []);
   // V1.5.23: sidebar dots from the existing live data: reports that need you (not opened yet) and Owner Inbox decisions.
   const { data } = useLive({});
@@ -102,7 +101,7 @@ export default function App() {
     return undefined;
   };
   return (
-    <NoticeSlotContext.Provider value={{ el: slotEl, setEl: setSlotEl }}>
+    <>
     <div className="app-shell relative z-[1] grid h-full grid-cols-[72px_1fr]">
       <nav className="nav glass" aria-label="Main">
         <div className="logo">ND</div>
@@ -120,12 +119,13 @@ export default function App() {
         <header className="app-head flex h-11 items-center gap-[14px]" style={{ ...DRAG, paddingRight: isFull ? 0 : 132 }}>
           <h1 className="text-[17px] font-semibold tracking-[.2px]">{view}</h1>
           <span className="live hide-phone"><i className="live-dot" />Live</span>
-          <NoticeSlot />
+          <div className="flex-1" />
           <div className="hide-phone" style={NO_DRAG}>
             <ClaudeChip />
           </div>
           <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
           <SoundMute />
+          <RefreshButton />
           {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}
           {isRemote && <div style={NO_DRAG} className="flex items-center gap-2"><ConnectionChip /><BeepToggle /><SignOutButton /></div>}
         </header>
@@ -153,6 +153,6 @@ export default function App() {
       <RunNotices />
       <ColinNotice onOpenInbox={() => setView('Inbox')} />
     </div>
-    </NoticeSlotContext.Provider>
+    </>
   );
 }

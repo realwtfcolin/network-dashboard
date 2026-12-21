@@ -7,6 +7,7 @@ import { api, isRemote } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { ConnectGithub } from './ConnectGithub';
+import { onRefresh } from '../graph/useLive';
 import type { PProject } from './model';
 
 export interface GitLimits { aheadRed: number; changedRed: number }
@@ -45,6 +46,15 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
     return () => { clearInterval(t); window.removeEventListener('focus', f); };
   }, [dir, readChanged]);
   useEffect(() => { if (wasBusy.current && !busy) void readChanged(); wasBusy.current = busy; }, [busy, readChanged]);
+  // V1.5.61: the top-bar Refresh re-reads this card's GitHub state and changed-file count (read only; no commit or push).
+  useEffect(() => {
+    if (!dir || isRemote) return;
+    return onRefresh(async () => {
+      const r = (await api.ghRefresh(dir)) as Res | null;
+      if (r && r.ok && r.gh) setGh(r.gh);
+      await readChanged();
+    });
+  }, [dir, readChanged]);
 
   // V1.5.52: General tasks and other cards without a project folder are never on GitHub: no row at all.
   if (isRemote || !dir || p.general) return null;
