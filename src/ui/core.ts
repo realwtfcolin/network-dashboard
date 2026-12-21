@@ -23,7 +23,13 @@ export interface PhysicsApi {
 export interface DensityApi { densityFor(level: unknown): { count: number; speed: number } }
 export interface LoadApi { loadLevel(n: number): { count: number; level: string; label: string; fill: number } }
 export interface LayoutApi { GRAPH_MIN: number }
-export interface TidyApi { tidyLayout(nodes: unknown[], g: unknown, edges: unknown[]): Record<string, { x: number; y: number }> }
+/** V1.5.69: a soft backdrop of the Graph (id 'tasks' | 'projects') in world units. */
+export interface GraphArea { id: string; title: string; x: number; y: number; w: number; h: number }
+export interface TidyApi {
+  tidyLayout(nodes: unknown[], g: unknown, edges: unknown[]): Record<string, { x: number; y: number }>;
+  tidyAreas(nodes: unknown[]): GraphArea[];
+  fitCam(ns: { x: number; y: number; r: number }[], W: number, H: number, areas?: GraphArea[]): { k: number; tx: number; ty: number };
+}
 export interface GateCheck { id: string; label: string; level: string; text: string }
 export interface GateApi {
   gate(checks: GateCheck[] | null, done: boolean): { unlocked: boolean; line: string; failed: GateCheck[] };

@@ -95,3 +95,21 @@
   .ib-actions { position: sticky; bottom: 0; background: var(--surface2); flex-wrap: nowrap; overflow-x: auto; }
   .ib-actions .btn { flex: none; }
 }
+/* V1.5.84: right-click menu, folders in the sidebar, Deleted section, drag target */
+.ctx { position: fixed; z-index: 90; min-width: 190px; max-width: 300px; padding: 6px; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.ctx-it { text-align: left; font: inherit; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-it:hover:not(:disabled), .ctx-it.cur { background: rgba(255,255,255,.1); }
+.ctx-it:disabled { color: var(--faint); cursor: default; }
+.ctx-it.danger { color: var(--bad, #f87171); }
+.ctx-head { padding: 4px 10px 2px; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .05em; }
+.ctx-sep { border: 0; border-top: var(--bw-hair) solid rgba(255,255,255,.12); margin: 4px 2px; width: auto; }
+.ib-folder.drop { background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 2px var(--accent, rgba(255,255,255,.5)); }
+.ib-folder.new { color: var(--muted); font-size: 12px; }
+.ib-fsep { border: 0; border-top: var(--bw-hair) solid rgba(255,255,255,.12); margin: 6px 4px; width: auto; }
+.ib-row[draggable="true"] { cursor: default; }
+.ib-field { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--text); background: rgba(0,0,0,.25); border: var(--bw-hair) solid rgba(255,255,255,.25); border-radius: var(--r-pill); padding: 7px 12px; margin: 6px 0 14px; }
+.ib-warn { color: var(--warn); }
+.ib-purge-list { margin: 8px 0 14px; padding-left: 18px; max-height: 160px; overflow: auto; font-size: 13px; color: var(--muted); }
+/* V1.5.84: with Delete (and Restore / Delete forever) the toolbar can be wider than a narrow list: it wraps instead of cutting off */
+.ib-tools { flex-wrap: wrap; row-gap: 6px; }
+.ib-search { flex: 1 1 160px; min-width: 120px; }

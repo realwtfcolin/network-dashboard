@@ -11,6 +11,9 @@
               linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 44px 44px; }
 .g-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .g-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+/* V1.5.69: the soft Tasks (bottom left) and Projects (bottom right) areas behind the nodes; tokens only, no extra effects */
+.g-area { position: absolute; box-sizing: border-box; background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-stage); pointer-events: none; }
+.g-area > span { position: absolute; left: 16px; top: 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* edges and pulses */
 /* V1.5.25: calm edges: thin and dim at rest, brighter only for the hovered or selected node */
@@ -31,6 +34,7 @@
 .gnode-face svg { opacity: .95; pointer-events: none; }
 .gnode:hover .gnode-face, .gnode:focus-visible .gnode-face { transform: scale(1.07); }
 .gnode-ring { position: absolute; border-radius: 50%; border: var(--bw) solid rgba(255, 255, 255, .22); pointer-events: none; transition: border-color .5s; }
+.gnode-hl { position: absolute; border-radius: 50%; pointer-events: none; border: var(--bw-strong) solid; box-sizing: border-box; }   /* V1.5.57-5: the role working now */
 .gnode-prog { position: absolute; border-radius: 50%; pointer-events: none; background: conic-gradient(var(--fo) var(--p), rgba(255, 255, 255, .08) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); transition: background .4s; }
 .gnode.proj .gnode-ring { border: var(--bw) solid var(--c); opacity: .55; }
 .gnode.proj .gnode-face { background: radial-gradient(circle at 32% 28%, var(--t), rgba(255, 255, 255, .04) 70%); }
@@ -124,7 +128,66 @@ body.reduce .gnode-ripple { display: none; }
 /* V1.5.13: tablet widths (window 760 to 1100 px): the legend moves to the top right, away from the dock */
 @media (min-width: 760px) and (max-width: 1100px) {
   .g-now { width: 290px; }
-  .g-legend { top: 18px; right: 18px; left: auto; bottom: auto; max-width: calc(100% - 344px); min-width: 0; }
+  .g-legend { top: 18px; right: 18px; left: auto; bottom: auto; max-width: calc(100% - 370px); min-width: 0; }
+}
+
+/* V1.5.57-4: the status box (sketch notes/mockup/V1.5.57-1 + QA notes). Existing tokens and border widths, no shadow effects, no orange border. */
+.g-now.sb { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-panel, 16px); padding: 14px 16px; gap: 10px; max-width: calc(100vw - 32px); font-variant-numeric: tabular-nums; }
+.g-now.sb > * { min-width: 0; }
+.g-now.sb.sb-waiting { border-width: var(--bw-strong); border-color: var(--p-amber); }
+.g-now.sb.sb-failed { border-width: var(--bw-strong); border-color: var(--error); }
+@media (min-width: 760px) { .g-now.sb { width: 316px; padding: 12px 14px; gap: 8px; } }
+@media (min-width: 1200px) { .g-now.sb { width: 360px; padding: 14px 16px; gap: 10px; } }
+@media (min-width: 1600px) { .g-now.sb { width: 400px; } }
+.sb-hdr { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sb-round { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-t { color: var(--muted); font-weight: 500; }
+.sb-badge { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--r-pill, 8px); border: var(--bw) solid currentColor; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.sb-badge.b-idle { color: var(--muted); } .sb-badge.b-running { color: var(--p-cyan); } .sb-badge.b-waiting { color: var(--p-amber); }
+.sb-badge.b-failed { color: var(--error); } .sb-badge.b-done { color: var(--ok); }
+.sb-spin { animation: sb-spin 1.2s linear infinite; }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sb-spin { animation: none; } }
+.sb-lbl { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.sb-prog { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sb-stp { font-weight: 600; white-space: nowrap; flex: none; }
+.sb-seg { display: flex; gap: 2px; flex: 1; min-width: 0; }
+.sb-seg i { flex: 1; min-width: 4px; height: 8px; border-radius: 3px; border: var(--bw-hair) solid var(--line); background: transparent; position: relative; }
+.sb-seg i.k-done { background: var(--ok); border-color: var(--ok); }
+.sb-seg i.k-current { background: var(--p-cyan); border-color: var(--p-cyan); }
+.sb-seg i.k-wait { background: var(--p-amber); border-color: var(--p-amber); }
+.sb-seg i.k-failed { background: var(--error); border-color: var(--error); }
+.sb-seg i.k-failed::after { content: '×'; position: absolute; inset: -4px 0 0; font-size: 10px; line-height: 1; text-align: center; color: #170b0a; font-style: normal; }
+.sb-seg i.k-next { border: var(--bw-hair) dashed var(--muted); }
+.sb-thin { flex: 1; height: 6px; border-radius: 3px; background: var(--glass2, rgba(255,255,255,.07)); overflow: hidden; }
+.sb-thin i { display: block; height: 100%; background: var(--p-cyan); }
+.sb-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-muted { color: var(--muted); }
+.sb-who { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; min-width: 0; }
+.sb-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sb-role { font-weight: 600; flex: none; }
+.sb-sk { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sb-ny { border: var(--bw-strong) solid var(--p-amber); border-radius: var(--r-btn, 10px); padding: 8px 10px; display: flex; align-items: center; gap: 10px; background: rgba(255,170,43,.06); }
+.sb-ny.err { border-color: var(--error); background: rgba(184,131,128,.07); }
+.sb-nytxt { flex: 1; min-width: 0; }
+.sb-nytxt b { display: block; font-size: 12px; color: var(--p-amber); }
+.sb-ny.err .sb-nytxt b { color: var(--error); }
+.sb-nytxt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.sb-btn { flex: none; height: 32px; padding: 0 12px; border-radius: var(--r-btn, 10px); border: var(--bw) solid var(--line); background: var(--surface2); color: var(--text); font: 600 12px var(--font-ui, inherit); cursor: pointer; white-space: nowrap; }
+.sb-ny:not(.err) .sb-btn { border-color: var(--p-amber); color: var(--p-amber); background: transparent; }
+.sb-btn:hover { border-color: var(--text); }
+.sb-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: var(--bw-hair) solid var(--line); padding-top: 8px; min-width: 0; }
+.sb-meta > * { flex: none; } .sb-meta .sb-model { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sb-idle-main { color: var(--text); }
+.sb-runrow { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.sb-q { flex: 1 1 120px; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 760px) and (max-width: 1199px) { .sb-meta { font-size: 11px; } .sb-round { font-size: 13px; min-width: 12ch; } .sb-hdr { flex-wrap: wrap-reverse; } }
+@media (max-width: 759px) {
+  .g-now.sb { gap: 8px; }
+  .g-now.sb.open .sb-round { white-space: normal; }
+  .sb-btn, .sb-run { min-height: 44px; min-width: 44px; }
+  .sb-ny { flex-direction: column; align-items: stretch; }
+  .sb-runrow > span:last-child, .sb-runrow .sb-run { width: 100%; }
 }
 
 /* confirm pop-up text */

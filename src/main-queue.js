@@ -12,6 +12,8 @@ const { loadVault } = require('./services/vaultstore');
 const { roundTitle } = require('./core/titles');
 const { detailOf, statusOf } = require('./core/queuedetail');
 const { planRounds } = require('./core/roundplan');
+const QO = require('./core/queueorder');
+const { rewrite } = require('./services/safewrite');
 
 const MAX_ROWS = 3;
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
@@ -38,7 +40,7 @@ function queueOf(text, tags, pending, full) {
     const isFirstOther = !isCurrent && other++ === 0;
     return { ...base, summary: d.summary, priority: d.priority, itemsTotal: d.total, status: statusOf({ parked: d.parked, needsColin: d.needsColin, isCurrent, isFirstOther }) };
   });
-  return { current: isNone(current) ? 'none' : current, rows, total: all.length };
+  return { current: isNone(current) ? 'none' : current, rows, total: all.length, ...(full ? { parked: QO.parkedOf(text, tags, all.map((r) => r.id)).map((r) => ({ id: r.id, title: roundTitle(text, r.id), parked: r.parked, reason: r.reason })) } : {}) };   // V1.5.83: rounds with only parked items sit in their own section at the bottom
 }
 
 function register(getVault, notifyChanged) {
@@ -53,6 +55,40 @@ function register(getVault, notifyChanged) {
         try { items[p.name] = queueOf(fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'), tagsOf(p.dir), pendingRounds, full === true); } catch { items[p.name] = { current: 'none', rows: [], total: 0 }; }
       }
       return { ok: true, items };
+    } catch (e) { return fail(e); }
+  });
+
+  // V1.5.83: drag to reorder. The UI sends the new order of ALL the open rounds (first = runs next, confirmed there). Never while that project runs. The version numbers the
+  // open rounds already have are handed out again in ascending order (src/core/queueorder.js); the Open lines of Handoffs.md, Tasks.md and notes/Inbox.md that name them follow.
+  ipcMain.handle('queue:reorder', async (_e, name, order) => {
+    try {
+      const v = getVault();
+      const p = v && (loadVault(v).projects || []).find((x) => x.name === name && !x.general && x.dir);
+      if (!p) throw new Error('Unknown project.');
+      if (p.running) throw new Error('A run is going. Try again when it finishes.');
+      if (!Array.isArray(order) || order.length > 60 || order.some((x) => typeof x !== 'string' || !/^V\d+\.\d+\.\d+$/.test(x))) throw new Error('Unknown order.');
+      const file = path.join(p.dir, 'TWEAKS.md'), tags = tagsOf(p.dir);
+      const { pendingRounds } = await automation(v, 'parking.mjs');
+      const active = queueOf(fs.readFileSync(file, 'utf8'), tags, pendingRounds, true).rows.map((r) => r.id);
+      if (active.length !== order.length || !active.every((id) => order.includes(id))) throw new Error('The queue changed meanwhile. Open it again.');
+      let res = null;
+      const w = rewrite(file, (raw) => {
+        res = QO.reorder(raw, order);
+        if (!res.ok) throw new Error(res.error);
+        let text = res.text;
+        const cur = (CUR_RE.exec(text) || [, ''])[1].trim();   // the top round runs next: CURRENT ROUND stays only when it is that round
+        if (!isNone(cur) && cur !== res.order[0]) text = text.replace(CUR_RE, '**CURRENT ROUND: none**');
+        return text === raw ? null : text;
+      });
+      if (!w.ok) throw new Error(w.error || 'TWEAKS.md changed meanwhile. Try again.');
+      if (!res || !res.changed) return { ok: true, changed: false };
+      const brain = paths(v).BRAIN, where = [path.join(paths(v).AGENTS, 'Handoffs.md'), path.join(brain, 'notes', 'Tasks.md'), path.join(p.dir, 'notes', 'Inbox.md')], failed = [];
+      for (const f of where) { try { if (fs.existsSync(f)) rewrite(f, (raw) => { const n = QO.renumberRefs(raw, res.map); return n === raw ? null : n; }); } catch { failed.push(path.basename(f)); } }
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      try { rewrite(path.join(p.dir, 'notes', 'History', 'Run Log.md'), (raw) => raw + (raw.endsWith('\n') ? '' : '\n') + `- ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} | n/a | OK | Colin | n/a | n/a | 0 | n/a | 0 | Queue reordered: ${res.order.join(', ')}\n`); } catch { /* the log line is a courtesy */ }
+      require('./services/vaultstore').invalidate();
+      if (notifyChanged) notifyChanged();
+      return { ok: true, changed: true, map: res.map, order: res.order, warn: failed.length ? 'Not updated: ' + failed.join(', ') : '' };
     } catch (e) { return fail(e); }
   });
 

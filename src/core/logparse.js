@@ -29,7 +29,7 @@ function parseStep(line) {
   if ((m = s.match(/^>\s*Build check: (\S+)/))) return { type: 'step', step: 'build-check', round: m[1], edge: STEP_EDGES['build-check'] };
   if ((m = s.match(/^>\s*Project Manager: review (\S+)/))) return { type: 'step', step: 'pm-review', round: m[1], edge: STEP_EDGES['pm-review'] };
   // run-task.mjs: "> Task for <Role>: <text> (model, effort) ..." -> the role's line to the General tasks node ("round" carries the role).
-  if ((m = s.match(/^>\s*Task for ([^:]+):/))) return { type: 'step', step: 'task', round: m[1].trim(), edge: { from: m[1].trim(), to: '{project}' } };
+  if ((m = s.match(/^>\s*Task for ([^:]+):\s*(.*)$/))) return { type: 'step', step: 'task', round: m[1].trim(), text: m[2].replace(/\s*\([a-z ]+,\s*[a-z ]+\)\s*\.\.\.\s*$/i, '').trim(), edge: { from: m[1].trim(), to: '{project}' } };
   // run-deploy.mjs: "> Deploy: ..." -> the project's line to the Production Director node.
   if (/^>\s*Deploy:/.test(s)) return { type: 'step', step: 'deploy', edge: { from: '{project}', to: 'Production Director' } };
   if ((m = s.match(/^(OK|STOPPED):\s*(.*)$/))) return { type: 'end', status: m[1].toLowerCase(), note: m[2] };

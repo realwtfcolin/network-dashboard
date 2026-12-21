@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { onRunExitEvent, onRunLineEvent } from '../graph/useLive';
 import gtAutoMod from '../../core/gtauto.js';
+import { queueRole } from '../projects/taskRole';
 
 export const GT_NAME = 'General tasks';
 // The run script prints one of these when the 5-hour usage rule stops it (the limit itself, MAX_FIVE, lives in the run script).
@@ -38,8 +39,12 @@ export const taskAutoActive = () => !!st;
 export const useTaskAuto = (): Snap => useSyncExternalStore(subscribe, () => snap);
 
 /** Fresh count of waiting tasks (and the per-run cap) straight from the vault. */
-async function waitingNow(): Promise<{ waiting: number; max: number }> {
+async function waitingNow(role = ''): Promise<{ waiting: number; max: number }> {
   try {
+    if (role === 'Debugger') {   // V1.5.64: the Debugger card's own loop counts only the debugging items
+      const d = (await api.debugCardList()) as { ok?: boolean; rows?: { state: string }[] } | null, max0 = Number(((await api.loadVault()) as { config?: { GT_AUTO_MAX_TASKS?: number } } | null)?.config?.GT_AUTO_MAX_TASKS) || GtAuto.DEFAULT_MAX;
+      return { waiting: d && d.ok ? (d.rows || []).filter((r) => r.state === 'waiting').length : 0, max: max0 };
+    }
     const d = (await api.loadVault()) as { projects?: { general?: boolean; paused?: boolean; waiting?: number }[]; config?: { GT_AUTO_MAX_TASKS?: number } } | null;
     const gt = d && d.projects ? d.projects.find((p) => p.general) : null;
     return { waiting: gt && !gt.paused ? Number(gt.waiting) || 0 : 0, max: Number(d?.config?.GT_AUTO_MAX_TASKS) || GtAuto.DEFAULT_MAX };
@@ -47,37 +52,39 @@ async function waitingNow(): Promise<{ waiting: number; max: number }> {
 }
 
 /** One task run: start it, wait for its exit. Never throws. */
-async function runOne(level: string): Promise<{ code?: number | null; error?: string }> {
+async function runOne(level: string, role = ''): Promise<{ code?: number | null; error?: string }> {
   let off: () => void = () => {};
   const exited = new Promise<{ code?: number | null }>((res) => { off = onRunExitEvent((r) => { if (String(r.project || '') === GT_NAME) res({ code: r.code }); }); });
   try {
-    const r = (await api.runStart({ project: GT_NAME, dryRun: false, level, kinds: [] })) as { ok?: boolean; error?: string } | null;
+    const r = (await api.runStart({ project: GT_NAME, dryRun: false, level, kinds: [], ...(role ? { role } : {}) })) as { ok?: boolean; error?: string } | null;
     if (!r || !r.ok) return { error: (r && r.error) || 'could not start' };
     return await exited;
   } catch (e) { return { error: (e as Error).message }; } finally { off(); }
 }
 
-export interface TaskAutoOpts { level: string; reload: () => void | Promise<void>; toast: (msg: string) => void }
+export interface TaskAutoOpts { level: string; reload: () => void | Promise<void>; toast: (msg: string) => void; role?: string }
 
 /** Start the loop. Returns when it ends. A second call while it runs does nothing. */
 export async function startTaskAuto(o: TaskAutoOpts): Promise<void> {
   if (st) return;
-  const first = await waitingNow();
+  const role = o.role || '';
+  const first = await waitingNow(role);
   st = GtAuto.start(first.waiting, first.max); halted = false; usageHit = '';
   const me = st;
   publish();
   const offLine = onRunLineEvent((m) => { if (String(m.project || '') === GT_NAME && USAGE.test(String(m.line || ''))) usageHit = String(m.line).trim().slice(0, 160); });
   try {
     for (;;) {
-      const { waiting } = await waitingNow();
+      const { waiting } = await waitingNow(role);
       if (!GtAuto.next(me, waiting)) break;
       usageHit = '';
       publish();
-      const res = await runOne(o.level);
+      if (role) { const q = await queueRole(role); if (!q.ok) { me.halt = q.error || 'could not queue the next task'; break; } }
+      const res = await runOne(o.level, role);
       await o.reload();
       GtAuto.after(me, { ...res, stopped: halted, usage: !!usageHit, usageText: usageHit });
     }
-    const left = (await waitingNow()).waiting, cap = GtAuto.capLine(me, left);
+    const left = (await waitingNow(role)).waiting, cap = GtAuto.capLine(me, left);
     if (cap) me.halt = cap;
     try { const w = (await api.autoAllSummary(GtAuto.summaryState(me))) as { ok?: boolean; error?: string } | null; if (!w || !w.ok) o.toast(`Owner Inbox summary not written: ${(w && w.error) || 'unknown error'}`); }
     catch (e) { o.toast(`Owner Inbox summary not written: ${(e as Error).message}`); }

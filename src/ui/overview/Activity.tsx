@@ -9,9 +9,10 @@ import { api, isRemote, LOCAL_ONLY_NOTE, type FanoutStatus, type HandoffLine } f
 import '../fanout/fanout.css';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import { StatusIcon } from './StatusIcon';
+import { useBlockers, type BlockerLogEntry } from '../blockers/useBlockers';
 import { handoffStatus, newestHandoffs, projectIn, runKey, runStatus, stampWhen, type RunRow } from './model';
 
-type Which = 'handoffs' | 'runs' | null;
+type Which = 'handoffs' | 'runs' | 'blockers' | null;
 const pctText = (p: number | null) => (p == null ? '' : `${p < 10 ? p.toFixed(1) : Math.round(p)}%`);
 const colorFor = (project: string) => (project && !/^General/i.test(project) ? projectColor(project).base : NEUTRAL_COLOR.base);
 const short = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
@@ -32,6 +33,8 @@ export function Activity({ handoffs, runs, projects, reduce, fanout }: Props) {
   const h0 = hs[0], r0 = runs[0];
   const hKey = h0 ? [h0.date, h0.from, h0.to, h0.text].join('|') : 'none';
   const ft = fanoutTick(fanout);
+  const { log: bkLog } = useBlockers(handoffs);   // V1.5.60-5: every Resolve, Send to Debugger and Dismiss, newest first
+  const b0 = bkLog[0];
   return (
     <div className="glass ov-frame ov-activity">
       <h2 className="ov-h2">Activity</h2>
@@ -47,8 +50,14 @@ export function Activity({ handoffs, runs, projects, reduce, fanout }: Props) {
           </>
         ) : r0 ? <RunLineView r={r0} reduce={reduce} /> : <span className="tx">No finished runs yet.</span>}
       </Ticker>
+      {bkLog.length > 0 && (
+        <Ticker title="Blocker actions" count={bkLog.length} onOpen={() => setOpen('blockers')} itemKey={b0 ? `${b0.at}|${b0.text}` : 'none'} reduce={reduce}>
+          {b0 && <BlockerLineView x={b0} />}
+        </Ticker>
+      )}
       <Drawer open={open} onClose={() => setOpen(null)} reduce={reduce}
-        title={open === 'handoffs' ? `Handoffs (${hs.length})` : `Recent runs (${runs.length})`}>
+        title={open === 'handoffs' ? `Handoffs (${hs.length})` : open === 'blockers' ? `Blocker actions (${bkLog.length})` : `Recent runs (${runs.length})`}>
+        {open === 'blockers' && bkLog.map((x, i) => <div key={i} className="ov-dr-row" title={x.text}><BlockerLineView x={x} full /></div>)}
         {open === 'handoffs' && hs.slice(0, 200).map((x, i) => (
           <div key={i} className="ov-dr-row" title={x.text}><HandoffLineView x={x} projects={projects} full /></div>
         ))}
@@ -90,6 +99,16 @@ function HandoffLineView({ x, projects, full }: { x: HandoffLine; projects: stri
       <i style={{ background: colorFor(p) }} />
       <span className="tx"><b>{x.from}</b> <span className="arrow">→</span> <b>{x.to}</b> {full ? t : short(t, 90)}</span>
       <span className="r">{full ? `${handoffStatus(x)} · ${x.date}` : handoffStatus(x)}</span>
+    </>
+  );
+}
+
+function BlockerLineView({ x, full }: { x: BlockerLogEntry; full?: boolean }) {
+  return (
+    <>
+      <i style={{ background: colorFor(x.project) }} />
+      <span className="tx">{full ? x.text : short(x.text, 100)}</span>
+      <span className="r">{x.at}</span>
     </>
   );
 }

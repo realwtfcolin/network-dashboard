@@ -9,7 +9,7 @@ const KINDS = ['pause', 'stop', 'failed-build', 'parked', 'permission'];
 const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const hash = (s) => { let x = 5381; const t = String(s || ''); for (let i = 0; i < t.length; i++) x = ((x * 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(36); };
 const FILE_RE = /^(PAUSED|STOP)-([A-Za-z0-9_]+)\.txt$/;
-const PERM_RE = /\b(denied|permission|approval surface|needs? approval|not allowed)\b/i;
+const PERM_RE = /\b(denied|permission|approval surface|needs? approval|not allowed|allow-?list|allowed tools?|tool list)\b/i;   // V1.5.77: "a tool allowlist limit" is a permission blocker too (The Hive V0.2.0)
 const live = (r) => (r && !/^none$/i.test(r) ? r : '');
 
 // The exact setting to change for a permission blocker (shown, never applied).
@@ -43,11 +43,33 @@ function list(input) {
       add({ id: `failed-build:${p.slug}:${hash(r.name)}`, kind: 'failed-build', project: p.name, slug: p.slug, why: `The build failed in ${r.round || 'the last round'}`,
         reasonText: one(r.result), file: r.name || '', round: r.round || round, since: r.date ? `${r.date} ${r.time || ''}`.trim() : '', resolve: null, fix: 'Send it to the Debugger, or fix the build yourself and run the round again.' });
   }
-  for (const row of DC.list(o.handoffs || []).filter((x) => x.state === 'needs you')) {
-    const perm = PERM_RE.test(row.detail), p = projects.find((x) => x.name === row.project);
-    add({ id: `${perm ? 'permission' : 'parked'}:${row.id}`, kind: perm ? 'permission' : 'parked', project: row.project || '', slug: p ? p.slug : '',
+  const pm = o.permit || null;   // V1.5.73: { check(entry) -> { ok, why }, declined(entry) -> bool } from Claude/Automation/permit.cjs (the one rule)
+  for (const row0 of DC.list(o.handoffs || []).filter((x) => x.state === 'needs you')) {
+    // V1.5.77: a line the Debugger rewrote ("The Hive V0.2.0-1 is parked because the Builder may not run ... allow `npm --prefix app run build`") names no project or round in the usual place: find them in the text
+    const det0 = `${row0.detail || ''} ${(row0.ref && row0.ref.text) || ''}`;   // the short reason AND the full line (the commands are named in "Asking you to:")
+    const row = { ...row0, project: row0.project || ((projects.find((x) => x.name && det0.includes(x.name)) || {}).name || ''), round: row0.round || (/(V\d+\.\d+\.\d+)-\d+/.exec(det0) || [, ''])[1] };
+    const hasCmd = /`(?:npm|node) [^`]{2,76}`/.test(det0);
+    const perm = PERM_RE.test(det0) || (hasCmd && /\b(allow|may not (?:run|use)|cannot run|not permitted)\b/i.test(det0)), p = projects.find((x) => x.name === row.project);
+    // V1.5.77: a round that is not parked any more has nothing to answer: the item is stale and is not listed (Re-queue used to say "Nothing is parked ... any more").
+    if (o.parkedRounds && row.round && row.project && !o.parkedRounds.has(`${row.project}|${row.round}`)) continue;
+    // every command named in backticks (`npm --prefix app run build`, `npm --prefix app test`): Allow adds each exact one after one confirm
+    const cmds = perm ? [...new Set([...det0.matchAll(/`([^`]{2,80})`/g)].map((m) => m[1].trim()).filter((c) => /^(npm|node) /.test(c)))] : [], cands = cmds.map((c) => `Bash(${c})`), entry = cands[0] || '';
+    if (perm && pm && cands.length && cands.every((e) => pm.declined(e))) continue;   // Colin declined these exact entries: not asked again unless he raises it
+    const oks = perm && pm ? cands.filter((e) => pm.check(e).ok && !pm.declined(e)) : [], bad = perm && pm ? cands.map((e) => pm.check(e)).find((c) => !c.ok) : null;
+    const ck = oks.length ? { ok: true, why: '' } : { ok: false, why: bad ? bad.why : 'The denied command was not named, so nothing can be added from here. Ask in chat.' };
+    add({ entry, entries: cands, allow: ck.ok ? { entry: oks[0], entries: oks } : null, allowWhy: perm && !ck.ok ? ck.why : '', id: `${perm ? 'permission' : 'parked'}:${row.id}`, kind: perm ? 'permission' : 'parked', project: row.project || '', slug: p ? p.slug : '',
       why: perm ? `A permission is needed${row.round ? ` in ${row.round}` : ''}` : `Parked item needs you${row.round ? ` (${row.round})` : ''}`, reasonText: row.detail, file: '', round: row.round, since: row.since,
-      resolve: null, fix: perm ? fixFor(row.detail) : 'Answer it in the Inbox (Approve or Decline), or send it to the Debugger.', ref: row.ref });
+      // V1.5.71: Resolve on a parked item = Re-queue its round (the parked marks come off, nothing runs). Before, it had no Resolve at all, so a
+      // run that was parked for a reason that is gone (a missing sketch that now exists) could only be dismissed or sent to the Debugger.
+      // V1.5.77: Re-queue only when something may have changed: a round that was re-queued before and came back parked for the same reason is not offered again (it would fail the same way).
+      sig: perm || !row.round ? '' : `${row.project}|${row.round}|${hash(one(row.detail).toLowerCase().replace(/[0-9]+/g, '#').slice(0, 120))}`,
+      resolve: !perm && row.round ? { action: 'requeue', round: row.round, text: `Re-queue ${row.round}: its parked marks come off so the round can run again`,
+        disabledWhy: (o.requeuedSigs || []).includes(`${row.project}|${row.round}|${hash(one(row.detail).toLowerCase().replace(/[0-9]+/g, '#').slice(0, 120))}`) ? 'You re-queued this round before and it was parked again for the same reason. Nothing changed, so it would fail the same way: fix the reason or ask first.' : '' } : null,
+      fix: perm ? fixFor(row.detail) : 'Re-queue the round (Resolve) once the reason is gone, or send it to the Debugger.', ref: row.ref,
+      // V1.5.75-3: plain fields for the permission pop-up (a default when the source gives none)
+      summary: perm ? `${row.round || 'A round'} was stopped because the Builder may not run ${entry ? entry.replace(/^Bash\(|\)$/g, '') : 'a command'}. Allow adds only that one exact command.` : '',
+      risk: perm ? (cands.length ? 'Low: only the exact command named above is added; it can be removed from the allowlist later.' : 'Unknown: no command was named, so nothing can be added from here.') : '',
+      safer: perm ? 'Send it to the Debugger to find another way, or Deny and the entry is not asked about again.' : '' });
   }
   return out;
 }
@@ -69,6 +91,25 @@ function checkRemove(file, slug, dir, running) {
   return { ok: true, full };
 }
 
+const PARKED_TAIL = / ?\*\*needs Colin \(parked [^)]*\):\*\*.*$/;
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Re-queue a round in TWEAKS.md text: strip the parked mark from every item of that round (and, when asked and CURRENT ROUND is none, point it at the round).
+ *  Pure. Returns { text, ids } (ids = the items that were un-parked; empty = nothing to do). */
+function requeueText(text, round, setCurrent) {
+  const src = String(text || ''), lines = src.split('\n'), head = new RegExp('^##\\s+' + esc(round) + '\\b'), ids = [];
+  let inSec = false;
+  const out = lines.map((l) => {
+    if (/^##\s/.test(l)) inSec = head.test(l);
+    const m = inSec && new RegExp('^- \\*\\*(' + esc(round) + '-\\d+)\\*\\*').exec(l);
+    if (!m || !PARKED_TAIL.test(l.replace(/\r$/, ''))) return l;
+    ids.push(m[1]);
+    return l.replace(/\r$/, '').replace(PARKED_TAIL, '') + (l.endsWith('\r') ? '\r' : '');
+  });
+  let res = out.join('\n');
+  if (ids.length && setCurrent) res = res.replace(/\*\*CURRENT ROUND:\s*(none|n\/a|na)\s*\*\*/i, '**CURRENT ROUND: ' + round + '**');
+  return { text: res, ids };
+}
+
 const stamp = (now) => { const d = new Date(now || Date.now()), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const WHAT = { resolve: 'Resolved', debug: 'Sent to the Debugger', dismiss: 'Dismissed' };
 
@@ -76,21 +117,40 @@ const WHAT = { resolve: 'Resolved', debug: 'Sent to the Debugger', dismiss: 'Dis
 function plan(action, b, ctx) {
   const c = ctx || {}, none = { deletes: [], task: null, handled: null };
   if (!WHAT[action]) return { ok: false, error: 'Unknown action.', ...none };
-  if (!b) return { ok: false, error: 'This item is gone (already handled?).', ...none };
+  if (!b) return { ok: true, gone: true, ...none };   // V1.5.78: already handled or no longer there: that is the goal, not an error (the item just leaves the list)
   let res = { ok: true, ...none };
-  if (action === 'resolve') {
+  if (action === 'resolve' && b.kind === 'permission') {   // V1.5.73: Allow: that one exact entry, after a confirm; then its round is re-queued
+    if (!b.allow) return { ok: false, error: b.allowWhy || b.fix || 'This one is a question for Colin in chat.', ...none };
+    if (c.confirmed !== true) return { ok: false, error: 'Confirm first: nothing was changed.', ...none };
+    if (b.round && c.running) return { ok: false, error: 'Refused: this project\'s run is still going. Wait for it to finish.', ...none };
+    const q = b.round ? requeueText(c.tweaksText, b.round, false) : { ids: [] };
+    res.permission = { action: 'allow', entry: b.allow.entry, entries: b.allow.entries || [b.allow.entry], why: one(b.reasonText).slice(0, 160) };
+    if (q.ids.length) res.requeue = { round: b.round, ids: q.ids };
+    res.handled = { id: b.id, how: 'allowed', at: stamp(c.now) };
+  } else if (action === 'resolve') {
     if (!b.resolve) return { ok: false, error: b.fix || 'Only you can fix this one.', ...none };
+    if (b.resolve.action === 'requeue') {   // V1.5.71: nothing is deleted; the parked marks of that round come off
+      if (b.resolve.disabledWhy) return { ok: false, error: b.resolve.disabledWhy, ...none };   // V1.5.77: same blocker as the last re-queue
+      if (c.confirmed !== true) return { ok: false, error: 'Confirm first: nothing was changed.', ...none };
+      if (c.running) return { ok: false, error: 'Refused: this project\'s run is still going. Wait for it to finish.', ...none };
+      const q = requeueText(c.tweaksText, b.resolve.round, false);
+      if (!q.ids.length) return { ok: false, error: `Nothing is parked in ${b.resolve.round} any more.`, ...none };
+      res.requeue = { round: b.resolve.round, ids: q.ids, sig: b.sig || '' };
+      res.handled = { id: b.id, how: 'requeued', at: stamp(c.now) };
+    } else {
     if (c.confirmed !== true) return { ok: false, error: 'Confirm first: nothing was deleted.', ...none };
     const chk = checkRemove(b.resolve.file, b.slug, c.dir, c.running);
     if (!chk.ok) return { ok: false, error: chk.error, ...none };
     res.deletes = [chk.full];
+    }
   } else if (action === 'debug') {
     res.task = DC.blockerTask(b, c.tasksText);
     res.handled = { id: b.id, how: 'sent', at: stamp(c.now) };
   } else {
-    res.handled = { id: b.id, how: 'dismissed', note: one(c.note).slice(0, 200), at: stamp(c.now) };
+    res.handled = { id: b.id, how: b.kind === 'permission' && b.entry ? 'declined' : 'dismissed', note: one(c.note).slice(0, 200), at: stamp(c.now) };
+    if (b.kind === 'permission' && b.entry) res.permission = { action: 'decline', entry: b.entry, entries: b.entries && b.entries.length ? b.entries : [b.entry], why: one(c.note || b.reasonText).slice(0, 160) };   // V1.5.73: Decline is remembered
   }
-  const what = `${WHAT[action]}: ${b.why}${b.file ? ` (${b.file})` : ''}${action === 'dismiss' && res.handled.note ? `. Note: ${res.handled.note}` : ''}`;
+  const what = `${res.permission ? (res.permission.action === 'allow' ? 'Allowed ' : 'Declined ') + res.permission.entries.join(', ') + (res.requeue ? ' and re-queued ' + res.requeue.round : '') : res.requeue ? 'Re-queued ' + res.requeue.round + ' (' + res.requeue.ids.join(', ') + ')' : WHAT[action]}: ${b.why}${b.file ? ` (${b.file})` : ''}${action === 'dismiss' && res.handled.note ? `. Note: ${res.handled.note}` : ''}`;
   res.activity = { at: stamp(c.now), action, kind: b.kind, project: b.project, file: b.file || '', text: what };
   res.logLine = `- ${stamp(c.now)} | ${b.round || 'n/a'} | OK | Colin | n/a | n/a | 0 | n/a | ${res.deletes.length} | Blocker ${what.replace(/\|/g, '/')}`;
   return res;
@@ -131,12 +191,64 @@ function selfTest() {
   if (!d.task || d.task.role !== 'Debugger' || !plan('debug', pb, { tasksText: `- ${d.task.text} | role: Debugger` }).task.queued) f.push('one Debugger task, never a second');
   if (x.handled.how !== 'dismissed' || /APPROVED/.test(x.logLine) || !/fixed by hand/.test(x.activity.text)) f.push('dismiss note / no automatic APPROVED');
   for (const r of [ok, d, x]) if (!r.activity || !r.logLine || r.logLine.split('\n').length !== 1 || !/^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} \|/.test(r.logLine)) f.push('each action writes one Activity and one log line');
-  if (plan('resolve', null, {}).ok || plan('zap', pb, {}).ok) f.push('missing item or unknown action must fail');
+  if (plan('zap', pb, {}).ok) f.push('an unknown action must fail');
+  // V1.5.78: an action on an item that is already gone is a quiet success (it only leaves the list), never an error, and changes nothing
+  for (const a of ['resolve', 'debug', 'dismiss']) { const g = plan(a, null, { confirmed: true }); if (!g.ok || !g.gone || g.deletes.length || g.task || g.handled || g.requeue || g.permission) f.push('action on a gone item must succeed quietly and change nothing: ' + a); }
   // a blocked round is not offered: blockFor finds it; after Dismiss (handled) it is gone
   if (!blockFor(bs, 'Proj', 'V1.2.3') || blockFor(bs, 'Nobody', 'V1.2.3')) f.push('blockFor');
   const after = list({ projects: [P()], files: [files[0]], handled: [x.handled] });
   if (blockFor(after, 'Proj', 'V1.2.3')) f.push('a dismissed blocker must not block');
+  // V1.5.71: Resolve on a parked item re-queues its round (marks off, nothing deleted, nothing run), with a confirm, never while running
+  const T = ['**CURRENT ROUND: none**', '', '## V9.1.1: A', '- **V9.1.1-1** (role: Builder). One. **needs Colin (parked 2026-12-20):** The Builder is blocked: no sketch.', '- **V9.1.1-2** (role: Art Director). Two.', '- **V9.1.1-3** (role: Builder). Three. **needs Colin (parked 2026-12-20):** blocked', '', '## V9.1.2: B', '- **V9.1.2-1** (role: Builder). Other. **needs Colin (parked 2026-12-20):** x', '', '## Done', ''].join('\n');
+  const q = requeueText(T, 'V9.1.1', true);
+  if (q.ids.join() !== 'V9.1.1-1,V9.1.1-3' || /parked/.test(q.text.split('## V9.1.2')[0]) || !/parked 2026-12-20/.test(q.text.split('## V9.1.2')[1]) || !/CURRENT ROUND: V9.1.1\*\*/.test(q.text)) f.push('requeueText: only that round loses its parked marks, CURRENT ROUND points at it');
+  if (!/- \*\*V9\.1\.1-1\*\* \(role: Builder\)\. One\.\n/.test(q.text)) f.push('requeueText: the item text must stay exactly as written');
+  if (requeueText(T, 'V9.1.1', false).text.includes('CURRENT ROUND: V9.1.1') || requeueText(T.replace('none', 'V9.1.2'), 'V9.1.1', true).text.includes('CURRENT ROUND: V9.1.1')) f.push('requeueText: CURRENT ROUND is set only when asked and only when it was none');
+  if (requeueText(T, 'V9.9.9', true).ids.length) f.push('requeueText: an unknown round changes nothing');
+  const pk = list({ projects: [P({ currentRound: 'none' })], files: [], handoffs: [parked] }).find((b) => b.kind === 'parked');
+  if (!pk || !pk.resolve || pk.resolve.action !== 'requeue' || pk.resolve.round !== 'V1.2.3') f.push('a parked item with a round must offer Re-queue as its Resolve');
+  const rq = plan('resolve', pk, { confirmed: true, tweaksText: T.replace(/V9\.1\.1/g, 'V1.2.3') });
+  if (!rq.ok || rq.deletes.length || !rq.requeue || rq.requeue.ids.length !== 2 || rq.handled.how !== 'requeued') f.push('confirmed re-queue: marks off, no file deleted, handled');
+  if (plan('resolve', pk, { tweaksText: T }).ok || plan('resolve', pk, { confirmed: true, running: true, tweaksText: T }).ok || plan('resolve', pk, { confirmed: true, tweaksText: '## Done' }).ok) f.push('re-queue needs the confirm, no running run and something parked');
+  // V1.5.73: Allow / Decline on a missing-permission item: one exact entry, a confirm, the rule file decides, wildcards and always-ask kinds stay a chat ask
+  let permit = null;
+  try { permit = require('../../../../Claude/Automation/permit.cjs'); } catch { /* the dashboard project outside its vault: the permission checks are skipped */ }
+  if (!permit) return f;
+  const pmod = { check: permit.check, declined: () => false };
+  const mk = (cmd) => list({ projects: [P({ currentRound: 'none' })], files: [], permit: pmod, handoffs: [{ ...parked, text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-2. Title: y. Details: `' + cmd + '` was denied' }] }).find((b) => b.kind === 'permission');
+  const ui = mk('npm run ui:build'), wild = mk('npm run *'), del = mk('git push'), none = list({ projects: [P()], files: [], permit: pmod, handoffs: [{ ...perm, text: perm.text.replace(/`[^`]*`/, 'the command') }] }).find((b) => b.kind === 'permission');
+  if (!ui || !ui.allow || ui.allow.entry !== 'Bash(npm run ui:build)') f.push('permission row: Allow offers the exact entry');
+  if (!ui || !ui.summary || !ui.risk || !ui.safer || !none || !none.summary) f.push('V1.5.75: a permission row always has a summary, risk and safer default');
+  if ((wild && wild.allow) || (del && del.allow) || !wild || !wild.allowWhy) f.push('a wildcard or push entry must not be offered (chat ask with a reason)');
+  const al = plan('resolve', ui, { confirmed: true, tweaksText: T.replace(/V9\.1\.1/g, 'V1.2.3') });
+  if (!al.ok || !al.permission || al.permission.action !== 'allow' || al.permission.entry !== 'Bash(npm run ui:build)' || al.deletes.length || al.handled.how !== 'allowed') f.push('confirmed Allow: that one entry, nothing deleted');
+  if (plan('resolve', ui, { tweaksText: T }).ok || plan('resolve', wild, { confirmed: true }).ok || plan('resolve', ui, { confirmed: true, running: true, tweaksText: T.replace(/V9\.1\.1/g, 'V1.2.3') }).ok && ui.round) f.push('Allow needs the confirm, never for a refused entry');
+  const dc = plan('dismiss', ui, { note: 'not needed' });
+  if (!dc.ok || !dc.permission || dc.permission.action !== 'decline' || dc.handled.how !== 'declined') f.push('Decline is remembered');
+  if (list({ projects: [P({ currentRound: 'none' })], files: [], permit: { check: permit.check, declined: (e) => e === 'Bash(npm run ui:build)' }, handoffs: [{ ...parked, text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-2. Title: y. Details: `npm run ui:build` was denied' }] }).some((b) => b.kind === 'permission')) f.push('a declined entry must not be asked again');
+  if (none && none.allow) f.push('no named command: nothing to allow');
+  // V1.5.77 (The Hive, V0.2.0): "a tool allowlist limit" naming two commands is a permission item with Allow for BOTH exact entries, never just Re-queue
+  const hv = { ...parked, project: 'The Hive', from: 'Debugger', text: 'Parked item needs you (V0.2.0) hop 2/2 V0.2.0-1. Title: x. Asking you to: add the narrowest single entries the Builder needs on The Hive: `npm --prefix app run build`, then `npm --prefix app test`. Details: a tool allowlist limit' };
+  const HP = P({ name: 'The Hive', slug: 'The_Hive', currentRound: 'none' }), live = new Set(['The Hive|V0.2.0']);
+  const hb = list({ projects: [HP], files: [], permit: pmod, handoffs: [hv], parkedRounds: live }).find((b) => b.project === 'The Hive');
+  if (!hb || hb.kind !== 'permission') f.push('an allowlist-limit item must be a permission item (Allow / Decline), not a parked item with Re-queue: ' + (hb && hb.kind));
+  else {
+    if (!hb.allow || hb.allow.entries.join() !== 'Bash(npm --prefix app run build),Bash(npm --prefix app test)') f.push('Allow must offer both exact entries: ' + JSON.stringify(hb.allow));
+    if (hb.resolve) f.push('a permission item must never offer Re-queue');
+    const al2 = plan('resolve', hb, { confirmed: true, tweaksText: '## V0.2.0: x\n- **V0.2.0-1** (role: Builder). a **needs Colin (parked 2026-12-20):** blocked' });
+    if (!al2.ok || al2.permission.entries.length !== 2 || !al2.requeue) f.push('confirmed Allow: both entries, then the round is re-queued');
+    const dc2 = plan('dismiss', hb, {});
+    if (!dc2.permission || dc2.permission.entries.length !== 2) f.push('Decline remembers both entries');
+  }
+  // a round that is not parked any more: its item is gone (stale), not shown with a Re-queue that says "nothing is parked"
+  if (list({ projects: [HP], files: [], permit: pmod, handoffs: [hv], parkedRounds: new Set() }).some((b) => b.project === 'The Hive')) f.push('a stale item (its round is not parked any more) must not be listed');
+  // Re-queue is not offered twice for the same reason
+  const pk2 = { ...parked, project: 'Proj', text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-1. Title: x. Details: The Builder is blocked: the sketch is missing 12' };
+  const first = list({ projects: [P({ currentRound: 'none' })], files: [], permit: pmod, handoffs: [pk2], parkedRounds: new Set(['Proj|V1.2.3']) }).find((b) => b.kind === 'parked');
+  if (!first || !first.resolve || first.resolve.disabledWhy) f.push('a first Re-queue is offered');
+  const again = list({ projects: [P({ currentRound: 'none' })], files: [], permit: pmod, handoffs: [{ ...pk2, text: pk2.text.replace('missing 12', 'missing 47') }], parkedRounds: new Set(['Proj|V1.2.3']), requeuedSigs: [first.sig] }).find((b) => b.kind === 'parked');
+  if (!again || !again.resolve || !again.resolve.disabledWhy || plan('resolve', again, { confirmed: true, tweaksText: T.replace(/V9\.1\.1/g, 'V1.2.3') }).ok) f.push('the same blocker after a Re-queue: Re-queue is off with the reason and refuses');
   return f;
 }
 
-module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, selfTest };
+module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, requeueText, selfTest };

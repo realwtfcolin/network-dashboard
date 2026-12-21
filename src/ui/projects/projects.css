@@ -1,7 +1,8 @@
 /* V1.3.8: Projects view. Values from notes/mockup/R7 Mockup.html (.pcard, .padd, the Add a project pop-up). */
 .pj-view { position: relative; height: 100%; min-height: 0; }
 .pj-scroll { position: absolute; inset: 0 0 calc(var(--dock-bottom, 18px) + var(--dock-stack, 68px)) 0; /* V1.5.20: room for the real run column */ overflow-y: auto; padding: 4px 4px 12px; }
-.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: 1fr; gap: 16px; }
+/* V1.5.65: cards size to their content (no stretched rows), so a card with no checklist has no empty gap above its queue divider */
+.pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: auto; align-items: start; gap: 16px; }
 .pj-grid > .pcard { display: flex; flex-direction: column; }
 
 .pcard { padding: 20px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
@@ -31,6 +32,12 @@
 .dbc-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-top: var(--bw) solid rgba(255,255,255,.06); }
 .dbc-a { display: flex; flex-wrap: wrap; gap: 6px; }
 .dbc-det p { margin: 0 0 8px; font-size: 13px; }
+/* V1.5.64: the Debugger card rows (Current task with its count badge, Latest report). The badge is a button that opens the list pop-up. */
+.dbc-cur { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.dbc-ct { font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.dbc-n { color: inherit; font-family: inherit; line-height: 16px; cursor: pointer; flex: none; }
+button.dbc-n:hover { background: rgba(255,255,255,.18); }
+.dbc-res { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 9px; border: var(--bw) solid rgba(255,255,255,.2); }
 .pcard-st { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcard-st.st-paused, .pcard-st.st-needs-you { color: var(--warn); }
 .pcard-st.st-running { color: var(--c); }
@@ -79,12 +86,12 @@
 
 /* V1.3.20: GitHub controls on a project card */
 .gh-row { position: relative; display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: var(--sp-card-divider); border-top: var(--bw) solid var(--line); cursor: default; }
-.pcard > .gh-row { margin-top: auto; }
+.pcard-in > .gh-row { margin-top: auto; }
 /* V1.5.63: queue and GitHub row form one block pinned to the card bottom; the divider between the queue buttons and "Open on GitHub"
    has the same space above and below it (--sp-card-divider), however tall the card is. Cards without a queue keep the GitHub row at the bottom. */
-.pcard > .pq { margin-top: auto; margin-bottom: var(--sp-card-divider); }
-.pcard > .pq ~ .gh-row { margin-top: 0; }
-.pcard > :has(+ .pq) { margin-bottom: var(--sp-card-divider); }
+.pcard-in > .pq { margin-top: auto; margin-bottom: var(--sp-card-divider); }
+.pcard-in > .pq ~ .gh-row { margin-top: 0; }
+.pcard-in > :has(+ .pq) { margin-bottom: var(--sp-card-divider); }
 .gh-r1, .gh-r2, .gh-r3 { display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; }
 .gh-r1 { height: 32px; }
 .gh-r1 .gh-connect { width: 100%; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; line-height: 1; white-space: nowrap; overflow: hidden; }  /* fix: icon and label on ONE centered line (the plain .btn is a block with 10px padding, which pushed the label out of the 32px box) */
@@ -120,7 +127,7 @@ body.reduce .gh-spin { animation: none; }
 .pq { position: relative; margin-top: 14px; padding-top: 12px; border-top: var(--bw-hair) solid var(--line); cursor: default; }
 .pq-hd { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; } /* V1.5.13: same sentence-case heading style as the other sections */
 .pq-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
-.pq-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; font-size: 12.5px; min-width: 0; }
+.pq-list li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; font-size: 12.5px; min-width: 0; }
 .pq-list li b { font-weight: 600; color: var(--text); }
 .pq-list li span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pq-list li em { font-style: normal; font-size: 11.5px; color: var(--faint); }
@@ -173,9 +180,49 @@ body.reduce .gh-spin { animation: none; }
 .pcard-dot.fail { background: var(--error); box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 35%, transparent); }
 .pcard.still .pcard-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pcard-dot { animation: none; } }
+/* V1.5.67-5: a handled or read report stops blinking: a check mark, the word and the time, and a calm Open button */
+.pcard-done { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ok, var(--text)); white-space: nowrap; }
+.pcard-done.read { color: var(--muted); }
+.pcard-open.done, .pcard-open.done:hover { background: transparent; border-color: rgba(255, 255, 255, .4); color: var(--text); }
 .glass.pcard.attn { border: var(--bw-strong) solid var(--warn); }
 .glass.pcard.attn.fail { border: var(--bw-strong) solid var(--error); }
 
 /* V1.5.58: the Debugger pop-ups carry the Debugger accent (a top rule in its colour, readable text tone) */
 .dbc-pop { border-top: var(--bw-strong, 3px) solid var(--accent-debugger); padding-top: 10px; }
 .dbc-pop .dbc-n { background: var(--accent-debugger-tint); color: var(--accent-debugger-text); }
+
+/* V1.5.81: foldable cards. The card body (everything under the header) collapses with the same grid-rows trick as the sections; folded = header only. */
+.pcard-tt { flex: 1 1 auto; }
+.pcard-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1), opacity .22s; }
+.pcard-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; margin: -4px; padding: 4px; }
+.pcard.folded .pcard-body { grid-template-rows: 0fr; opacity: 0; }
+.pcard.folded .pcard-hd { margin-bottom: 0; }
+.pcard-hd { transition: margin-bottom .32s cubic-bezier(.2,.8,.2,1); }
+.pcard.still .pcard-body, .pcard.still .pcard-hd, .pcard.still .pcard-fold svg { transition: none; }
+.pcard-fold { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: pointer; }
+.pcard-fold:hover { color: var(--text); background: rgba(255,255,255,.08); }
+.pcard-fold:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.pcard-fold svg { transition: transform .32s cubic-bezier(.2,.8,.2,1); }
+.pcard-fold.on svg { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .pcard-body, .pcard-hd, .pcard-fold svg { transition: none; } }
+.pj-sec-top { display: flex; align-items: center; gap: 8px; }
+.pj-sec-top .pj-sec-hd { flex: 1 1 auto; width: auto; }
+.pj-sec-fold { flex: none; font: inherit; font-size: 12px; color: var(--muted); background: transparent; border: var(--bw-hair) solid rgba(255,255,255,.25); border-radius: var(--r-pill); padding: 2px 10px; margin-bottom: 8px; cursor: pointer; }
+.pj-sec-fold:hover { color: var(--text); background: rgba(255,255,255,.08); }
+/* V1.5.83: drag to reorder in the Open queue pop-up, and the Parked section at the bottom */
+.qt-hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.qt-item[draggable="true"] { cursor: grab; }
+.qt-item.dragging { opacity: .45; }
+.qt-item.over { box-shadow: 0 -2px 0 0 var(--c); }
+.qt-grip { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: grab; }
+.qt-grip:hover { color: var(--text); background: rgba(255,255,255,.08); }
+.qt-grip:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+.qt-parked { margin-top: 14px; padding-top: 10px; border-top: var(--bw-hair) solid rgba(255,255,255,.12); opacity: .72; }
+.qt-parked h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.qt-parked h4 span { font-weight: 400; color: var(--faint); font-size: 12px; margin-left: 6px; }
+.qt-parked .qt-item { cursor: default; filter: grayscale(.6); }
+.qt-link { font: inherit; font-size: 12px; color: var(--text); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 0; }
+.qt-prev { margin: 8px 0 14px; padding-left: 20px; font-size: 13px; display: grid; gap: 4px; }
+.qt-prev em { color: var(--muted); font-style: normal; }
+/* V1.5.83: the task cards have no version badge, so their header keeps no space for one */
+.pcard-aux .pcard-hd { padding-right: 0; }

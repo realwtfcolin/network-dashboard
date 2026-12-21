@@ -19,6 +19,12 @@ import { runRule, queuedCount } from './runRule';
 import { startTaskAuto, haltTaskAuto, useTaskAuto } from './taskAuto';
 import { useActivity } from '../runprogress';
 import liveMod from '../../core/livelevel.js';
+import { blockFor, openBlocker, useBlockers } from '../blockers/useBlockers';
+import '../blockers/blockers.css';
+import { goTo } from '../nav';
+import { isRoleTarget, queueRole, setActiveRole, DEBUG_ROLE } from '../projects/taskRole';
+
+const BLOCKED_TIP = 'Blocked: resolve, dismiss or send to the Debugger first';
 import type { ProjectColor } from '../tokens';
 import type { Project, VaultData } from '../graph/model';
 
@@ -49,6 +55,8 @@ export function useConfirm() {
 /** The round Run round would run, or why there is none. */
 export function nextRun(p: Project | undefined): { label: string; can: boolean; why: string } {
   if (!p) return { label: 'Run round', can: false, why: 'No project' };
+  // V1.5.64: the Nightly vault check and the Debugger cards are targets too (General tasks lane, one role).
+  if (isRoleTarget(p)) return { label: p.taskRole === DEBUG_ROLE ? 'Run task' : 'Run now', can: p.canRun, why: p.runWhy || (p.taskRole === DEBUG_ROLE ? 'No debugging task waiting' : 'Nothing to run') };
   if (p.general) return (p as PProject).waiting ? { label: 'Run task', can: true, why: '' } : { label: 'Run task', can: false, why: 'No task waiting' };
   const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '';
   return r ? { label: `Run ${r}`, can: true, why: '' } : { label: 'Run round', can: false, why: 'No round queued' };
@@ -77,6 +85,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const [autoOffLocal, setAutoOffLocal] = useState<Set<string>>(() => new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const { confirm, el: confirmEl } = useConfirm();
+  const { rows: blockers } = useBlockers(data);
   const stackRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
   useDockSize(stackRef, dockRef);   // V1.5.20
   // V1.5.5: how many rounds are queued for the target (queue:list, full) decides whether holding may turn on Auto run.
@@ -132,9 +141,23 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     toast(`${dryRun ? 'Dry run' : 'Run round'} started: ${p.name}`);
   }
 
+  // V1.5.64: one task of a role (queue it, then the normal one-task run with that role). Same gate and High confirm as every run.
+  async function runRoleOnce(p: Project & { label: string; taskRole: string }) {
+    if (isRunning(p)) return;
+    const level = levelOf(p);
+    markStarted(p.name, level);
+    setActiveRole(p.taskRole);
+    const q = await queueRole(p.taskRole);
+    if (!q.ok) { markEnded(p.name); setActiveRole(''); toast(q.error || 'Could not queue it'); return; }
+    const r = (await api.runStart({ project: p.name, dryRun: false, level, kinds: [], role: p.taskRole })) as Res | null;
+    if (!r || !r.ok) { markEnded(p.name); setActiveRole(''); toast(`Could not start ${p.label}: ${(r && r.error) || 'no answer'}`); return; }
+    toast(`${p.label} started`);
+  }
+
   async function run(dryRun: boolean) {
     if (!target) return;
     if (!gate.unlocked) { toast(gate.line); return; }
+    if (isRoleTarget(target)) { if (!dryRun && await highOk(target, false)) await runRoleOnce(target); return; }
     if (await highOk(target, dryRun)) await startOne(target, dryRun);
   }
 
@@ -143,7 +166,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   async function autoStart() {
     if (!target || isRunning(target)) return;
     if (!gate.unlocked) { toast(gate.line); return; }
-    if (target.general) { await taskAutoStart(target); return; }
+    if (target.general) { await taskAutoStart(target, isRoleTarget(target) ? target.taskRole : ''); return; }
     const ok = await confirm(`Turn on Auto run: ${target.name}?`, <>
       <p>The Project Manager plans a round, the Builder builds and checks it, and the Project Manager compares the result with the definition of done, round after round, until no round is left.</p>
       <p className="g-muted">Before each round the run script makes a local git checkpoint (commit and tag, never a push).</p>
@@ -162,17 +185,20 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   }
 
   // V1.5.15: Auto run for the General tasks: one confirm (same wording as the classic card), then the taskAuto loop.
-  async function taskAutoStart(p: Project) {
+  async function taskAutoStart(p: Project, role = '') {
     const waiting = (p as PProject).waiting ?? 0;
+    const what = role ? (isRoleTarget(p) ? p.label : role) : 'the General tasks';
     const max = Number((data?.config as { GT_AUTO_MAX_TASKS?: number } | undefined)?.GT_AUTO_MAX_TASKS) || 25;
-    const ok = await confirm('Auto run the General tasks?', <>
+    const ok = await confirm(`Auto run ${what}?`, <>
       <p>Works through the {waiting} waiting task{waiting === 1 ? '' : 's'} one after another, until none are left.</p>
       <p className="g-muted">It stops when no task is left, after {max} tasks, at about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading), or when Claude Code cannot run at all. Before any push, deploy or real delete it asks you first.</p>
       <p className="g-muted">A task that fails is parked and handed to the Debugger once, and the run goes on with the next task; it is never run again on its own. One summary goes to your Owner Inbox. Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(p)]}.</p>
     </>, 'Auto run');
     if (!ok || !(await highOk(p, false)) || isRunning(p)) return;
-    toast('Auto run on: General tasks run one after another');
-    await startTaskAuto({ level: levelOf(p), reload, toast });
+    toast(`Auto run on: ${role ? what : 'General tasks'} run one after another`);
+    if (role) setActiveRole(role);
+    await startTaskAuto({ level: levelOf(p), reload, toast, role });
+    if (role) setActiveRole('');
   }
 
   // Clicking while Auto is on: the existing graceful stop (Stop stays the hard stop).
@@ -210,7 +236,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   async function runAll() {
     if (!data) return;
     if (!gate.unlocked) { toast(gate.line); return; }
-    const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !isRunning(p));
+    const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !isRunning(p) && !blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : ''));
     if (!list.length) { toast('Run all: no project has work.'); return; }
     const caps: { builderUsd?: number; pmUsd?: number } = (data.config && data.config.CAPS) || {};
     const ok = await confirm('Run all projects?', <>
@@ -261,6 +287,21 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const gateTip = gate.unlocked ? '' : gate.line;
   const noTarget = !target || !data;
   const why = paused ? pauseWhy(target) : '';
+  // V1.5.60-4: an open blocker (not resolved, dismissed or sent) stops Run and Auto from offering this round again.
+  const bk = target && !target.general && !tRun ? blockFor(blockers, target.name, target.currentRound && !/^none$/i.test(target.currentRound) ? target.currentRound : '') : null;
+  const blocked = !!bk && !paused;
+  const goToItem = () => { if (!bk) return; goTo('Projects'); setTimeout(() => openBlocker(bk.id), 300); };
+  // V1.5.57-4: the Graph status box's Run button runs through this dock (same gate, blocker, pause and hold rules).
+  const boxRun = useRef<(auto: boolean, name: string) => void>(() => {});
+  boxRun.current = (auto, name) => {
+    if (!target || target.name !== name || tRun || tAuto || paused || blocked || !gate.unlocked || !next.can) return;
+    void (auto && rule.many ? autoStart() : run(false));
+  };
+  useEffect(() => {
+    const f = (e: Event) => { const d = ((e as CustomEvent).detail || {}) as { project?: string; auto?: boolean }; boxRun.current(!!d.auto, String(d.project || '')); };
+    window.addEventListener('nd:dock-run', f);
+    return () => window.removeEventListener('nd:dock-run', f);
+  }, []);
   const tinted = targetColor.key !== 'neutral';
   const accent = { '--dc': targetColor.base, '--dt': targetColor.tint, '--dx': targetColor.text } as CSSProperties;
   const caption = tAuto ? (target?.general ? `Auto run: ${taskAuto.progress}` : 'Auto run: runs rounds until none are left') : undefined;
@@ -271,10 +312,11 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     <div className="g-dockstack" ref={stackRef}>
     {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} caption={caption} />}
     <div ref={dockRef} className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
-      <span className="g-dock-target" title={target ? `The buttons act on ${target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
-        <i />{target ? target.name : 'No project'}
+      <span className="g-dock-target" title={target ? `The buttons act on ${isRoleTarget(target) ? target.label : target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
+        <i />{target ? (isRoleTarget(target) ? target.label : target.name) : 'No project'}
       </span>
       {paused && <span className="g-dock-why" title={why || 'Paused'}>Paused{why ? `: ${why}` : ''}</span>}
+      {blocked && <span className="bk-strip" title={bk!.reasonText}><span>Blocked: {bk!.why}</span><Button onClick={goToItem}>Go to item</Button></span>}
       <Segmented<Lv>
         ariaLabel="Priority"
         value={lv}
@@ -287,14 +329,14 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       {paused ? (
         <Button variant="primary" disabled={noTarget || !gate.unlocked} title={gateTip || `Clear the pause of ${target!.name}; then ${next.label} is available`} onClick={() => void resume()}>Resume</Button>
       ) : (
-        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can} auto={tAuto} reduce={reduce} holdAuto={rule.many}
-          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
+        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many}
+          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : rule.aria}
           onRun={() => void run(false)} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
           {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
-      <Button className="g-dock-ic" aria-label="Dry run" disabled={noTarget || tRun || paused || !gate.unlocked} title={gateTip || (paused ? 'Dry run: resume first' : 'Dry run: a test run, nothing is changed')} onClick={() => void run(true)}><FlaskConical size={15} aria-hidden="true" /><span className="g-dock-lbl">Dry run</span></Button>
+      <Button className="g-dock-ic" aria-label="Dry run" disabled={noTarget || tRun || paused || !gate.unlocked || isRoleTarget(target)} title={gateTip || (isRoleTarget(target) ? 'Dry run: not available for this card' : paused ? 'Dry run: resume first' : 'Dry run: a test run, nothing is changed')} onClick={() => void run(true)}><FlaskConical size={15} aria-hidden="true" /><span className="g-dock-lbl">Dry run</span></Button>
       <Button className="g-dock-ic" aria-label="Run all" disabled={!data || !gate.unlocked} title={gateTip || 'Run all: one round of every project with work, together'} onClick={() => void runAll()}><ListChecks size={15} aria-hidden="true" /><span className="g-dock-lbl">Run all</span></Button>
       <Button className="g-dock-ic" aria-label={stopping.size ? 'Stop now' : 'Stop'} disabled={!runningNames.length} title={stopping.size ? 'Stop now: end the runs right away (forced stop)' : 'Stop: stop every run after its current step'} onClick={() => void stopAll()}>
         <Square size={14} aria-hidden="true" /><span className="g-dock-lbl">{stopping.size ? 'Stop now' : 'Stop'}</span>

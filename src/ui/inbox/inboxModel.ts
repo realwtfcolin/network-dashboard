@@ -8,9 +8,11 @@ import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import type { HandoffLine } from '../api';
 import { reportOf, type PProject } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
+import { liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
 
 export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you';
-export type Folder = 'Inbox' | 'Starred' | 'Snoozed' | 'Archive';
+// V1.5.84: also Deleted (trash) and Colin's own folders (`f:<id>`); the rules for which item shows where are in inboxorg.ts
+export type Folder = string;
 export const FOLDERS: Folder[] = ['Inbox', 'Starred', 'Snoozed', 'Archive'];
 
 export interface InboxItem {
@@ -21,7 +23,7 @@ export interface InboxItem {
 }
 /** What is kept of a handled item, so Archive can still list it after the vault drops it. */
 export interface Snap { subject: string; sender: string; project: string; label: Label; time: number }
-export interface ItemState { star?: boolean; read?: boolean; snooze?: number; arch?: number; snap?: Snap }
+export interface ItemState extends OrgState { star?: boolean; read?: boolean; snooze?: number; arch?: number; snap?: Snap }   // + trash, folder, gone (inboxorg.ts)
 export type StateMap = Record<string, ItemState>;
 
 const ARCHIVE_CAP = 200;
@@ -71,6 +73,11 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
   return out.sort((a, b) => b.time - a.time);
 }
 
+/** V1.5.67: the key of an item in the one handled/read state: `project|file` for a round report (the same key the project
+ *  card uses), else the item key itself (a handoff). A newer report has a new file name, so it flags again. */
+export const itemMarkKey = (i: { key: string; report?: { project: string; file: string } | null }) =>
+  i.key.startsWith('r|') && i.report ? `${i.report.project}|${i.report.file}` : i.key;
+
 /** Age at the right of a row: "2h", "Yesterday", "Dec 18". */
 export function ageOf(t: number, now = Date.now()): string {
   if (!t) return '';
@@ -87,17 +94,12 @@ export interface Row { item: InboxItem | null; key: string; snap: Snap; st: Item
 /** The rows of one folder. Live items show in Inbox, Starred and Snoozed; Archive lists handled items (kept as snapshots). */
 export function folderRows(items: InboxItem[], state: StateMap, folder: Folder, now = Date.now()): Row[] {
   const snapOf = (i: InboxItem): Snap => ({ subject: i.subject, sender: i.sender, project: i.project, label: i.label, time: i.time });
-  if (folder === 'Archive') {
-    return Object.entries(state).filter(([, s]) => s.arch && s.snap).sort((a, b) => (b[1].arch || 0) - (a[1].arch || 0)).slice(0, ARCHIVE_CAP)
+  // V1.5.84: Archive, Deleted and Colin's folders list snapshots (the item may be gone from the vault); the rest list live items. One rule: inboxorg.liveIn.
+  if (snapFolder(folder)) {
+    return Object.entries(state).filter(([, s]) => s.snap && liveIn(s, folder, now)).sort((a, b) => sortTime(b[1], folder) - sortTime(a[1], folder)).slice(0, folder === 'Archive' ? ARCHIVE_CAP : 500)
       .map(([key, s]) => ({ key, st: s, snap: s.snap!, item: items.find((i) => i.key === key) || null }));
   }
-  return items.filter((i) => {
-    const s = state[i.key];
-    if (s && s.arch) return false;
-    if (folder === 'Snoozed') return isSnoozed(s, now);
-    if (folder === 'Starred') return !!s && !!s.star;
-    return !isSnoozed(s, now);
-  }).map((i) => ({ key: i.key, item: i, st: state[i.key] || {}, snap: snapOf(i) }));
+  return items.filter((i) => liveIn(state[i.key], folder, now)).map((i) => ({ key: i.key, item: i, st: state[i.key] || {}, snap: snapOf(i) }));
 }
 
 /** Inbox folder counts: all that need Colin, the unread ones (the nav badge), and whether an unread one blocks work. */

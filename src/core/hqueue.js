@@ -30,10 +30,13 @@
 
   // Lessons go to the Vault Librarian, changes to the Project Manager (V1.2.61: or the Debugger when addressed to it),
   // findings to their role (research -> Researcher).
+  const DEBUG_TEXT = /\b(fix a report|failed and was parked|parked item|denied|bugs?|errors?|exceptions?|crash(es|ed)?|regression|broken|build (check )?failed|tests? (failed|denied)|exit 1|stack trace)\b/i;
   function roleFor(h) {
     const k = kindOf(h);
     if (k === 'lesson') return 'Vault Librarian';
-    if (k === 'change') return /^debugger$/i.test(one(h.to)) ? 'Debugger' : 'Project Manager';
+    // V1.5.80 (Colin): debugging, bugs and coding failures go to the Debugger, never to General tasks (the Project Manager). That is every change to or from the Debugger
+    // (its hop 2/2 follow-ups too: a failed second try goes to Colin, not round again) and any change whose text is about a failure, a parked item, a denied command or a bug.
+    if (k === 'change') return /^debugger$/i.test(one(h.to)) || /^debugger$/i.test(one(h.from)) || DEBUG_TEXT.test(one(h.summary || h.text)) ? 'Debugger' : 'Project Manager';
     return /\b(research|look up|web search|search the web)\b/i.test(h.text || '') ? 'Researcher' : one(h.to);
   }
   function taskFor(h) {
@@ -145,7 +148,7 @@
     const pq = toQueue([pk, pk], '');
     if (pq.length !== 1 || pq[0].role !== 'Debugger' || pq[0].kind !== 'change') f.push('parked line not queued once for the Debugger');
     if (toQueue([pk], `## New\n- ${pq[0].text} | role: Debugger\n`).length) f.push('parked line queued twice');
-    if (roleFor(H({ from: 'Debugger', text: 'x hop 2/2' })) !== 'Project Manager' || roleFor(H({ from: 'Project Manager', to: 'Debugger', text: 'y hop 2/2' })) !== 'Debugger') f.push('hop routing');
+    if (roleFor(H({ from: 'Debugger', text: 'x hop 2/2' })) !== 'Debugger' || roleFor(H({ from: 'Builder', to: 'Art Director', text: 'Sketch the new list' })) !== 'Project Manager' || roleFor(H({ from: 'Builder', to: 'Project Manager', text: 'The build failed with an error in treemap.ts' })) !== 'Debugger' || roleFor(H({ from: 'Project Manager', to: 'Debugger', text: 'y hop 2/2' })) !== 'Debugger') f.push('hop routing');
     if (toQueue([H({ to: 'Debugger', text: 'z hop 3/2' })], '').length) f.push('hop past 2 queued');
     // V1.5.2-3: the Debugger task names the round and every id with the reason, and a re-park (different "moved on to") adds no second task.
     const pk1 = H({ to: 'Debugger', text: 'In short: V9-1, V9-2 parked; the queue moved on to V8; hop 1/2. Title: Parked item needs you (V9) Asking you to: fix. Details: build denied' });

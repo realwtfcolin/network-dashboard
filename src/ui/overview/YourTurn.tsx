@@ -5,6 +5,7 @@ import { api } from '../api';
 import { onVaultChange } from '../graph/useLive';
 import { projectColor } from '../tokens';
 import { splitYourTurn } from '../reports/markdown';
+import { seenKey, useMarks } from '../projects/attention';
 
 interface Turn { project: string; file: string; stamp: string; items: string[] }
 const KEY = 'yourTurnTicks';
@@ -34,7 +35,8 @@ function useTurns(): Turn[] {
 }
 
 export function YourTurn() {
-  const turns = useTurns();
+  const marks = useMarks();
+  const turns = useTurns().filter((t) => marks.get(seenKey(t.project, t.file))?.how !== 'handled');   // V1.5.67: a handled report leaves "Waiting on you"
   const [ticks, setTicks] = useState(readTicks);
   const open = useMemo(() => turns.reduce((n, t) => n + t.items.filter((_x, i) => !ticks[`${t.project}|${t.file}|${i}`]).length, 0), [turns, ticks]);
   const flip = (k: string) => setTicks((s) => {

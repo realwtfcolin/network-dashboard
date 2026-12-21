@@ -38,7 +38,8 @@ function loadGeneral(brainDir) {
   const live = tasks.filter((t) => !t.parked);   // V1.5.39-3: parked tasks are listed but not waiting, so Auto run moves past them
   // V1.5.58: the Nightly vault check and the Debugger are their own cards, so General tasks counts only its own tasks (`ownWaiting`);
   // `waiting` stays the whole queue because Run task and Auto run still work through all of it.
-  const isVault = (x) => /\[vault-check \d{4}-\d{2}-\d{2}\]/.test(x.text), isDebug = (x) => /^debugger$/i.test(x.role);
+  const RS = require('./runsteps');   // V1.5.80: one rule for what a task is (vault check, debugging, general), by role and by what it says
+  const isVault = (x) => /\[vault-check \d{4}-\d{2}-\d{2}\]/.test(x.text), isDebug = (x) => RS.typeOfRole(x.role, x.text) === 'debug';
   const ownWaiting = live.filter((x) => !isVault(x) && !isDebug(x)).length, vaultWaiting = live.filter(isVault).length;
   return { tasks: tasks.slice(0, 20), waiting: live.length, ownWaiting, vaultWaiting, parked: tasks.length - live.length, kinds: require('./hqueue').countKinds(live), log, last };
 }

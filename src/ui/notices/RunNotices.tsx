@@ -42,6 +42,9 @@ const newest = (items: ReportItem[], project: string) => items.find((r) => r.pro
 export function RunNotices() {
   const { reduce } = useMotionPrefs();
   const [notes, setNotes] = useState<Notice[]>([]);
+  // V1.5.82: a general notice fades by itself; while the mouse is on it the fade waits (urgent ones never fade: model.ts autoMs / notify.ts)
+  const hovered = useRef<Set<number>>(new Set());
+  const fade = (id: number, ms: number) => { const arm = (left: number) => { setTimeout(() => { if (hovered.current.has(id)) arm(1000); else setNotes((xs) => goneNote(xs, id)); }, left); }; arm(ms); };
   const [issue, setIssue] = useState<IssueRef | null>(null);
   const [from, setFrom] = useState<Origin | null>(null);
   const prev = useRef<Map<string, boolean> | null>(null);
@@ -70,15 +73,16 @@ export function RunNotices() {
       if (!alive) return;
       setNotes((xs) => addNote(xs, n));
       const ms = autoMs(kind);
-      if (ms) setTimeout(() => setNotes((xs) => goneNote(xs, n.id)), ms);   // needs-you and failed stay until dismissed or opened
+      if (ms) fade(n.id, ms);   // needs-you and failed stay until dismissed or opened
       const a = d.alert || {};
       if (a.sound !== false) finishSound(kind);
       api.flash();
       tabNotice(name, kind === 'needs'); beepIfOn();   // V1.4.3-1: web mode only
       if (needsRestart(d.uiBuiltAt, STARTED, restartShown)) {   // V1.5.11-3: calm note, stays until "Got it"
         restartShown = Number(d.uiBuiltAt);
-        const r: Notice = { id: ++seq, kind: 'needs', line: RESTART_TEXT, text: RESTART_TEXT, issue: null, restart: true };
+        const r: Notice = { id: ++seq, kind: 'ok', line: RESTART_TEXT, text: RESTART_TEXT, issue: null, restart: true };   // V1.5.82: general information: it fades (the top-bar "Restart to update" pill is the urgent one)
         setNotes((xs) => addNote(xs, r));
+        fade(r.id, autoMs('ok'));
       }
     };
     const load = async () => {
@@ -118,7 +122,7 @@ export function RunNotices() {
       <div className="nt-stack" aria-live="polite">
         <AnimatePresence initial={false}>
           {shownNotes(notes).map((n) => (
-            <motion.div key={n.id} role={n.kind === 'failed' ? 'alert' : 'status'} className={`glass nt-toast nt-${n.kind}`} title={n.line}
+            <motion.div key={n.id} role={n.kind === 'failed' ? 'alert' : 'status'} className={`glass nt-toast nt-${n.kind}`} title={n.line} onMouseEnter={() => hovered.current.add(n.id)} onMouseLeave={() => hovered.current.delete(n.id)}
               initial={reduce ? false : { opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 40 }} transition={springs.pop}>
               <span className="nt-ico" aria-label={n.kind === 'failed' ? 'Failed' : n.kind === 'needs' ? 'Needs you' : 'Passed'}>

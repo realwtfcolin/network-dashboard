@@ -45,7 +45,10 @@ function register(getWin, getVault, readSettings) {
       const v = loadVault(getVault()), gt = (v.projects || []).find((p) => p.general) || {};
       const keys = [...readTasks().matchAll(/\[hq \w+ ([a-z0-9]+)\]/g)].map((m) => m[1]);
       const DC = require('./core/debugcard');
-      return { ok: true, running: !!gt.running, rows: DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.running }) };
+      // V1.5.77: a needs-you row that was cleared in the Inbox (handled mark, e.g. its round is not parked any more) is not listed here either
+      let cleared = new Set(); try { cleared = new Set(((readSettings && readSettings().handledItems) || []).filter((m) => m && m.how === 'handled').map((m) => m.key)); } catch { /* no marks */ }
+      const rows = DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.running }).filter((r) => !(r.state === 'needs you' && r.ref && cleared.has('h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'))));
+      return { ok: true, running: !!gt.running, rows };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('debugcard:start', (_e, id) => {

@@ -7,6 +7,8 @@ import { goTo } from '../nav';
 import { jumpToReport } from '../admin/jump';
 import { LABEL_CLASS } from './InboxList';
 import type { Row } from './inboxModel';
+import { BlockerRow } from '../blockers/BlockerRow';
+import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 
 // Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
 const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
@@ -21,6 +23,7 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => { setNote(''); setBusy(false); setMsg(null); clearTimeout(timer.current); }, [row?.key]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const { rows: blockers } = useBlockers(row?.key);   // V1.5.60: the open item shows its blocker's action row
 
   if (!row) return <div className="ib-pane ib-pane-empty"><p>Pick an item to read it.</p></div>;
   const it = row.item, x = it?.handoff;
@@ -34,6 +37,7 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
   };
   const copy = () => { if (!it?.command) return; void navigator.clipboard.writeText(it.command).then(() => setMsg({ text: `Copied: ${it.command}`, err: false }), () => setMsg({ text: 'Could not copy.', err: true })); };
   const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
+  const blk = blockerForItem(blockers, it);
   const when = row.snap.time ? new Date(row.snap.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
@@ -48,6 +52,7 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
           </div>
         </div>
       </div>
+      {blk && <div style={{ padding: '0 16px 8px' }}><BlockerRow b={blk} layout="wide" onDone={() => onDone(row.key)} /></div>}
       <div className="ib-body">
         {!it && <p className="ib-p ib-faint">This item was handled and is no longer open. It is kept here in Archive.</p>}
         {it && <>

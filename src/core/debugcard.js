@@ -6,7 +6,7 @@
 const HQ = require('./hqueue');
 const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const isColinLine = (h) => !!(h && h.status === 'open' && !HQ.closedText(h) && one(h.summary || h.text) && (h.needsColin || /^colin$/i.test(one(h.to))) && (HQ.hopInfo(h) || /^debugger$/i.test(one(h.from))));
-const isDebugLine = (h) => HQ.open(h) && /^debugger$/i.test(one(h.to));
+const isDebugLine = (h) => HQ.open(h) && (/^debugger$/i.test(one(h.to)) || (/^debugger$/i.test(one(h.from)) && !!HQ.hopInfo(h)));   // V1.5.80: the Debugger's own hop 2/2 follow-ups are debugging tasks too
 
 // handoffs: parsed lines; queuedKeys: keys in Tasks.md "## New"; running: the General tasks lane is running now.
 function list(handoffs, opts) {

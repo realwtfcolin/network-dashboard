@@ -57,6 +57,10 @@ contextBridge.exposeInMainWorld('api', {
   blockersResolve: (id, confirmed) => ipcRenderer.invoke('blockers:resolve', id, confirmed),
   blockersDebug: (id) => ipcRenderer.invoke('blockers:debug', id),
   blockersDismiss: (id, note) => ipcRenderer.invoke('blockers:dismiss', id, note),
+  safecmdRun: (id) => ipcRenderer.invoke('safecmd:run', id),   // V1.5.76
+  safecmdStatus: (id) => ipcRenderer.invoke('safecmd:status', id),
+  handledList: () => ipcRenderer.invoke('handled:list'),   // V1.5.67
+  handledMark: (key, how, text) => ipcRenderer.invoke('handled:mark', key, how, text),
   usageLog: (five, weekly) => ipcRenderer.invoke('usage:log', five, weekly),
   usageModel: () => ipcRenderer.invoke('usage:model'),
   usageSetResets: (five, week) => ipcRenderer.invoke('usage:setResets', five, week),
@@ -69,11 +73,15 @@ contextBridge.exposeInMainWorld('api', {
   overviewUpdates: () => ipcRenderer.invoke('overview:updates'),                 // V1.3.5: finished-round notices
   clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  appStatus: () => ipcRenderer.invoke('app:status'),   // V1.5.76
+  reloadWindow: () => ipcRenderer.invoke('window:reload'),
   onRefreshKey: (cb) => { ipcRenderer.on('window:refreshKey', () => cb()); },
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
   queueList: (full) => ipcRenderer.invoke('queue:list', full === true),                            // V1.4.4: Projects queue list
   queueNext: (name) => ipcRenderer.invoke('queue:next', String(name)),
+  inboxPurge: (items, confirmed) => ipcRenderer.invoke('inbox:purge', Array.isArray(items) ? items.map((x) => ({ project: String(x && x.project), file: String(x && x.file) })) : [], confirmed === true),   // V1.5.84
+  queueReorder: (name, order) => ipcRenderer.invoke('queue:reorder', String(name), Array.isArray(order) ? order.map(String) : []),   // V1.5.83
   reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list
   reportsRead: (name, file, archived) => ipcRenderer.invoke('reports:read', String(name), String(file), archived === true),
   brainData: () => ipcRenderer.invoke('brain:data'),                              // V1.3.14: Roles & Skills tab

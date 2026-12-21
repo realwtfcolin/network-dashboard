@@ -1,6 +1,8 @@
 // V1.5.23: which projects have a latest report that needs Colin (needs you or failed) and has not been opened yet.
 // "Seen" is the report's file name per project in localStorage; a newer needs-you report has a new file name and marks again.
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
+import handledMod from '../../core/handled.js';
+import { api, isRemote } from '../api';
 import { reportOf, type PProject } from './model';
 
 const KEY = 'nd-seen-reports';
@@ -27,30 +29,65 @@ export function attentionOf(projects: PProject[] | null | undefined, seen: Reado
 /** The sidebar badge text: nothing at 0, the number up to 9, then 9+. */
 export const badgeText = (n: number) => (n <= 0 ? '' : n > 9 ? '9+' : String(n));
 
-let seen: Set<string> | null = null;
+// V1.5.67-2: the one handled / read state (rules in src/core/handled.js). Marks live in the settings file (handled:list /
+// handled:mark, local window only); localStorage keeps a copy so the remote tab and a slow start still work. An old
+// "seen" key (V1.5.23) loads as a read mark with no time.
+export type Mark = { key: string; how: 'read' | 'handled'; at: number; text?: string };
+const H = handledMod as unknown as {
+  mark(list: Mark[], key: string, how: string, at?: number, text?: string): Mark[]; normalize(list: unknown): Mark[]; label(m: Mark | null, now?: number): string;
+};
+const MARKS_KEY = 'nd-handled-marks';
+let marks: Mark[] | null = null;
+let keys: Set<string> = new Set();
 let version = 0;
 const subs = new Set<() => void>();
-function load(): Set<string> {
-  if (seen) return seen;
-  seen = new Set();
-  try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(a)) for (const x of a) seen.add(String(x)); } catch { /* start empty */ }
-  return seen;
+const publish = () => { keys = new Set((marks || []).map((m) => m.key)); version++; subs.forEach((f) => f()); };
+function load(): Mark[] {
+  if (marks) return marks;
+  let list: Mark[] = [];
+  try { list = H.normalize(JSON.parse(localStorage.getItem(MARKS_KEY) || '[]')); } catch { /* start empty */ }
+  try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(a)) for (const x of a.slice(-CAP)) if (!list.some((m) => m.key === String(x))) list = H.mark(list, String(x), 'read', 0); } catch { /* none */ }
+  marks = list; keys = new Set(list.map((m) => m.key));
+  if (!isRemote) void reloadMarks();
+  return marks;
 }
-export function markSeen(project: string, file: string) {
-  if (!file) return;
-  const s = load(), k = seenKey(project, file);
-  if (s.has(k)) return;
-  s.add(k);
-  const keep = [...s].slice(-CAP);
-  seen = new Set(keep);
-  try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* kept in memory only */ }
-  version++;
-  subs.forEach((f) => f());
+const save = () => { try { localStorage.setItem(MARKS_KEY, JSON.stringify(marks || [])); } catch { /* kept in memory only */ } };
+/** Fetch the marks from the settings file and merge them in (the file wins on a clash). */
+export async function reloadMarks(): Promise<void> {
+  if (isRemote) return;
+  try {
+    const r = (await api.handledList()) as { ok?: boolean; marks?: Mark[] } | null;
+    if (!r || !r.ok || !Array.isArray(r.marks)) return;
+    let list = load();
+    for (const m of r.marks) list = H.mark(list, m.key, m.how, m.at, m.text);
+    marks = list; save(); publish();
+  } catch { /* keep what we have */ }
 }
-/** The seen set; the component re-renders when a report is opened. */
+/** Mark one item key read or handled (call after the action itself worked). Handled beats read. */
+export function markKey(key: string, how: 'read' | 'handled' = 'read', text?: string) {
+  if (!key) return;
+  const before = load(), next = H.mark(before, key, how, Date.now(), text);
+  if (next === before) return;
+  const old = before.find((m) => m.key === key);
+  if (old && old.how === how) return;
+  if (old && old.how === 'handled' && how === 'read') return;
+  marks = next; save(); publish();
+  if (!isRemote) void api.handledMark(key, how, text).catch(() => undefined);
+}
+export const markSeen = (project: string, file: string, how: 'read' | 'handled' = 'read') => { if (file) markKey(seenKey(project, file), how); };
+/** The mark of one report, or null; and the words for it ("Handled 14:05"). */
+export const markOf = (list: ReadonlyMap<string, Mark>, project: string, file: string): Mark | null => list.get(seenKey(project, file)) || null;
+export const markLabel = (m: Mark | null) => H.label(m);
+/** The seen keys; the component re-renders when an item is marked. */
 export function useSeen(): ReadonlySet<string> {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => version);
-  return load();
+  load();
+  return keys;
+}
+/** The marks by key (for the "Handled" / "Read" check on a card and for hiding handled Inbox items). */
+export function useMarks(): ReadonlyMap<string, Mark> {
+  const v = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => version);
+  return useMemo(() => new Map(load().map((m) => [m.key, m] as [string, Mark])), [v]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Returns failures (same convention as the other ui selfTests). */

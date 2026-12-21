@@ -16,10 +16,12 @@ export function UsageStatus({ res, error, now, est }: { res: UsageOverview | nul
     text = `Could not refresh usage: ${error}.` + (res ? ' Showing the last data received.' : '');
   } else if (res) {
     const st = res.state || 'none';
-    if (st === 'live' && res.lastUpdated) text = `Updated ${ago(now - res.lastUpdated)}`;
-    else if (st === 'stale' && res.lastUpdated) { tone = 'warn'; text = `Stale: last live reading ${ago(now - res.lastUpdated)}. Open a Claude Code session to refresh.`; }
+    // V1.5.86: every round, task, Vault check and Debugging run refreshes the reading when it starts and when it ends, so say where this one came from.
+    const via = res.live?.source === 'headless run' ? ' (taken by a run)' : res.live?.source === 'status line' ? ' (from the open Claude Code session)' : '';
+    if (st === 'live' && res.lastUpdated) text = `Updated ${ago(now - res.lastUpdated)}${via}`;
+    else if (st === 'stale' && res.lastUpdated) { tone = 'warn'; text = `Stale: last live reading ${ago(now - res.lastUpdated)}${via}. It refreshes when any run starts or ends, or while a Claude Code session is open.`; }
     else if (st === 'error') { tone = 'bad'; text = `${res.liveError || 'usage-live.json cannot be read'}. Showing the Usage Log.`; }
-    else { tone = 'warn'; text = 'No live reading yet. Showing the Usage Log' + (est ? ' and estimates' : '') + '. Open a Claude Code session to get one.'; }
+    else { tone = 'warn'; text = 'No live reading yet. Showing the Usage Log' + (est ? ' and estimates' : '') + '. The next run (or an open Claude Code session) takes one.'; }
   } else text = 'Loading usage...';
   return (
     <div className={`ov-ustatus ${tone}`} role="status">

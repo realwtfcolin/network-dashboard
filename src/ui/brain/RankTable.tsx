@@ -6,6 +6,7 @@ import { FileText, Puzzle } from 'lucide-react';
 import type { BrainRole, BrainSkill, BrainUsage } from '../api';
 import { Segmented } from '../components/Segmented';
 import { Button } from '../components/Button';
+import { RoleIcon } from '../components/RoleIcon';
 import { initials, primaryRoles } from './scene';
 
 export type Tab = 'roles' | 'skills';
@@ -62,7 +63,7 @@ export function RankTable(p: Props) {
       return (
         <div key={id} {...row(id, i, hit)}>
           <div className="rk">{i + 1}</div>
-          <div className="br-ic">{initials(r.n)}</div>
+          <RoleIcon className="br-ic" role={r.n} size={30} fallback={initials(r.n)} />
           <div className="nm"><b>{r.n}</b><span>{r.kind}{r.me ? ' · ' + r.me : ''}</span></div>
           <div className="us" title={u ? `About $${u.usd} of this week's estimated $${U!.totalUsd}` : 'No finished round used this role this week'}>
             <div className="ub"><div className="f" style={{ width: `${((u?.pct || 0) / mx) * 100}%` }}>{parts.map(([pr, s]) => <i key={pr} style={{ flex: s, background: p.colorOf(pr) }} />)}</div></div>

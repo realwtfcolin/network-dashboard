@@ -3,8 +3,9 @@
 // in place: no window reload, so the tab, scroll position and any open pop-up stay. It only reads; it never starts, stops or changes a round.
 import { useSyncExternalStore } from 'react';
 import { runRefreshers } from './graph/useLive';
+import { checkBuild, reloadForNewBuild } from './appbuild';   // V1.5.76
 
-export interface RefreshState { phase: 'idle' | 'running' | 'done' | 'error'; at: number; error: string }
+export interface RefreshState { phase: 'idle' | 'running' | 'done' | 'error'; at: number; error: string; note?: string }
 let state: RefreshState = { phase: 'idle', at: 0, error: '' };
 const subs = new Set<() => void>();
 const set = (s: RefreshState) => { state = s; subs.forEach((f) => f()); };
@@ -24,9 +25,13 @@ export function refreshAll(): Promise<void> {
       const res = await runRefreshers();
       for (const r of res) if (r.status === 'rejected') { failed++; if (!first) first = String((r.reason as Error)?.message || r.reason); }
     } catch (e) { failed++; first = String((e as Error)?.message || e); }
+    // V1.5.76: a newer UI build on disk than the one this window loaded: say so, then reload the window (the open tab is kept). Otherwise: data-only refresh as before.
+    let newer = false;
+    if (!failed) { try { newer = (await checkBuild()).newer; } catch { /* data refresh stands */ } } else { void checkBuild(); }
     const wait = MIN_MS - (Date.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     set(failed ? { phase: 'error', at: Date.now(), error: `Refresh failed for ${failed} part${failed === 1 ? '' : 's'}${first ? `: ${first.slice(0, 120)}` : ''}` } : { phase: 'done', at: Date.now(), error: '' });
+    if (newer && !failed) { set({ phase: 'done', at: Date.now(), error: '', note: 'Loaded new build' }); await new Promise((r) => setTimeout(r, 450)); await reloadForNewBuild(); }
     clearT = setTimeout(() => { if (state.phase === 'done') set({ ...state, phase: 'idle' }); }, 3500);   // errors stay until the next try
     flight = null;
   })();

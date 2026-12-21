@@ -107,7 +107,11 @@ async function start(vault) {
             if ((await head()) !== view) { r.ok = false; r.errors.push('the window showed "' + (await head()) + '" instead of this view'); }
           }
         } catch {}
+        // V1.5.83: the start-up "Something is waiting for you" dialog covers the screen when anything needs Colin: press Later on it (a screen-only click) so the view itself is photographed
+        try { await js("(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find((x)=>/^later$/i.test((x.textContent||'').trim()));if(b)b.click();})()"); await sleep(500); } catch {}
         try { const img = await wc.capturePage(); const f = view.replace(/[^A-Za-z]+/g, '-') + '.png'; fs.writeFileSync(path.join(SHOTS, f), img.toPNG()); result.shots[view] = f; } catch {}
+        // V1.5.81: a second Projects shot with every card folded (the chevrons only change this window's own screen state), then unfold again
+        if (view === 'Projects') { try { await js("document.querySelectorAll('.pcard-fold').forEach((b)=>b.click())"); await sleep(900); const img2 = await wc.capturePage(); fs.writeFileSync(path.join(SHOTS, 'Projects-folded.png'), img2.toPNG()); result.shots['Projects (folded)'] = 'Projects-folded.png'; await js("document.querySelectorAll('.pcard-fold').forEach((b)=>b.click())"); await sleep(500); } catch {} }
       }
       result.results.push(r);
     }

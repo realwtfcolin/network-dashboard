@@ -1,0 +1,42 @@
+/* V1.5.60: the shared BlockerRow (mockup notes/mockup/V1.5.60-1). Existing tokens only; no extra effects, no shadow. */
+.bk { border: var(--bw-strong) solid var(--p-amber); border-radius: var(--r-btn); background: var(--p-amber-tint); padding: 8px 10px; display: grid; gap: 6px; min-width: 0; font-variant-numeric: tabular-nums; }
+.bk.bk-err { border-color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.bk-l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bk-chip { display: inline-flex; align-items: center; gap: 4px; border: 2px solid currentColor; border-radius: var(--r-pill); padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--p-amber); }
+.bk-err .bk-chip { color: var(--error); }
+.bk-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.bk-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.bk-age { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.bk-l2 { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-l2 code, .bk-p code { font-family: ui-monospace, Consolas, monospace; }
+.bk-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.bk-acts.stack { display: grid; grid-template-columns: 1fr 1fr; }
+.bk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-size: 12px; }
+.bk-btn:disabled { cursor: not-allowed; }
+.bk-sent { color: var(--ok); }
+.bk-errline { color: var(--error); font-size: 12px; }
+.bk-done { display: flex; align-items: center; gap: 6px; color: var(--ok); font-size: 12px; padding: 6px 0; }
+.bk-strip { height: 32px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: var(--bw-strong) solid var(--p-amber); border-radius: var(--r-btn); background: var(--p-amber-tint); white-space: nowrap; overflow: hidden; }
+.bk-strip-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
+.bk-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--r-btn); border: var(--bw-strong) solid var(--border, currentColor); background: transparent; color: inherit; cursor: pointer; }
+.bk-ico:disabled { opacity: .45; cursor: not-allowed; }
+.bk-ico-ok { border-color: var(--ok); }
+.bk-ico-no { border-color: var(--error); }
+.bk-p { margin: 8px 0; font-size: 13px; line-height: 1.45; }
+.bk-faint { color: var(--muted); font-size: 12px; }
+.bk-h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.bk-pre { margin: 0; max-height: 220px; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 8px; border-radius: var(--r-pill); background: rgba(0, 0, 0, .25); }
+.bk-note { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: var(--r-pill); background: rgba(0, 0, 0, .25); color: inherit; border: var(--bw-hair) solid rgba(255, 255, 255, .15); }
+.bk-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.bk-link { background: none; border: 0; padding: 0; color: var(--p-cyan); cursor: pointer; font-size: 12px; text-decoration: underline; }
+/* Run dock strip (V1.5.60-4) */
+.bk-strip { display: flex; align-items: center; gap: 8px; border-left: var(--bw-strong) solid var(--p-amber); padding: 2px 8px; font-size: 12px; color: var(--p-amber); max-width: 320px; min-width: 0; }
+.bk-strip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-strip button { flex: none; cursor: pointer; }
+/* Project card in a blocked state */
+.pcard.pcard-blocked { border: var(--bw-strong) solid var(--p-amber); }
+.pcard .bk { margin-top: 8px; }
+/* Debugger card: one collapsed row per needs-you item */
+.dbc-tog { display: inline-flex; align-items: center; cursor: pointer; }
+.dbc-working { color: var(--p-cyan); font-size: 11px; }
+@media (max-width: 600px) { .bk-btn { min-height: 44px; } }

@@ -29,6 +29,13 @@ function attach(win) {
   win.on('leave-full-screen', send);
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { e.preventDefault(); win.setFullScreen(!win.isFullScreen()); }
+    // V1.5.74: Ctrl+Shift+R (or Shift+F5) reloads the WHOLE window from the built UI. F5 and Ctrl+R only refresh data, so after a `npm run ui:build` the open
+    // window kept the old screens (The Hive card looked unfixed for that reason) until the app was restarted.
+    if (input.type === 'keyDown' && input.shift && !input.alt && (input.key === 'F5' || (input.control && String(input.key).toLowerCase() === 'r'))) {
+      e.preventDefault();
+      if (!win.isDestroyed()) win.webContents.reloadIgnoringCache();
+      return;
+    }
     // V1.5.61: F5 and Ctrl+R refresh the data in place (the Refresh button), never reload the window.
     if (input.type === 'keyDown' && (input.key === 'F5' || (input.control && !input.alt && !input.shift && String(input.key).toLowerCase() === 'r'))) {
       e.preventDefault();

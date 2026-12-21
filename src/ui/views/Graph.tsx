@@ -10,6 +10,7 @@ import { buildGraph, colorOf, shapeKey, type GNode } from '../graph/model';
 import { useGate, useLive } from '../graph/useLive';
 import { Stage } from '../graph/Stage';
 import { Legend, RightNow } from '../graph/Panels';
+import { newestStep, roleRing } from '../graph/statusModel';
 import { RunDock } from '../components/RunDock';
 import { WorkerList } from '../fanout/WorkerList';
 import { WorkerChips } from '../fanout/WorkerChips';
@@ -32,7 +33,7 @@ export function Graph() {
   });
   const gate = useGate();
   const { data, steps: stepMap } = live;
-  const graph = useMemo(() => (data ? buildGraph(data) : { nodes: [] as GNode[], edges: [] }), [data]);
+  const graph = useMemo(() => (data ? buildGraph(data) : { nodes: [] as GNode[], edges: [], areas: [] }), [data]);
   // V1.3.10: a running fan-out adds orange split/merge pulses and per-role progress rings (look only).
   const fo = useFanout();
   const look = useMemo(() => fanoutLook(fo.status, graph.nodes, 0), [fo.status, graph.nodes]);
@@ -41,6 +42,8 @@ export function Graph() {
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const dataRef = useRef(data); dataRef.current = data;
   const colorFor = useCallback((name: string) => (isFanoutProject(name) ? FANOUT_ORANGE : colorOf(dataRef.current, name)), []);
+  // V1.5.57-5: the role that works right now gets a ring in its colour (cleared when the step ends).
+  const hl = useMemo(() => roleRing(data, graph.nodes, newestStep(stepMap.values()), (p) => colorFor(p).base), [data, graph.nodes, stepMap, colorFor]);
 
   const [focus, setFocusRaw] = useState<string | null>(null);
   const { selected, setSelected } = useSelection();
@@ -95,11 +98,11 @@ export function Graph() {
   return (
     <div ref={box} className="g-view">
       {graph.nodes.length > 0 && (
-        <Stage nodes={graph.nodes} edges={graph.edges} shape={shape} steps={steps} colorFor={colorFor} focus={focus}
-          selected={sel ? sel.id : null} rings={look.rings} reduce={reduce} onSelect={onSelect} onHover={onHover} />
+        <Stage nodes={graph.nodes} edges={graph.edges} areas={graph.areas} shape={shape} steps={steps} colorFor={colorFor} focus={focus}
+          selected={sel ? sel.id : null} rings={look.rings} hl={hl} reduce={reduce} onSelect={onSelect} onHover={onHover} />
       )}
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
-      <RightNow data={data} steps={steps} feed={live.feed} colorFor={colorFor} />
+      <RightNow data={data} steps={steps} feed={live.feed} nodes={graph.nodes} colorFor={colorFor} reduce={reduce} />
       <Legend projects={projects} focus={focus} onFocus={setFocus} />
       <WorkerList />
       <WorkerChips project={target && !target.general ? target.name : undefined} />

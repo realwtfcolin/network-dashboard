@@ -8,9 +8,10 @@ const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Inbox', 'Admi
 // The only invoke channels the hidden window may call. Anything else is refused and recorded.
 const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git', 'setup:projgit', 'obsidian:status', 'report:list', 'runlog:list',
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
-  'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status']);
+  'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status',
+  'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list']);   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
-const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
+const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run(?!log:)|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
 
 // Controls that must never carry data-qa="safe" (checked at build time by scripts/check.mjs).
 const UNSAFE_WORDS = /run round|dry run|run all|\bstop\b|resume|clear lock|approve|decline|\bfix\b|add project|rotate|remote access|delete|remove|\bsend\b|publish|deploy|commit|push|\brun\b/i;
@@ -157,7 +158,10 @@ function selfTest() {
     if (S.endStages(st, 9000, true)[3].status !== 'failed') f.push('a failed run marks the running stage failed');
     if (S.applyStep(st, 'task', 'Debugger', 5000).pop().label !== 'Delegated to Debugger') f.push('a delegated task adds a node');
     if (st.some((s) => s.id === 'ui') || !S.applyStep(st, 'ui-build', '', 5000).some((s) => s.id === 'ui')) f.push('the UI build node appears only when the step exists');
-    if (S.applyStep([], 'task', 'Builder', 1)[0].id !== 'build') f.push('a task on its own is the Build stage');
+    { // V1.5.79: a task on its own is ONE step named for the task (not "Build"), with no Check or Review
+      const RS = require('./runsteps'), one = S.applyStep([], 'task', 'Vault Librarian', 1, RS.taskLabel);
+      if (one.length !== 1 || one[0].id !== 'task' || one[0].label !== 'Vault check' || S.applyStep([], 'task', 'Debugger', 1, RS.taskLabel)[0].label !== 'Debugging' || S.applyStep([], 'task', 'Project Manager', 1, RS.taskLabel)[0].label !== 'Task · Project Manager') f.push('a task on its own is one step named for the task (Vault check, Debugging, Task · <Role>)');
+    }
     if (S.stageFill({ id: 'build', label: 'Build', startedAt: 0, status: 'running' }, 5e9, 6e5) > 0.96) f.push('a running stage never shows full');
     if (/rm-phases/.test(fs.readFileSync(path.join(ui, 'RunMeter.tsx'), 'utf8').replace(/\/\/.*$/gm, ''))) f.push('RunMeter must not render .rm-phases');
     const css = fs.readFileSync(path.join(ui, 'runstepper.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -266,9 +270,12 @@ function selfTest() {
     if (parts.length < 2 || !/'Not connected to GitHub'/.test(body) || !/'No commits on GitHub'/.test(body)) f.push('GitRow: the not-connected chips need the exact texts "Not connected to GitHub" and "No commits on GitHub"');
     if (!/<X size=\{12\} aria-label="No"/.test(row) || !/<Check size=\{12\} aria-label="Yes"/.test(row)) f.push('GitRow: chips need the X and Check icons with aria-labels');
     const css = fs.readFileSync(path.join(pj, 'projects.css'), 'utf8');
-    if (!/\.pj-grid\s*\{[^}]*grid-auto-rows:\s*1fr/.test(css)) f.push('projects.css: .pj-grid must use grid-auto-rows: 1fr');
+    // V1.5.65 (Colin): cards size to their content; stretched equal rows left a big empty gap above the queue divider on short cards
+    if (/\.pj-grid\s*\{[^}]*grid-auto-rows:\s*1fr/.test(css) || !/\.pj-grid\s*\{[^}]*align-items:\s*start/.test(css)) f.push('projects.css: .pj-grid must size cards to their content (align-items: start, no grid-auto-rows: 1fr)');
     if (/\.gh-(row|r1|r2|r3)\s*\{[^}]*flex-wrap:\s*wrap/.test(css) || /\.gh-r[123][^{]*\{[^}]*flex-wrap:\s*wrap/.test(css)) f.push('projects.css: the .gh-row rows must not wrap');
     if (!/\.gh-row\s*\{[^}]*margin-top:\s*auto/.test(css)) f.push('projects.css: .gh-row must be pinned to the card bottom (margin-top: auto)');
+    // V1.5.74: Ctrl+Shift+R reloads the whole window from the built UI
+    if (!/input\.shift[\s\S]{0,200}reloadIgnoringCache/.test(fs.readFileSync(path.join(__dirname, '..', 'main-window.js'), 'utf8'))) f.push('main-window: Ctrl+Shift+R must call reloadIgnoringCache');
     const mg = fs.readFileSync(path.join(__dirname, '..', 'main-gitconnect.js'), 'utf8');
     if (/--push|shell:\s*true/.test(mg)) f.push('main-gitconnect must never push or use a shell');
   } catch (e) { f.push('connect github check failed: ' + e.message); }
@@ -292,6 +299,19 @@ function selfTest() {
     if (!/file: info\.name/.test(rd('projects', 'model.ts'))) f.push('model.ts: reportOf must carry the report file name');
     if (!/readReport[\s\S]{0,400}name: n,/.test(fs.readFileSync(path.join(__dirname, 'vault.js'), 'utf8'))) f.push('vault.js: lastReportInfo must carry the report file name');
   } catch (e) { f.push('report attention check failed: ' + e.message); }
+  try { // V1.5.67: one handled/read state; every place that decides "needs you" reads it (rules and marks tested in core/handled.js)
+    const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
+    const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
+    const att = rd('projects', 'attention.ts'), pj = rd('views', 'Projects.tsx'), ibx = rd('inbox', 'useInbox.ts'), view = rd('inbox', 'InboxView.tsx');
+    if (!/core\/handled\.js/.test(att) || !/api\.handledMark/.test(att) || !/api\.handledList/.test(att)) f.push('attention.ts: marks must come from core/handled.js and be saved through handled:mark / handled:list');
+    if (!/seen = useSeen\(\)[\s\S]*attentionOf\(list, seen\)/.test(pj) || !/\{attn && <i className=\{`pcard-dot/.test(pj)) f.push('Projects: the blinking dot must follow attentionOf (marked items never blink)');
+    if (!/pcard-done \$\{mk\.how\}/.test(pj) || !/markLabel\(mk\)/.test(pj) || !/mk \? 'done' : rep\.kind/.test(pj)) f.push('Projects: a handled or read report must show a check mark, its word and time, and a calm Open button');
+    if (!/itemMarkKey/.test(ibx) || !/how !== 'handled'/.test(ibx)) f.push('useInbox: a handled item must leave the list');
+    if (!/markKey\(itemMarkKey\(it\), how\)/.test(view) || !/mark\(keys, 'handled'\)/.test(view) || !/mark\(\[k\], 'read'\)/.test(view)) f.push('InboxView: open must mark read; Mark done must mark handled');
+    const mb = fs.readFileSync(path.join(__dirname, '..', 'main-blockers.js'), 'utf8');
+    if (!/addMark\(s, H\.keyOf\(b\.project, b\.file\), 'handled'/.test(mb) || mb.indexOf("addMark(s, H.keyOf") - mb.lastIndexOf('settings.update', mb.indexOf("addMark(s, H.keyOf")) > 600) f.push('main-blockers: the handled mark must be written with the action, after the plan succeeded');
+    if (!/useMarks\(\)/.test(rd('overview', 'YourTurn.tsx'))) f.push('YourTurn: a handled report must leave Waiting on you');
+  } catch (e) { f.push('handled state check failed: ' + e.message); }
   try { // V1.5.37: notices are cards at the bottom right, short toasts at the bottom center; nothing in the top bar
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
     const rd = (...p) => fs.readFileSync(path.join(ui, ...p), 'utf8');
@@ -303,7 +323,7 @@ function selfTest() {
     if (!/className="nt-stack"/.test(nt)) f.push('notices: RunNotices must render the .nt-stack card stack');
     if (!/role=\{n\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
     if (!/Live<\/span>\s*<div className="flex-1" \/>/.test(app)) f.push('App: the spacer between Live and the Claude chip is missing');
-    if (!/\.toast\s*\{[^}]*position:\s*fixed[^}]*bottom:/.test(rd('styles.css'))) f.push('styles.css: .toast must be fixed at the bottom');
+    if (!/\.toast-stack\s*\{[^}]*position:\s*fixed[^}]*bottom:/.test(rd("styles.css"))) f.push("styles.css: the toast stack must be fixed at the bottom");
     if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
   } catch (e) { f.push('notice slot check failed: ' + e.message); }
   try { // V1.5.34: the sidebar Reports tab is now the owner Inbox; reports live in Admin > History (inboxModel.ts selfTest runs in the UI harness)
@@ -338,11 +358,27 @@ function selfTest() {
     const q = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'QueueList.tsx'), 'utf8');
     if (!/No rounds yet/.test(q)) f.push('QueueList: the "No rounds yet" line is missing');
   } catch (e) { f.push('round plan check failed: ' + e.message); }
+  try { // V1.5.60-6: the shared blocker action row; Resolve always confirms first; a blocked round is not offered by Run or Auto
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
+    const row = rd('blockers', 'BlockerRow.tsx'), hook = rd('blockers', 'useBlockers.ts'), dock = rd('components', 'RunDock.tsx');
+    for (const w of ['Resolve</', "'Send to Debugger'", 'Dismiss</', 'Details</']) if (!row.includes(w)) f.push(`BlockerRow: the ${w.replace(/[<'/]/g, '')} action is missing`);
+    if (!/setPop\('resolve'\)/.test(row) || /onClick=\{\(\) => void resolve\(\)\}>Resolve/.test(row)) f.push('BlockerRow: Resolve must open the confirm pop-up, never act on click');
+    if (!/blockersResolve\(b\.id, true\)/.test(row) || (row.match(/blockersResolve\(/g) || []).length !== 1) f.push('BlockerRow: one Resolve call, only from the confirm');
+    if (/blockersResolve/.test(row.slice(row.indexOf('const debug'), row.indexOf('const copyFix')))) f.push('BlockerRow: Dismiss or Send to Debugger must never delete a file');
+    if (!/rows\.find\(\(b\) => b\.project === project/.test(hook)) f.push('useBlockers: blockFor must follow src/core/blockers.js');
+    if (!/blockFor\(blockers, target\.name/.test(dock) || !/\|\| blocked\}/.test(dock) || !/!blockFor\(blockers, p\.name/.test(dock)) f.push('RunDock: a blocked round must not be offered by Run, Auto or Run all');
+    if (!/<BlockerRow/.test(rd('views', 'Projects.tsx')) || !/<BlockerRow/.test(rd('projects', 'DebuggerCard.tsx')) || !/<BlockerRow/.test(rd('inbox', 'ReadingPane.tsx'))) f.push('BlockerRow: missing on a project card, the Debugger card or the Inbox item');
+    if (!/Blocker actions/.test(rd('overview', 'Activity.tsx'))) f.push('Activity: the blocker action log is missing');
+    // V1.5.76: Allow runs the one safe command: the matcher selfTest, one run call only after a successful Allow, and the refusal text on the card
+    for (const m of require('./safecmd').selfTest()) f.push('safecmd: ' + m);
+    if ((row.match(/safecmdRun\(/g) || []).length !== 1 || !/if \(perm && safeOk\) void startRun\(\)/.test(row)) f.push('BlockerRow: one safecmdRun call, only after Allow worked and only for an allowed command');
+    if (!/Not an allowed command/.test(row) || /safecmdRun/.test(row.slice(row.indexOf('const debug'), row.indexOf('const copyFix')))) f.push('BlockerRow: "Not an allowed command" missing, or Decline / Debugger can run a command');
+  } catch (e) { f.push('blocker row check failed: ' + e.message); }
   try { // V1.5.54-4: the Debugger card (same `open` rule as the Tasks count; a needs-Colin row never gets a Start that bypasses Colin)
     for (const m of require('./debugcard').selfTest()) f.push('debugcard: ' + m);
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
     const card = rd('projects', 'DebuggerCard.tsx');
-    if (!/Nothing to debug/.test(card) || !/n > 0 && <span/.test(card) || !/'99\+'/.test(card)) f.push('DebuggerCard: empty state or the badge (hidden at 0, 99+ cap) missing');
+    if (!/Nothing to debug/.test(card) || !/n > 0 && <button/.test(card) || !/'99\+'/.test(card)) f.push('DebuggerCard: empty state or the badge (hidden at 0, 99+ cap) missing');
     if (!/Details/.test(card) || !/Start Debugger/.test(card) || !/Dismiss/.test(card) || !/Answer/.test(card) || !/!you && !isRemote && <button/.test(card)) f.push('DebuggerCard: Details, Start Debugger (not on needs-you rows), Answer or Dismiss missing');
     { // V1.5.58: the Nightly vault check and the Debugger are their own cards, built on one shared shell, never inside General tasks
       const pj = rd('views', 'Projects.tsx'), shell = rd('projects', 'CardShell.tsx'), vcl = rd('projects', 'VaultCheckLine.tsx');
@@ -350,7 +386,9 @@ function selfTest() {
       if (!/<VaultCheckLine/.test(pj) || /p\.general && <VaultCheckLine/.test(pj)) f.push('Projects: the Nightly vault check must be its own card, not inside the General tasks card');
       if (!/pcard-hd/.test(shell) || !/pcard-ic/.test(shell) || !/pcard-st/.test(shell) || !/<dl>/.test(shell) || !/pcard-bar five/.test(shell) || /GitRow|QueueList/.test(shell)) f.push('CardShell: needs the avatar, status line, stat rows and both usage bars, and no GitHub row or queue');
       if (!/<CardShell/.test(card) || !/<CardShell/.test(vcl)) f.push('The Debugger and Nightly vault check cards must use CardShell');
-      if (!/slice\(0, 3\)/.test(card) || !/and \{n - 3\} more/.test(card) || !/dbc-all/.test(card)) f.push('Debugger card: first three rows, then `and N more` opening the full list in a pop-up');
+      // V1.5.64: the item list is not on the card face; the count badge opens it in the centered pop-up
+      if (/slice\(0, 3\)/.test(card) || !/dbc-all/.test(card) || !/setAll\(true\)/.test(card) || !/Current task/.test(card) || !/Latest report/.test(card) || /Need you|Open tasks/.test(card)) f.push('Debugger card: Current task + Latest report on the face, the full list only in the pop-up (badge), no Need you or Open tasks row');
+      if (/Run now<\/button>|className="vcl"/.test(vcl) || !/onSelect/.test(shell) || !/aria-pressed/.test(shell)) f.push('Task cards: no Run now button on the Nightly vault check; CardShell must be selectable like a project card');
       // V1.5.58: task-card accents live in the tokens and the shared shell, never as one-off styling on a card
       const tok = rd('tokens.ts'), css = rd('styles.css');
       if (!/VAULT_COLOR/.test(tok) || !/DEBUGGER_COLOR/.test(tok) || !/--accent-vault:/.test(css) || !/--accent-debugger:/.test(css) || !/--accent-vault-hover:/.test(css) || !/--accent-debugger-hover:/.test(css)) f.push('accent tokens for the Nightly vault check and the Debugger must exist (tokens.ts and styles.css)');
@@ -395,6 +433,127 @@ function selfTest() {
       if (!/writeReportPair\(REPORTS, slot\.stamp/.test(run) || !/saveSlot\(SLOT_FILE/.test(run)) f.push('run-round: the report must be written to the reused slot (no new report on a repeat)');
     }
   } catch (e) { f.push('round repeat check failed: ' + e.message); }
+  try { // V1.5.70: the run meter's maths (usual length, progress from finished stages, open-stage label, quiet run) and that the UI uses it
+    for (const m of require('./runestimate').selfTest()) f.push('runestimate: ' + m);
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
+    const meter = rd('components', 'RunMeter.tsx'), prog = rd('runprogress.ts');
+    if (!/quietOf/.test(meter) || !/No activity for/.test(meter) || !/taking longer than usual/.test(meter) || !/no estimate yet/.test(meter)) f.push('RunMeter: must show the open stage, "no estimate yet", "taking longer than usual" and "No activity for"');
+    if (/PHASE_LABELS|Math\.max\(\.\.\.p\.seen/.test(meter + prog)) f.push('run meter: the label must come from the open stage, not the furthest step seen');
+    if (/USUAL_FALLBACK_MIN/.test(prog)) f.push('runprogress: no guessed usual length (no estimate without history)');
+  } catch (e) { f.push('run estimate check failed: ' + e.message); }
+  try { // V1.5.83: drag to reorder the Open queue (renumbering, parked at the bottom), no Mark done / Remove from queue; the parser still counts Done (<Role> <date>)
+    for (const m of require('./queueorder').selfTest()) f.push('queueorder: ' + m);
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const tl = rd('ui', 'projects', 'QueueTimeline.tsx'), list = rd('ui', 'projects', 'QueueList.tsx'), mq = rd('main-queue.js'), ch = rd('ipc', 'channels.js'), mbk = rd('main-blockers.js');
+    if (!/draggable=/.test(tl) || !/onDrop=/.test(tl) || !/Reorder and renumber/.test(tl) || !/<Modal/.test(tl) || !/qt-parked/.test(tl) || !/Alt\+Up|ArrowUp/.test(tl)) f.push('QueueTimeline: drag (and keyboard) reorder with a confirm, and the Parked section');
+    if (!/locked/.test(tl) || !/p\.running/.test(mq) || !/queue:reorder/.test(ch) || !/QO\.reorder/.test(mq) || !/renumberRefs/.test(mq)) f.push('main-queue: queue:reorder registered, refused while the project runs, renumbers the references');
+    if (/QueueActions|Mark done|Remove from queue/.test(list + tl) || /queue:remove|queue:done/.test(ch + mq)) f.push('Mark done and Remove from queue are gone (Colin, 2026-12-21)');
+    if (!/moveToBottom/.test(mbk)) f.push('a re-queued round re-joins at the bottom of the active list');
+    const park = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation', 'parking.mjs'), 'utf8');
+    if (!/DONE_LINE/.test(park) || !/!DONE_LINE\.test\(x\.line\)/.test(park)) f.push('parking.mjs: an item with "Done (<Role> <date>)" in its own line must count as done (else a finished round loops in the queue)');
+  } catch (e) { f.push('queue order check failed: ' + e.message); }
+  try { // V1.5.76: Refresh shows the latest build (reloads the window when dist-ui is newer, keeps the tab) and flags "Restart to update"
+    for (const m of require('./appbuild').selfTest()) f.push('appbuild: ' + m);
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const ref = rd('ui', 'refresh.ts'), btn = rd('ui', 'components', 'RefreshButton.tsx'), ab = rd('ui', 'appbuild.ts'), nav = rd('ui', 'nav.ts'), app = rd('ui', 'App.tsx'), mw = rd('main-window.js'), as = rd('main-appstatus.js'), pre = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'preload.js'), 'utf8'), mj = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'main.js'), 'utf8');
+    if (!/checkBuild/.test(ref) || !/reloadForNewBuild/.test(ref) || !/Loaded new build/.test(ref)) f.push('refresh.ts: Refresh must check for a newer build, say "Loaded new build" and reload the window');
+    if (!/Restart to update/.test(btn) || !/useRestartNeeded/.test(btn)) f.push('RefreshButton: the "Restart to update" line is missing');
+    if (!/loadedBuild/.test(ab) || !/saveViewForReload/.test(ab) || !/takeSavedView/.test(nav) || !/takeSavedView/.test(app)) f.push('the open tab must be kept through the reload (saveViewForReload / takeSavedView)');
+    if (!/app:status/.test(as) || !/window:reload/.test(as) || !/reloadIgnoringCache/.test(as) || !/main-appstatus/.test(mj) || !/appStatus/.test(pre) || !/reloadWindow/.test(pre)) f.push('app:status and window:reload must be registered in main and exposed in preload');
+    if (!/reloadIgnoringCache/.test(mw)) f.push('main-window.js: Ctrl+Shift+R must force a whole-window reload');
+  } catch (e) { f.push('refresh build check failed: ' + e.message); }
+  try { // V1.5.77: permission items always get Allow / Decline, Re-queue is gated, stale items clear, the Builder is told the commands its list allows
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, ...p), 'utf8');
+    const auto = (n) => rd('..', '..', '..', '..', 'Claude', 'Automation', n);
+    const rr = auto('run-round.mjs'), pc = auto('permit.cjs'), mb = rd('..', 'main-blockers.js'), bl = rd('blockers.js'), row = rd('..', 'ui', 'blockers', 'BlockerRow.tsx'), mt = rd('..', 'main-tasks.js');
+    if (!/buildLine\(\)/.test(rr) || !/npm --prefix \$\{sub\} run build/.test(rr) || !/readAllowed\(HERE, PROJECT_NAME\)/.test(rr)) f.push('run-round.mjs: the Builder prompt must name the exact build and test commands its tool list allows (subfolder projects) and read the entries for this project');
+    if (!/npm --prefix/.test(pc) || !/project/.test(pc)) f.push('permit.cjs: the --prefix subfolder forms and per-project entries');
+    if (!/allow-\?list/.test(bl) || !/parkedRounds/.test(bl) || !/requeuedSigs/.test(bl) || !/disabledWhy/.test(bl)) f.push('blockers.js: allowlist items are permission items, stale rounds are dropped, a repeated Re-queue is gated');
+    if (!/sweepStale/.test(mb) || !/requeuedSigs/.test(mb)) f.push('main-blockers.js: stale items are swept and a re-queue is remembered');
+    if (!/disabledWhy/.test(row) || !/ents\.length/.test(row)) f.push('BlockerRow: Re-queue off with its reason, Allow lists every exact command');
+    if (!/cleared\.has/.test(mt)) f.push('main-tasks.js: the Debugger card must not list items cleared in the Inbox');
+  } catch (e) { f.push('permission rules check failed: ' + e.message); }
+  try { // V1.5.78: an action on an item that is already gone is a quiet success that drops it; the list re-reads itself; the two task cards have Colin's names
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const row = rd('ui', 'blockers', 'BlockerRow.tsx'), ub = rd('ui', 'blockers', 'useBlockers.ts'), mb = rd('main-blockers.js'), tr = rd('ui', 'projects', 'taskRole.ts'), vc = rd('ui', 'projects', 'VaultCheckLine.tsx'), dc = rd('ui', 'projects', 'DebuggerCard.tsx');
+    if (!/r\.gone/.test(row) || !/plan\.gone/.test(mb)) f.push('BlockerRow and main-blockers: an action on a gone item is a quiet success (gone), not an error');
+    if (!/onVaultChange/.test(ub) || !/reloadMarks/.test(row)) f.push('useBlockers must re-read on vault changes and Refresh; BlockerRow reloads the marks after an action');
+    if (!/VAULT_CARD = 'Vault check'/.test(tr) || !/DEBUG_CARD = 'Debugging tasks'/.test(tr) || !/title="Vault check" ic="VC"/.test(vc) || !/title="Debugging tasks"/.test(dc)) f.push('the cards are named "Vault check" (VC) and "Debugging tasks"');
+  } catch (e) { f.push('gone-item / rename check failed: ' + e.message); }
+  try { // V1.5.79: one step definition per run type (runsteps.js) and the contract with the run scripts: they only print the steps the definition lists
+    for (const m of require('./runsteps').selfTest()) f.push('runsteps: ' + m);
+    const fs2 = require('fs'), path2 = require('path'), read = (...p) => fs2.readFileSync(path2.join(__dirname, ...p), 'utf8');
+    const rt = read('..', '..', '..', '..', 'Claude', 'Automation', 'run-task.mjs'), rr = read('..', '..', '..', '..', 'Claude', 'Automation', 'run-round.mjs');
+    const taskSteps = (rt.match(/runClaude\(`Task for /g) || []).length;
+    if (taskSteps !== 1) f.push('run-task.mjs must print exactly one "> Task for <Role>:" step per run (the run bar shows one step for a task); found ' + taskSteps + ' runClaude calls named Task for');
+    if (/Build check|Project Manager: review|Builder: round/.test(rt)) f.push('run-task.mjs prints a round step line (Build check, review, Builder): a task run must not');
+    for (const need of ['Builder: round', 'Build check: ', 'Project Manager: review', 'Project Manager: plan from']) if (!rr.includes(need)) f.push('run-round.mjs no longer prints "' + need + '", which the run bar reads for a round');
+    const st = read('..', 'ui', 'components', 'RunStepper.tsx'), mt = read('..', 'ui', 'components', 'RunMeter.tsx');
+    if (!/showsAhead\(kind\)/.test(st) || !/typeOfRun\(p\.stages, p\.role, p\.task\)/.test(mt)) f.push('RunStepper must show the road ahead (Check, Review) only for a round: RunMeter passes the run type');
+  } catch (e) { f.push('run steps check failed: ' + e.message); }
+  try { // V1.5.80: a Debugging tasks / Vault check run lights only its own card; bugs are filed for the Debugger, never General tasks
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const pj = rd('ui', 'views', 'Projects.tsx'), HQ = require('./hqueue'), RS = require('./runsteps'), T = require('./tasks');
+    if (!/generalRunning/.test(pj) || !/notMine/.test(pj) || !/runType === 'debug'/.test(pj) || /waiting > 0\)/.test(pj)) f.push('Projects: General tasks must not light up for a Debugging tasks or Vault check run (generalRunning / notMine), and no guessing by waiting count');
+    const h = (o) => ({ status: 'open', tag: 'change', needsColin: false, date: '2026-12-21', ...o });
+    if (HQ.roleFor(h({ from: 'Debugger', to: 'Project Manager', text: 'V0.5.0-1 failed and was parked; hop 2/2' })) !== 'Debugger' || HQ.roleFor(h({ from: 'Builder', to: 'Project Manager', text: 'The build failed with an error in x.ts' })) !== 'Debugger') f.push('hqueue.roleFor: a failure, bug or parked item is a Debugger task, never a General task');
+    if (HQ.roleFor(h({ from: 'Builder', to: 'Art Director', text: 'Sketch the new list' })) !== 'Project Manager') f.push('hqueue.roleFor: ordinary changes still go to the Project Manager');
+    if (RS.typeOfRole('Project Manager', 'Handle this open handoff from Debugger to Project Manager: V1.0.0-1 failed and was parked') !== 'debug') f.push('runsteps.typeOfRole: a failed-and-parked task counts as debugging whoever runs it');
+  } catch (e) { f.push('task routing check failed: ' + e.message); }
+  try { // V1.5.69: Graph in three areas (pure layout test in tidy.js) and the Graph wiring
+    for (const m of require('./tidy').selfTest()) f.push('tidy: ' + m);
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const gm = rd('ui', 'graph', 'model.ts'), gs = rd('ui', 'graph', 'Stage.tsx');
+    if (!/tidyAreas/.test(gm) || !/TASK_NODES/.test(gm) || !/taskNodeId/.test(gs) || !/g-area/.test(gs) || !/Tidy\.fitCam/.test(gs)) f.push('Graph: the Tasks and Projects areas, the task nodes and the shared fit must stay wired (model.ts, Stage.tsx)');
+    if (!/Vault Librarian/.test(gm) || !/DEBUGGER_COLOR/.test(gm) || !/VAULT_COLOR/.test(gm)) f.push('Graph: Vault check and Debugging tasks nodes must use VAULT_COLOR and DEBUGGER_COLOR');
+  } catch (e) { f.push('graph layout check failed: ' + e.message); }
+  try { // V1.5.82: two notification levels from one helper: general fades (pauses on hover, closable), urgent stays until closed
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const toast = rd('ui', 'components', 'Toast.tsx'), rn = rd('ui', 'notices', 'RunNotices.tsx'), nm = rd('ui', 'notices', 'model.ts'), nf = rd('ui', 'notify.ts');
+    if (!/severityOf/.test(toast) || !/toast urgent/.test(toast) || !/onMouseEnter/.test(toast) || !/Close this notification/.test(toast) || !/role="alert"/.test(toast)) f.push('Toast: info fades and waits on hover, urgent stays with a close button and its own look (severityOf)');
+    if (!/hovered/.test(rn) || !/fade\(/.test(rn) || !/restart: true/.test(rn) || /kind: 'needs', line: RESTART_TEXT/.test(rn)) f.push('RunNotices: the fade waits on hover; the "UI was updated" note is a general (fading) notice');
+    if (!/autoMs/.test(nm) || !/urgent/.test(nf) || !/levelOfKind/.test(nf)) f.push('notify.ts must define the two levels and the notice kinds');
+    // the pure level rules (compiled from notify.ts source text so this check needs no TypeScript build)
+    const body = nf.replace(/export type Level[^\n]*\n/, '').replace(/export const INFO_MS = (\d+);/, 'const INFO_MS = $1;').replace(/export const/g, 'const').replace(/: (string|number)\b/g, '').replace(/: Level/g, '').replace(/export function selfTest[\s\S]*$/, '').replace(/\): Level => /g, ') => ').replace(/\(kind: [^)]*\)/, '(kind)').replace(/\(level, infoMs = INFO_MS\)/, '(level, infoMs = INFO_MS)');
+    const mod = new Function(body.replace(/\(level: Level, /g, '(level, ') + '\nreturn { severityOf, levelOfKind, fadeMs };')();
+    if (mod.severityOf('Could not start X: no answer') !== 'urgent' || mod.severityOf('Loaded new build') !== 'info' || mod.levelOfKind('needs') !== 'urgent' || mod.levelOfKind('ok') !== 'info' || mod.fadeMs('urgent') !== 0 || mod.fadeMs('info') <= 0) f.push('notify.ts: levels (error = urgent and stays, general fades)');
+  } catch (e) { f.push('notification levels check failed: ' + e.message); }
+  try { // V1.5.81: every card on the Projects tab folds to its header (shared fold state, remembered), still selectable and still lights up
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const shell = rd('ui', 'projects', 'CardShell.tsx'), pj = rd('ui', 'views', 'Projects.tsx'), fold = rd('ui', 'projects', 'fold.tsx'), css = rd('ui', 'projects', 'projects.css');
+    if (!/FoldButton/.test(shell) || !/pcard-body/.test(shell) || !/useFolded\(title\)/.test(shell)) f.push('CardShell: the task cards must fold (FoldButton, pcard-body)');
+    if (!/<FoldButton name=\{p\.name\}/.test(pj) || !/pcard-body/.test(pj) || !/isFolded\(p\.name\)/.test(pj) || !/Fold all|Unfold all/.test(pj)) f.push('Projects: every project card folds, and the sections have Fold all / Unfold all');
+    if (!/nd-pj-folded/.test(fold) || !/localStorage/.test(fold) || !/e\.stopPropagation\(\)/.test(fold) || !/aria-expanded/.test(fold)) f.push('fold.tsx: the fold state is remembered, the chevron never starts the card click, aria-expanded is set');
+    if (!/\.pcard\.folded \.pcard-body\s*\{[^}]*grid-template-rows:\s*0fr/.test(css) || /\.pcard > \.(pq|gh-row)/.test(css)) f.push('projects.css: folded body collapses (0fr) and the queue rules target .pcard-in, not .pcard >');
+    if (!/is-working/.test(pj) || /folded[^\n]{0,60}is-working/.test(pj)) f.push('a folded card must still light up while it runs');
+  } catch (e) { f.push('fold check failed: ' + e.message); }
+  try { // V1.5.84: Inbox folders, Deleted (restore), Delete forever only after the confirm and only for report files, logged
+    for (const m of require('./inboxpurge').selfTest()) f.push('inboxpurge: ' + m);
+    const cp = require('child_process'), path = require('path'), fs2 = require('fs');
+    const rd = (...p) => fs2.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
+    // the pure organise rules and the notification levels are TypeScript with no imports: run their own self-tests with Node's type stripping (skipped, not failed, on a Node that cannot)
+    for (const file of ['ui/inbox/inboxorg.ts', 'ui/notify.ts']) {
+      try {
+        const out = cp.execFileSync(process.execPath, ['--input-type=module', '-e', "const m = await import('file://' + process.argv[1].replace(/\\\\/g, '/')); console.log('RESULT ' + JSON.stringify(m.selfTest()))", path.join(__dirname, '..', file)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 });
+        const m = /RESULT (.*)/.exec(out);
+        if (m) for (const x of JSON.parse(m[1])) f.push(file + ': ' + x);
+      } catch { /* this Node cannot run TypeScript directly: the build does not depend on it */ }
+    }
+    const view = rd('ui', 'inbox', 'InboxView.tsx'), list = rd('ui', 'inbox', 'InboxList.tsx'), mi = rd('main-inbox.js'), ch = rd('ipc', 'channels.js');
+    if (!/New folder/.test(view) || !/onContextMenu/.test(view) || !/Move to/.test(view) || !/renameFolder/.test(view) || !/removeFolder/.test(view)) f.push('InboxView: right-click New folder, rename, delete folder, Move to');
+    if (!/Are you sure\?/.test(view) || !/OK, delete forever/.test(view) || !/inboxPurge\(files, true\)/.test(view) || !/still need/.test(view)) f.push('InboxView: Delete forever asks "Are you sure?" first and only then calls the purge; deleting an item that still needs Colin warns first');
+    if (/inboxPurge/.test(list) || /unlink|inboxPurge/.test(rd('ui', 'inbox', 'inboxModel.ts'))) f.push('only InboxView (after the confirm) may call the purge; the list and model never delete anything');
+    if (!/confirmed !== true/.test(mi) || !/filesFor/.test(mi) || !/Deleted Log/.test(mi) || (mi.match(/unlinkSync/g) || []).length !== 1 || !/inbox:purge/.test(ch)) f.push('main-inbox.js: refuses without confirmed:true, deletes only through filesFor (report + raw twin), exactly one unlink, logs in Deleted Log');
+  } catch (e) { f.push('inbox folders check failed: ' + e.message); }
+  try { // V1.5.57-6: the Graph status box (statusModel.ts selfTest runs in the UI harness: five states, step of N, Idle, Needs you, same step as Roles & Skills)
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
+    const sm = rd('graph', 'statusModel.ts'), sb = rd('graph', 'StatusBox.tsx'), css = rd('graph', 'graph.css'), gv = rd('views', 'Graph.tsx'), dock = rd('components', 'RunDock.tsx');
+    if (!/export function selfTest/.test(sm) || !/liveThink/.test(sm) || !/withAhead/.test(sm) || !/'idle' \| 'running' \| 'waiting' \| 'failed' \| 'done'/.test(sm)) f.push('statusModel.ts: five states, the V1.5.35 stage model (withAhead), liveThink (same source as Roles & Skills) and a selfTest');
+    if (/setInterval\([^)]*api\./.test(sb) || !/runRule\(/.test(sb) || !/Needs you/.test(sb) || !/No round running/.test(sb) || !/role="img"/.test(sb) || !/goTo\('Inbox'\)/.test(sb)) f.push('StatusBox: no data polling; runRule for Run; Needs you opens the Inbox; Idle line; the bar has role="img"');
+    const sbCss = css.slice(css.indexOf('V1.5.57-4'));
+    if (!/\.g-now\.sb \{[^}]*max-width: calc\(100vw - 32px\)/.test(sbCss) || /\n\.sb-(?!dot)[\w-]* \{[^}]*[^-]width: \d+px/.test(sbCss) || !/prefers-reduced-motion: reduce\) \{ \.sb-spin/.test(sbCss) || /#FF9F43/i.test(sbCss)) f.push('graph.css: the status box may not clip (max-width, no fixed widths outside the size steps), stops spinning under Reduce motion and never uses the orange working border');
+    if (!/roleRing\(/.test(gv) || !/hl=\{hl\}/.test(gv) || !/nd:dock-run/.test(dock)) f.push('Graph: the working role ring (roleRing, hl) and the box Run through the dock (nd:dock-run) must stay wired');
+  } catch (e) { f.push('status box check failed: ' + e.message); }
   return f;
 }
 

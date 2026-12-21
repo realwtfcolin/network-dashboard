@@ -52,7 +52,7 @@ function view({ vc, settings, now, running, qa }) {
   const next = nx == null ? 'Next: off' : nx <= now ? 'Next: due now' : `Next: ${todayOf(new Date(nx)) === today ? 'today' : 'tonight'} ${hhmm(s.startMin)}`;
   const runDisabled = !!running || ranToday;
   const qaText = qa && qa.text ? `${String(qa.when || '').slice(0, 10)}, ${String(qa.text).slice(0, 80)}` : '';
-  return { on: s.enabled, qa: qaText, head: `Nightly vault check: ${s.enabled ? 'on' : 'off'}, starts ${hhmm(s.startMin)}`, last, next, runDisabled,
+  return { on: s.enabled, qa: qaText, head: `Vault check: ${s.enabled ? 'on' : 'off'}, starts ${hhmm(s.startMin)}`, last, next, runDisabled,
     runTitle: running ? 'Disabled: a run is in progress' : ranToday ? 'Disabled: the check already ran today' : 'Queue and start today\'s vault check now' };
 }
 

@@ -71,6 +71,28 @@ function recommendedPriority(tweaksText, round) {
   return m ? { level: m[1].toLowerCase(), reason: (m[2] || '').trim() } : null;
 }
 
+// V1.5.46: model and effort written in the note after the priority word, e.g. "(Sonnet high)" or "(Debugger first, then Builder, Sonnet medium)".
+// Pure. Returns { model, effort, warn }: '' where nothing usable; warn names an unsupported word (the note is then ignored for it).
+function parseModelNote(reason) {
+  const s = String(reason || '').toLowerCase(), out = { model: '', effort: '', warn: '' };
+  if (!s.trim()) return out;
+  const bad = [];
+  for (const m of s.matchAll(/\b(opus|sonnet|haiku|fable|gpt|gemini)\s+(low|medium|high|max|xhigh|[a-z]+)\b/g)) {
+    const mod = m[1], eff = m[2];
+    if (!MODELS.includes(mod)) { bad.push(mod); continue; }
+    if (!EFFORTS.includes(eff)) { bad.push(`${mod} ${eff}`); continue; }
+    if (!out.model) { out.model = mod; out.effort = eff; }
+  }
+  if (!out.model && bad.length) out.warn = `unsupported model or effort in the priority note (${bad[0]}); ignored`;
+  return out;
+}
+// The note's model and effort for a round when the run level is Auto; a manual level (low/medium/high) never uses it.
+function noteFor(level, tweaksText, round) {
+  if (migrate(level) !== 'auto') return { model: '', effort: '', warn: '' };
+  const rec = recommendedPriority(tweaksText, round);
+  return rec ? parseModelNote(rec.reason) : { model: '', effort: '', warn: '' };
+}
+
 function guessPriority(sectionText) {
   const s = String(sectionText || '');
   if (/\b(art|redesign|visual overhaul|rework|refactor)\b/i.test(s)) return { level: 'high', reason: 'guess' };
@@ -155,8 +177,18 @@ function selfTest() {
   eq(suggest('', '', 9).level, 'high', 'suggest empty, 9 pending');
   eq(suggest(null, null, undefined).level, 'low', 'suggest nothing');
   for (const [t, r, n] of [[TW, 'R5w', 0], [TW, 'R5x', 1], [TW, 'zzz', 5], ['', null, 7], [undefined, 'none', 'x']]) if (!['low', 'medium', 'high'].includes(suggest(t, r, n).level)) f.push('suggest not a level');
+  // V1.5.46 model and effort note
+  eq(parseModelNote('Sonnet high'), { model: 'sonnet', effort: 'high', warn: '' }, 'note sonnet high');
+  eq(parseModelNote('Debugger first, then Builder, Opus medium'), { model: 'opus', effort: 'medium', warn: '' }, 'note opus medium');
+  eq(parseModelNote('big'), { model: '', effort: '', warn: '' }, 'note none');
+  eq(parseModelNote('').model, '', 'note empty');
+  eq(parseModelNote('Sonnet turbo').warn !== '' && parseModelNote('Sonnet turbo').model === '', true, 'note bad word');
+  const NT = '## R1: A\n**Recommended priority: Medium** (Sonnet high)\n';
+  eq(noteFor('auto', NT, 'R1'), { model: 'sonnet', effort: 'high', warn: '' }, 'auto uses note');
+  eq(noteFor('high', NT, 'R1').model, '', 'manual wins over note');
+  eq(noteFor('auto', NT, 'R9').model, '', 'no round, no note');
   if (Object.keys(LEVELS).length !== 4 || !isLevel('high') || !isLevel('auto') || isLevel('toString') || isLevel('allout')) f.push('levels');
   return f;
 }
 
-module.exports = { LEVELS, effective, overridesFor, describe, isLevel, migrate, recommendedPriority, guessPriority, suggest, autoPlan, autoCaption, selfTest };
+module.exports = { LEVELS, effective, overridesFor, describe, isLevel, migrate, recommendedPriority, parseModelNote, noteFor, guessPriority, suggest, autoPlan, autoCaption, selfTest };

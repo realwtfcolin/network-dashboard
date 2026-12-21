@@ -31,3 +31,7 @@ body.reduce .rm-fill::after { animation: none; }
      it hides while Right now is open (that panel shows the same progress bar) */
   .g-view .run-meter { bottom: auto; top: 64px; }
   .g-view:has(.g-now.open) .run-meter { display: none; } }
+/* V1.5.70: a run with no new output for a long time says so, with a link to the log */
+.rm-quiet { margin-top: 6px; font-size: 12px; color: var(--warn); display: flex; align-items: center; gap: 8px; }
+.rm-log { font: inherit; font-size: 12px; color: inherit; background: transparent; border: var(--bw-hair) solid currentColor; border-radius: var(--r-pill); padding: 0 8px; cursor: pointer; }
+.rm-log:hover { background: rgba(255,255,255,.08); }

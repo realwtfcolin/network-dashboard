@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine } from '../api';
+import { RoleIcon } from '../components/RoleIcon';
 import { Modal, originOf, type Origin } from '../components/Modal';
 import { decisionRows, type InboxRow } from './model';
 
@@ -60,7 +61,7 @@ function Row({ r, open, onToggle, onGone }: { r: InboxRow; open: boolean; onTogg
     <>
       <div className="mhead" role="button" tabIndex={0} aria-expanded={open} onClick={onToggle}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}>
-        <span className="mic" title={r.from}>{r.initials}</span>
+        <RoleIcon className="mic" role={r.from} size={34} fallback={r.initials} title={r.from} />
         <div className="mb">
           <div className="ms"><b>{r.subject}</b><span className="mt">{r.when}</span></div>
           <div className="mp">{r.from}{r.project ? ' · ' + r.project : ''}</div>

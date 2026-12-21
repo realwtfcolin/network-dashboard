@@ -26,12 +26,13 @@ interface Props { name: string; info: QueueInfo | undefined; busy: boolean; toas
 export function QueueList({ name, info, busy, toast, reload }: Props) {
   const [working, setWorking] = useState(false);
   const [full, setFull] = useState<QueueInfo['rows'] | null>(null);
+  const [fullParked, setFullParked] = useState<NonNullable<QueueInfo['parked']>>([]);
   if (!info) return null;
   async function openFull() {
     try {
       const r = await api.queueList(true);
       const mine = r && r.ok ? r.items[name] : undefined;
-      if (mine) setFull(mine.rows); else toast('Could not load the queue.');
+      if (mine) { setFull(mine.rows); setFullParked(mine.parked || []); } else toast('Could not load the queue.');
     } catch { toast('Could not load the queue.'); }
   }
   const queued = info.current !== 'none';
@@ -72,7 +73,7 @@ export function QueueList({ name, info, busy, toast, reload }: Props) {
       </div>
       {/* Modal renders through a portal to document.body (V1.5.12-5), so the card never clips it. */}
       <Modal open={full !== null} onClose={() => setFull(null)} title={`${name}: queue`} width={560}>
-        <QueueTimeline name={name} color={projectColor(name).base} info={info} rows={full || []} />
+        <QueueTimeline name={name} color={projectColor(name).base} info={info} rows={full || []} parked={fullParked} dnd={{ busy, toast, reload, after: () => { void openFull(); } }} />
         <button type="button" className="btn" autoFocus onClick={() => setFull(null)}>Close</button>
       </Modal>
     </div>

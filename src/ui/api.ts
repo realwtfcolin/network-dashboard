@@ -9,7 +9,7 @@ export interface RunExit { code?: number | null; [k: string]: unknown }
 
 // V1.3.2: `usage:overview` (src/main-usage.js). Times are ms since epoch; percents 0 to 100.
 export interface UsagePoint { t: number; est: boolean; five: number; weekly: number; label: string; /** project named on the log line itself (V1.5.17), '' when none */ project?: string }
-export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number }
+export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number; source?: string }
 export interface UsageOverview {
   ok: true; points: UsagePoint[]; live: UsageLive | null;
   /** V1.5.40: live = fresh status-line reading, stale = older than 10 min, none = no reading yet, error = file unreadable */
@@ -33,7 +33,8 @@ export interface RunLogEntry { date: string; stamp: string; version: string; res
 export type QueueStatus = 'queued' | 'next' | 'later' | 'parked' | 'needs-colin';
 /** V1.5.12-6: with `full`, each row also carries summary, priority, itemsTotal and status (src/core/queuedetail.js). */
 export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus }
-export interface QueueInfo { current: string; total?: number; rows: QueueRow[] }
+export interface QueueParked { id: string; title: string; parked: number; reason: string }
+export interface QueueInfo { current: string; total?: number; rows: QueueRow[]; parked?: QueueParked[] }
 
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
 export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string; needs?: string }
@@ -133,6 +134,10 @@ export interface DashboardApi {
   blockersResolve(id: string, confirmed: boolean): Promise<unknown>;
   blockersDebug(id: string): Promise<unknown>;
   blockersDismiss(id: string, note?: string): Promise<unknown>;
+  safecmdRun(id: string): Promise<unknown>;   // V1.5.76: Allow runs the one safe command (local window only)
+  safecmdStatus(id: string): Promise<unknown>;
+  handledList(): Promise<unknown>;   // V1.5.67: handled / read marks (local window only)
+  handledMark(key: string, how: 'read' | 'handled', text?: string): Promise<unknown>;
   usageLog(five: number, weekly: number): Promise<unknown>;
   usageModel(): Promise<unknown>;
   usageSetResets(five: unknown, week: unknown): Promise<unknown>;
@@ -141,9 +146,13 @@ export interface DashboardApi {
   toggleFullscreen(): Promise<boolean | null>;
   onFullscreenChanged(cb: (on: boolean) => void): void;
   onRefreshKey(cb: () => void): void;
+  appStatus(): Promise<{ ok: boolean; uiBuild: string; mainChanged: boolean } | null>;   // V1.5.76
+  reloadWindow(): Promise<{ ok: boolean } | null>;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
   queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
+  inboxPurge(items: { project: string; file: string }[], confirmed: boolean): Promise<{ ok: true; deleted: string[]; bytes: number; missing: number } | { ok: false; error: string } | null>;   // V1.5.84
+  queueReorder(name: string, order: string[]): Promise<{ ok: true; changed: boolean; map?: Record<string, string>; order?: string[]; warn?: string } | { ok: false; error: string } | null>;   // V1.5.83
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
   reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string; raw?: string; paired?: boolean } | { ok: false; error: string } | null>;
   brainData(): Promise<BrainDataResult>;

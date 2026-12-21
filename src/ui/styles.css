@@ -147,7 +147,14 @@ body.reduce .seg-livedot { animation: none; }
 
 .app-head { position: relative; }
 /* V1.5.37: toast at the bottom center (notices are the .nt-stack cards at the bottom right) */
-.toast { position: fixed; left: 50%; bottom: 90px; padding: 10px 16px; font-size: 13px; z-index: 50; pointer-events: none; }
+/* V1.5.82: the toast stack (info fades, urgent stays until closed) */
+.toast-stack { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; max-width: min(92vw, 640px); }
+.toast { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; font-size: 13px; pointer-events: auto; max-width: 100%; }
+.toast-tx { min-width: 0; overflow-wrap: anywhere; }
+.toast-x { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: pointer; }
+.toast-x:hover { color: var(--text); background: rgba(255,255,255,.1); }
+.toast.urgent { border-color: var(--warn); box-shadow: none; }
+.toast.urgent > svg { color: var(--warn); flex: none; }
 
 /* modal */
 .modal-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5, 6, 10, var(--modal-dim));
@@ -181,3 +188,5 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], sel
 
 /* V1.5.41: Claude is working. The one shared look for the top-bar chip, the running project card and the running graph node: orange border plus a soft ring. Static (no flash), so reduced motion needs nothing extra. The only box-shadow allowed in the app (see uicheck). */
 .is-working { border-color: var(--working) !important; box-shadow: 0 0 12px 1px rgba(217, 119, 87, .45), inset 0 0 10px rgba(217, 119, 87, .25); }
+/* V1.5.76: shown in the top bar when the app's own (main process) code changed since it started */
+.refresh-restart { font-size: 12px; font-weight: 600; color: var(--warn); border: var(--bw-hair) solid currentColor; border-radius: var(--r-pill); padding: 2px 10px; white-space: nowrap; margin-right: 8px; }

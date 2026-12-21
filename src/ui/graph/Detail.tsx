@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { Avatars } from '../core';
 import { springs, type ProjectColor } from '../tokens';
 import { SplitButton } from '../fanout/SplitButton';
-import { stepWord, type GNode, type LiveStep, type VaultData } from './model';
+import { stepWord, taskNodeId, type GNode, type LiveStep, type VaultData } from './model';
 
 /** Box of a node relative to the stage (taken when it was hovered or clicked). */
 export interface Spot { x: number; y: number; w: number; h: number }
@@ -14,7 +14,9 @@ export interface Spot { x: number; y: number; w: number; h: number }
 const PANEL_W = 300;
 
 function statusOf(n: GNode, steps: LiveStep[], work: ProjectColor | null): string {
-  const st = steps.find((s) => s.to === n.id || (n.project && s.project === n.project.name));
+  // V1.5.69-3: a General-tasks-lane step belongs only to its own task node (General tasks, Vault check or Debugging tasks)
+  const mine = (s: LiveStep) => (s.project === 'General tasks' ? taskNodeId(s.round) === n.id : !!n.project && s.project === n.project.name);
+  const st = steps.find((s) => s.to === n.id || mine(s));
   if (st) return `${stepWord(st.step)} step${st.round ? ' · ' + st.round : ''} (${st.project})`;
   if (n.project && n.project.running) return 'Running a round';
   if (n.project && n.project.paused) return 'Paused';

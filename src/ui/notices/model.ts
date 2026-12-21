@@ -8,7 +8,7 @@ export const goneNote = <T extends Note>(xs: T[], id: number): T[] => xs.map((x)
 export const shownNotes = <T extends Note>(xs: T[]): T[] => xs.filter((x) => !x.gone);
 export const plusN = (xs: Note[]): number => Math.max(0, shownNotes(xs).length - 1);
 /** Milliseconds until a notice goes by itself; 0 = stays until dismissed or opened. */
-export const autoMs = (kind: Note['kind']): number => (kind === 'ok' || kind === 'stopped' ? SHOW_MS : 0);
+export const autoMs = (kind: Note['kind']): number => (kind === 'ok' || kind === 'stopped' ? SHOW_MS : 0);   // = notify.ts levelOfKind / fadeMs (info fades, urgent stays); kept here so this note model stays dependency-free
 
 export function selfTest(): string[] {
   const f: string[] = [];

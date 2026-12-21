@@ -1,6 +1,6 @@
 // V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Inbox; Reduce motion and Setup at the bottom),
 // top bar (view title, Live, Claude presence placeholder, usage placeholder) and animated view switching.
-import { useEffect, useMemo, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { api, isRemote } from './api';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
@@ -26,7 +26,7 @@ import { BeepToggle } from './remote/TabNotice';
 import { SoundMute } from './soundUi';
 import { RefreshButton } from './components/RefreshButton';
 import { useLive } from './graph/useLive';
-import { registerNav } from './nav';
+import { registerNav, takeSavedView } from './nav';
 import { attentionOf, badgeText, useSeen } from './projects/attention';
 import type { PProject } from './projects/model';
 
@@ -86,10 +86,11 @@ function FullscreenButton() {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>('Overview');
+  const [view, setView] = useState<View>(() => (takeSavedView() as View) || 'Overview');   // V1.5.76: the tab survives a Refresh that loads a new build
+  const viewNow = useRef<View>(view); viewNow.current = view;
   const { reduce, setReduce } = useMotionPrefs();
   const isFull = useIsFull();
-  useEffect(() => { registerNav((v) => setView(v as View)); return () => registerNav(null); }, []);
+  useEffect(() => { registerNav((v) => setView(v as View), () => viewNow.current); return () => registerNav(null); }, []);
   // V1.5.23: sidebar dots from the existing live data: reports that need you (not opened yet) and Owner Inbox decisions.
   const { data } = useLive({});
   const seen = useSeen();

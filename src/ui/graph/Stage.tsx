@@ -2,20 +2,22 @@
 // spring physics (src/core/physics.js) and writes node transforms, edge ends and pulse positions directly (no layout
 // reads in the loop, so no thrash). Drag a node and it springs home; wheel zooms; drag the background to pan.
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'react';
-import { Density, Physics, type Sim } from '../core';
+import { Density, Physics, Tidy, type GraphArea, type Sim } from '../core';
 import type { ProjectColor } from '../tokens';
 import { GraphNode } from './GraphNode';
-import type { GEdge, GNode, LiveStep } from './model';
+import { taskNodeId, type GEdge, type GNode, type LiveStep } from './model';
 
 interface StageProps {
   nodes: GNode[];
   edges: GEdge[];
+  areas: GraphArea[];   // V1.5.69: the labelled Tasks and Projects backdrops
   shape: string;
   steps: LiveStep[];
   colorFor: (project: string) => ProjectColor;
   focus: string | null;
   selected: string | null;
   rings?: Map<string, number>;
+  hl?: Map<string, string>;   // V1.5.57-5: node id -> ring colour of the role working now
   reduce: boolean;
   onSelect: (id: string | null, el: HTMLElement | null) => void;
   onHover: (id: string | null, el: HTMLElement | null) => void;
@@ -59,8 +61,11 @@ export function Stage(p: StageProps) {
       const e = edgeAt.get(pairKey(st.from, st.to));
       if (e) lit.set(e.id, c.base); else tmp.push({ key: 'tmp:' + st.project, from: st.from, to: st.to, color: c.base });
       work.set(st.to, c);
-      const pn = p.nodes.find((n) => n.project && n.project.name === st.project);
+      // V1.5.69-3: a General-tasks-lane step lights ONLY its own task node (General tasks, Vault check or Debugging tasks), never the others
+      const tid = st.project === 'General tasks' ? taskNodeId(st.round) : null;
+      const pn = tid ? p.nodes.find((n) => n.id === tid) : p.nodes.find((n) => n.project && n.project.name === st.project);
       if (pn) work.set(pn.id, c);
+      if (tid) { const ae = edgeAt.get(pairKey('Assistant', tid)); if (ae) lit.set(ae.id, c.base); }
       ripple.set(st.to, `${st.project}:${st.since}`);
       const dn = Density.densityFor(st.level);
       for (let j = 0; j < dn.count; j++) pulses.push({ key: `${st.project}:${j}`, from: st.from, to: st.to, ph: j / dn.count, ms: PULSE_MS / dn.speed, color: c.base });
@@ -88,11 +93,7 @@ export function Stage(p: StageProps) {
     const st = stage.current, ns = latest.current.nodes;
     if (!st || !ns.length) return;
     const W = st.clientWidth, H = st.clientHeight;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const n of ns) { x0 = Math.min(x0, n.x - n.r); x1 = Math.max(x1, n.x + n.r); y0 = Math.min(y0, n.y - n.r); y1 = Math.max(y1, n.y + n.r + 26); }
-    const padX = 60, padTop = 50, padBottom = 96;
-    const k = Math.max(0.25, Math.min(1.4, (W - 2 * padX) / Math.max(1, x1 - x0), (H - padTop - padBottom) / Math.max(1, y1 - y0)));
-    cam.current = { k, tx: W / 2 - ((x0 + x1) / 2) * k, ty: padTop + (H - padTop - padBottom) / 2 - ((y0 + y1) / 2) * k };
+    cam.current = Tidy.fitCam(ns, W, H, latest.current.areas);   // V1.5.69: one shared fit (src/core/tidy.js), also used by the layout selfTest
     applyCam();
   }, [applyCam]);
 
@@ -257,6 +258,7 @@ export function Stage(p: StageProps) {
     <div ref={stage} className="g-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
       onDoubleClick={(e) => { if (e.target === stage.current) fit(); }}>
       <div ref={world} className="g-world">
+        {p.areas.map((a) => <div key={a.id} className={`g-area g-area-${a.id}`} style={{ left: a.x, top: a.y, width: a.w, height: a.h }} aria-hidden="true"><span>{a.title}</span></div>)}
         <svg className="g-edges" width="1" height="1" aria-hidden="true">
           <defs>
             {['neutral', ...colors].map((c) => (
@@ -282,7 +284,7 @@ export function Stage(p: StageProps) {
         </svg>
         {p.nodes.map((n) => (
           <GraphNode key={n.id} n={n} work={live.work.get(n.id) || null} dim={!!keep && !keep.has(n.id)} sel={p.selected === n.id}
-            ripple={live.ripple.get(n.id) || ''} progress={p.rings ? p.rings.get(n.id) : undefined} reduce={p.reduce} register={register} onDown={onNodeDown} onHover={onNodeHover} onPick={onPick} />
+            ripple={live.ripple.get(n.id) || ''} progress={p.rings ? p.rings.get(n.id) : undefined} hl={p.hl ? p.hl.get(n.id) : undefined} reduce={p.reduce} register={register} onDown={onNodeDown} onHover={onNodeHover} onPick={onPick} />
         ))}
       </div>
     </div>
