@@ -4,17 +4,24 @@
 // Parked and permission rows come from the Debugger card's "needs you" rows (debugcard.list, which uses the one HQueue.open rule).
 const path = require('path');
 const DC = require('./debugcard');
+const { DONE } = require('./queueorder');
 
 const KINDS = ['pause', 'stop', 'failed-build', 'parked', 'permission'];
 const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const hash = (s) => { let x = 5381; const t = String(s || ''); for (let i = 0; i < t.length; i++) x = ((x * 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(36); };
 const FILE_RE = /^(PAUSED|STOP)-([A-Za-z0-9_]+)\.txt$/;
 const PERM_RE = /\b(denied|permission|approval surface|needs? approval|not allowed|allow-?list|allowed tools?|tool list)\b/i;   // V1.5.77: "a tool allowlist limit" is a permission blocker too (The Hive V0.2.0)
+// One signature per round (or task) + reason: the same reason after a re-queue means nothing changed (Colin, 2026-12-20). Dates and counts are ignored.
+const sigOf = (project, unit, reason) => `${project}|${unit}|${hash(one(reason).toLowerCase().replace(/[0-9]+/g, '#').slice(0, 120))}`;
+const SAME_REASON = 'You re-queued this before and it was parked again for the same reason. Nothing changed, so it would fail the same way: fix the reason or ask first.';
+/** Why the queue pop-up may not re-queue a parked round or task ('' = it may). sigs = every signature this item could have been re-queued under. */
+const requeueWhy = ({ reason, permission, sigs, done, running }) => (permission || PERM_RE.test(String(reason || '')) ? 'This one needs a permission: answer Allow or Decline in the Inbox.'
+  : (sigs || []).some((s) => s && (done || []).includes(s)) ? SAME_REASON : running ? 'A run is going. Wait for it to finish.' : '');
 const live = (r) => (r && !/^none$/i.test(r) ? r : '');
 
 // The exact setting to change for a permission blocker (shown, never applied).
 function fixFor(text) {
-  const m = /`([^`]{2,80})`/.exec(String(text || ''));
+  const m = /`([^`]{2,170})`/.exec(String(text || ''));
   const cmd = m ? m[1] : 'the denied command';
   return `Allow it yourself: add "Bash(${cmd})" to "permissions" > "allow" in the vault's .claude/settings.json (or settings.local.json), then run the round again. The dashboard changes nothing here.`;
 }
@@ -48,12 +55,12 @@ function list(input) {
     // V1.5.77: a line the Debugger rewrote ("The Hive V0.2.0-1 is parked because the Builder may not run ... allow `npm --prefix app run build`") names no project or round in the usual place: find them in the text
     const det0 = `${row0.detail || ''} ${(row0.ref && row0.ref.text) || ''}`;   // the short reason AND the full line (the commands are named in "Asking you to:")
     const row = { ...row0, project: row0.project || ((projects.find((x) => x.name && det0.includes(x.name)) || {}).name || ''), round: row0.round || (/(V\d+\.\d+\.\d+)-\d+/.exec(det0) || [, ''])[1] };
-    const hasCmd = /`(?:npm|node) [^`]{2,76}`/.test(det0);
+    const hasCmd = /`(?:npm|node) [^`]{2,170}`/.test(det0);
     const perm = PERM_RE.test(det0) || (hasCmd && /\b(allow|may not (?:run|use)|cannot run|not permitted)\b/i.test(det0)), p = projects.find((x) => x.name === row.project);
     // V1.5.77: a round that is not parked any more has nothing to answer: the item is stale and is not listed (Re-queue used to say "Nothing is parked ... any more").
     if (o.parkedRounds && row.round && row.project && !o.parkedRounds.has(`${row.project}|${row.round}`)) continue;
     // every command named in backticks (`npm --prefix app run build`, `npm --prefix app test`): Allow adds each exact one after one confirm
-    const cmds = perm ? [...new Set([...det0.matchAll(/`([^`]{2,80})`/g)].map((m) => m[1].trim()).filter((c) => /^(npm|node) /.test(c)))] : [], cands = cmds.map((c) => `Bash(${c})`), entry = cands[0] || '';
+    const cmds = perm ? [...new Set([...det0.matchAll(/`([^`]{2,170})`/g)].map((m) => m[1].trim()).filter((c) => /^(npm|node) /.test(c)))] : [], cands = cmds.map((c) => `Bash(${c})`), entry = cands[0] || '';
     if (perm && pm && cands.length && cands.every((e) => pm.declined(e))) continue;   // Colin declined these exact entries: not asked again unless he raises it
     const oks = perm && pm ? cands.filter((e) => pm.check(e).ok && !pm.declined(e)) : [], bad = perm && pm ? cands.map((e) => pm.check(e)).find((c) => !c.ok) : null;
     const ck = oks.length ? { ok: true, why: '' } : { ok: false, why: bad ? bad.why : 'The denied command was not named, so nothing can be added from here. Ask in chat.' };
@@ -62,9 +69,9 @@ function list(input) {
       // V1.5.71: Resolve on a parked item = Re-queue its round (the parked marks come off, nothing runs). Before, it had no Resolve at all, so a
       // run that was parked for a reason that is gone (a missing sketch that now exists) could only be dismissed or sent to the Debugger.
       // V1.5.77: Re-queue only when something may have changed: a round that was re-queued before and came back parked for the same reason is not offered again (it would fail the same way).
-      sig: perm || !row.round ? '' : `${row.project}|${row.round}|${hash(one(row.detail).toLowerCase().replace(/[0-9]+/g, '#').slice(0, 120))}`,
+      sig: perm || !row.round ? '' : sigOf(row.project, row.round, row.detail),
       resolve: !perm && row.round ? { action: 'requeue', round: row.round, text: `Re-queue ${row.round}: its parked marks come off so the round can run again`,
-        disabledWhy: (o.requeuedSigs || []).includes(`${row.project}|${row.round}|${hash(one(row.detail).toLowerCase().replace(/[0-9]+/g, '#').slice(0, 120))}`) ? 'You re-queued this round before and it was parked again for the same reason. Nothing changed, so it would fail the same way: fix the reason or ask first.' : '' } : null,
+        disabledWhy: (o.requeuedSigs || []).includes(sigOf(row.project, row.round, row.detail)) ? SAME_REASON : '' } : null,
       fix: perm ? fixFor(row.detail) : 'Re-queue the round (Resolve) once the reason is gone, or send it to the Debugger.', ref: row.ref,
       // V1.5.75-3: plain fields for the permission pop-up (a default when the source gives none)
       summary: perm ? `${row.round || 'A round'} was stopped because the Builder may not run ${entry ? entry.replace(/^Bash\(|\)$/g, '') : 'a command'}. Allow adds only that one exact command.` : '',
@@ -74,8 +81,9 @@ function list(input) {
   return out;
 }
 
-// The open blocker that stops this project's round (or any round of it when round is empty), or null. Run and Auto use this.
-const blockFor = (blockers, project, round) => (Array.isArray(blockers) ? blockers : []).find((b) => b.project === project && (!round || !b.round || b.round === round || b.kind === 'pause' || b.kind === 'stop')) || null;
+// The open blocker that stops this run, or null. Run and Auto use this. A pause or stop file stops the whole project; anything else only its own
+// round, so a parked item never blocks the rest of the queue (Colin, 2026-12-21).
+const blockFor = (blockers, project, round) => (Array.isArray(blockers) ? blockers : []).find((b) => b.project === project && (b.kind === 'pause' || b.kind === 'stop' || (!!round && b.round === round))) || null;
 
 // Resolve may only remove PAUSED-<slug>.txt or STOP-<slug>.txt of the named project, directly inside the Automation folder, never while it runs.
 function checkRemove(file, slug, dir, running) {
@@ -91,7 +99,7 @@ function checkRemove(file, slug, dir, running) {
   return { ok: true, full };
 }
 
-const PARKED_TAIL = / ?\*\*needs Colin \(parked [^)]*\):\*\*.*$/;
+const PARKED_TAIL = / ?\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*.*$/i;
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Re-queue a round in TWEAKS.md text: strip the parked mark from every item of that round (and, when asked and CURRENT ROUND is none, point it at the round).
  *  Pure. Returns { text, ids } (ids = the items that were un-parked; empty = nothing to do). */
@@ -111,7 +119,15 @@ function requeueText(text, round, setCurrent) {
 }
 
 const stamp = (now) => { const d = new Date(now || Date.now()), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const WHAT = { resolve: 'Resolved', debug: 'Sent to the Debugger', dismiss: 'Dismissed' };
+/** Close the parked items of a round in TWEAKS.md text: the mark comes off and "Done (Colin date)" or "Removed (Colin date)" goes on. Pure. */
+function closeText(text, round, how, date) {
+  const q = requeueText(text, round, false);
+  let res = q.text;
+  for (const id of q.ids) res = res.replace(new RegExp('^- \\*\\*' + esc(id) + '\\*\\*[^\\r\\n]*', 'm'), (l) => `${l} ${how === 'remove' ? 'Removed' : 'Done'} (Colin ${date}).`);
+  return { text: res, ids: q.ids };
+}
+
+const WHAT = { resolve: 'Resolved', debug: 'Sent to the Debugger', dismiss: 'Dismissed', done: 'Marked done', remove: 'Removed' };
 
 // What one action does, as data. ctx: { confirmed, running, dir, tasksText, note, now }. Main does exactly this and nothing more.
 function plan(action, b, ctx) {
@@ -143,17 +159,36 @@ function plan(action, b, ctx) {
     if (!chk.ok) return { ok: false, error: chk.error, ...none };
     res.deletes = [chk.full];
     }
+  } else if (action === 'done' || action === 'remove') {   // Colin closes a parked item: it leaves the queue for good
+    if (b.kind !== 'parked' || !b.round) return { ok: false, error: 'Only a parked round item can be closed this way.', ...none };
+    if (c.confirmed !== true) return { ok: false, error: 'Confirm first: nothing was changed.', ...none };
+    if (c.running) return { ok: false, error: 'Refused: this project\'s run is still going. Wait for it to finish.', ...none };
+    const q = closeText(c.tweaksText, b.round, action, stamp(c.now).slice(0, 10));
+    if (!q.ids.length) return { ok: false, error: `Nothing is parked in ${b.round} any more.`, ...none };
+    res.close = { round: b.round, how: action, ids: q.ids };
+    res.handled = { id: b.id, how: action, at: stamp(c.now) };
   } else if (action === 'debug') {
     res.task = DC.blockerTask(b, c.tasksText);
     res.handled = { id: b.id, how: 'sent', at: stamp(c.now) };
   } else {
+    if (b.kind === 'parked' && b.round) return { ok: false, error: 'A parked item cannot just be hidden: Retry, Mark done or Remove it.', ...none };
     res.handled = { id: b.id, how: b.kind === 'permission' && b.entry ? 'declined' : 'dismissed', note: one(c.note).slice(0, 200), at: stamp(c.now) };
     if (b.kind === 'permission' && b.entry) res.permission = { action: 'decline', entry: b.entry, entries: b.entries && b.entries.length ? b.entries : [b.entry], why: one(c.note || b.reasonText).slice(0, 160) };   // V1.5.73: Decline is remembered
   }
-  const what = `${res.permission ? (res.permission.action === 'allow' ? 'Allowed ' : 'Declined ') + res.permission.entries.join(', ') + (res.requeue ? ' and re-queued ' + res.requeue.round : '') : res.requeue ? 'Re-queued ' + res.requeue.round + ' (' + res.requeue.ids.join(', ') + ')' : WHAT[action]}: ${b.why}${b.file ? ` (${b.file})` : ''}${action === 'dismiss' && res.handled.note ? `. Note: ${res.handled.note}` : ''}`;
+  const what = `${res.permission ? (res.permission.action === 'allow' ? 'Allowed ' : 'Declined ') + res.permission.entries.join(', ') + (res.requeue ? ' and re-queued ' + res.requeue.round : '') : res.requeue ? 'Re-queued ' + res.requeue.round + ' (' + res.requeue.ids.join(', ') + ')' : res.close ? WHAT[action] + ' ' + res.close.ids.join(', ') : WHAT[action]}: ${b.why}${b.file ? ` (${b.file})` : ''}${action === 'dismiss' && res.handled.note ? `. Note: ${res.handled.note}` : ''}`;
   res.activity = { at: stamp(c.now), action, kind: b.kind, project: b.project, file: b.file || '', text: what };
   res.logLine = `- ${stamp(c.now)} | ${b.round || 'n/a'} | OK | Colin | n/a | n/a | 0 | n/a | ${res.deletes.length} | Blocker ${what.replace(/\|/g, '/')}`;
   return res;
+}
+
+/** round -> the reasons of its parked items in TWEAKS.md text (finished and removed items left out). Pure. */
+function parkedReasons(text) {
+  const out = {};
+  for (const l of String(text || '').split(/\r?\n/)) {
+    const m = /^- \*\*(V\d+\.\d+\.\d+)-\d+\*\*/.exec(l), t = m && PARKED_TAIL.exec(l);
+    if (t && !DONE.test(l)) out[m[1]] = `${out[m[1]] ? out[m[1]] + ' ' : ''}${t[0].replace(/^ ?\*\*[^*]*\*\*\s*/, '')}`;
+  }
+  return out;
 }
 
 function selfTest() {
@@ -191,6 +226,11 @@ function selfTest() {
   if (!d.task || d.task.role !== 'Debugger' || !plan('debug', pb, { tasksText: `- ${d.task.text} | role: Debugger` }).task.queued) f.push('one Debugger task, never a second');
   if (x.handled.how !== 'dismissed' || /APPROVED/.test(x.logLine) || !/fixed by hand/.test(x.activity.text)) f.push('dismiss note / no automatic APPROVED');
   for (const r of [ok, d, x]) if (!r.activity || !r.logLine || r.logLine.split('\n').length !== 1 || !/^- \d{4}-\d{2}-\d{2} \d{2}:\d{2} \|/.test(r.logLine)) f.push('each action writes one Activity and one log line');
+  const pr = parkedReasons('- **V1.0.1-1** (role: Builder). a. **needs Colin (parked 2026-12-20):** no sketch\r\n- **V1.0.1-2** (role: Builder). b. Done 2026-12-21.\r\n');
+  if (pr['V1.0.1'] !== 'no sketch') f.push('parkedReasons: ' + JSON.stringify(pr));
+  const s1 = sigOf('P', 'V1.0.1', 'no sketch 3');
+  if (s1 !== sigOf('P', 'V1.0.1', 'No sketch 4') || requeueWhy({ reason: 'no sketch', sigs: [s1], done: [] }) || !requeueWhy({ reason: 'no sketch', sigs: [s1], done: [s1] })
+    || !requeueWhy({ reason: 'npm was denied' }) || !requeueWhy({ reason: 'x', running: true })) f.push('requeueWhy: same reason, permission and running are refused');
   if (plan('zap', pb, {}).ok) f.push('an unknown action must fail');
   // V1.5.78: an action on an item that is already gone is a quiet success (it only leaves the list), never an error, and changes nothing
   for (const a of ['resolve', 'debug', 'dismiss']) { const g = plan(a, null, { confirmed: true }); if (!g.ok || !g.gone || g.deletes.length || g.task || g.handled || g.requeue || g.permission) f.push('action on a gone item must succeed quietly and change nothing: ' + a); }
@@ -251,4 +291,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, requeueText, selfTest };
+module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, requeueText, selfTest, closeText, sigOf, requeueWhy, parkedReasons };

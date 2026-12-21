@@ -10,6 +10,7 @@ import '../fanout/fanout.css';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import { StatusIcon } from './StatusIcon';
 import { useBlockers, type BlockerLogEntry } from '../blockers/useBlockers';
+import { isDone, useMarks } from '../projects/attention';
 import { handoffStatus, newestHandoffs, projectIn, runKey, runStatus, stampWhen, type RunRow } from './model';
 
 type Which = 'handoffs' | 'runs' | 'blockers' | null;
@@ -93,12 +94,14 @@ function Ticker({ title, count, onOpen, itemKey, reduce, children }: { title: st
 
 function HandoffLineView({ x, projects, full }: { x: HandoffLine; projects: string[]; full?: boolean }) {
   const p = projectIn(`${x.text} ${x.from} ${x.to}`, projects);
+  const marks = useMarks();
+  const status = isDone(marks, x) ? 'done' : handoffStatus(x);
   const t = String(x.summary || x.text || '').replace(/\s+/g, ' ');
   return (
     <>
       <i style={{ background: colorFor(p) }} />
       <span className="tx"><b>{x.from}</b> <span className="arrow">→</span> <b>{x.to}</b> {full ? t : short(t, 90)}</span>
-      <span className="r">{full ? `${handoffStatus(x)} · ${x.date}` : handoffStatus(x)}</span>
+      <span className="r">{full ? `${status} · ${x.date}` : status}</span>
     </>
   );
 }

@@ -57,8 +57,8 @@ export function nextRun(p: Project | undefined): { label: string; can: boolean; 
   if (!p) return { label: 'Run round', can: false, why: 'No project' };
   // V1.5.64: the Nightly vault check and the Debugger cards are targets too (General tasks lane, one role).
   if (isRoleTarget(p)) return { label: p.taskRole === DEBUG_ROLE ? 'Run task' : 'Run now', can: p.canRun, why: p.runWhy || (p.taskRole === DEBUG_ROLE ? 'No debugging task waiting' : 'Nothing to run') };
-  if (p.general) return (p as PProject).waiting ? { label: 'Run task', can: true, why: '' } : { label: 'Run task', can: false, why: 'No task waiting' };
-  const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '';
+  if (p.general) return ((p as PProject & { ownWaiting?: number }).ownWaiting ?? (p as PProject).waiting) ? { label: 'Run task', can: true, why: '' } : { label: 'Run task', can: false, why: 'No task waiting' };
+  const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : p.nextRound || '';
   return r ? { label: `Run ${r}`, can: true, why: '' } : { label: 'Run round', can: false, why: 'No round queued' };
 }
 export const pauseWhy = (p: Project | undefined) => String((p as PProject | undefined)?.pauseText || '').trim().split('\n')[0].slice(0, 160);
@@ -281,7 +281,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const liveTipText = liveMod.liveTip(target ? levelOf(target) : 'auto', liveLv, prog?.step, prog?.round);
   const paused = !!target && !!target.paused && !tRun;
   const next = nextRun(target);
-  const qn = target?.general ? ((target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
+  const qn = target?.general ? ((target as PProject & { ownWaiting?: number }).ownWaiting ?? (target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
   const rule = runRule(qn, !!target?.general);
   const lv = target ? levelOf(target) : 'auto';
   const gateTip = gate.unlocked ? '' : gate.line;

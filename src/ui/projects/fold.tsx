@@ -16,8 +16,6 @@ export const toggleFold = (name: string) => setFolded([name], !folded.has(name))
 export const reloadFolded = () => { folded = load(); subs.forEach((f) => f()); };
 /** True while this card is folded. */
 export const useFolded = (name: string): boolean => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => folded.has(name));
-/** True when every one of these cards is folded (the Fold all / Unfold all button flips between the two). */
-export const useAllFolded = (names: string[]): boolean => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => names.length > 0 && names.every((n) => folded.has(n)));
 
 /** The small chevron in a card's header. It never starts the card's own click (selecting the run bar target). */
 export function FoldButton({ name, folded: isF }: { name: string; folded: boolean }) {

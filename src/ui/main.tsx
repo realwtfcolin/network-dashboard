@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { UsageProvider } from './usage/UsageProvider';
 import { MotionPrefsProvider } from './motionPrefs';
 import { RemoteGate } from './remote/RemoteGate';
 import { RemoteConfirm } from './remote/RemoteConfirm';
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionPrefsProvider>
       <RemoteGate>
-        <App />
+        <UsageProvider>
+          <App />
+        </UsageProvider>
         <RemoteConfirm />
       </RemoteGate>
     </MotionPrefsProvider>

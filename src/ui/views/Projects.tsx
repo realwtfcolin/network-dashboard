@@ -21,11 +21,13 @@ import { attentionOf, markLabel, markOf, markSeen, useMarks, useSeen } from '../
 import { jumpToReport } from '../admin/jump';
 import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
-import { FoldButton, isFolded, useAllFolded, useFoldTick, setFolded } from '../projects/fold';
+import { FoldButton, isFolded, useFoldTick } from '../projects/fold';
 import { QueueList, useQueues } from '../projects/QueueList';
 import { ChecksLine } from '../projects/ChecksLine';
 import { VaultCheckLine, type RoleInfo } from '../projects/VaultCheckLine';
-import { VAULT_CARD, DEBUG_CARD, roleOfCard, useActiveRole, type RoleTarget } from '../projects/taskRole';
+import { TaskQueue } from '../projects/TaskQueue';
+import { GeneralCurrentTask } from '../projects/CurrentTask';
+import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useActiveRole, type RoleTarget } from '../projects/taskRole';
 import { useActivity } from '../runprogress';
 import stepsMod from '../../core/runsteps.js';
 import { DebuggerCard } from '../projects/DebuggerCard';
@@ -38,7 +40,6 @@ import '../projects/projects.css';
 
 /** A collapsible section (Projects, Tasks). Open or shut is remembered. */
 function Section({ id, title, count, reduce, names, children }: { id: string; title: string; count: number; reduce: boolean; names?: string[]; children: ReactNode }) {
-  const allFolded = useAllFolded(names || []);   // V1.5.81: Fold all / Unfold all for the cards of this section
   const key = 'nd-pj-open-' + id;
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== '0'; } catch { return true; } });
   const flip = () => { const v = !open; setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* not remembered */ } };
@@ -48,7 +49,6 @@ function Section({ id, title, count, reduce, names, children }: { id: string; ti
         <button type="button" className="pj-sec-hd" aria-expanded={open} aria-controls={'pj-sec-' + id} onClick={flip}>
           <ChevronDown size={16} strokeWidth={1.8} />{title}<span className="pj-sec-n">{count}</span>
         </button>
-        {names && names.length > 1 && open && <button type="button" className="pj-sec-fold" title={allFolded ? 'Unfold every card in this section' : 'Fold every card in this section to its header'} onClick={() => setFolded(names, !allFolded)}>{allFolded ? 'Unfold all' : 'Fold all'}</button>}
       </div>
       <div className="pj-sec-body" id={'pj-sec-' + id} inert={open ? undefined : true}><div className="pj-sec-in">{children}</div></div>
     </section>
@@ -63,7 +63,7 @@ export function Projects() {
   const live = useLive({
     onExit: (r) => {
       const name = String(r.project || 'Run');
-      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : `${name}: ended (exit ${String(r.code)})`);
+      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : r.code === 3 ? '' : `${name}: ended (exit ${String(r.code)})`);   // exit 3 = a round parked items: not an alert (Colin, 2026-12-21)
     },
   });
   const gate = useGate();
@@ -117,12 +117,13 @@ export function Projects() {
   const renderCard = (p: PProject, i: number) => {
     const folded = isFolded(p.name);
     const notMine = p.general && gtRunning && !generalRunning;   // a Debugging tasks or Vault check run is going: it is theirs, General tasks stays calm
-    const c = color(p), st = statusOf(notMine ? { ...p, running: false } : p, live.mine.has(p.name) && !notMine), rep = reportOf(p), u = usage.get(p.name), ver = versionOf(p);
+    const c = color(p), rep = reportOf(p), u = usage.get(p.name), ver = versionOf(p);
     const why = String(p.pauseText || '').trim().split('\n')[0];
     const style = { '--c': c.base,'--t': c.tint, animationDelay: reduce ? '0ms' : `${i * 90}ms` } as CSSProperties;
     const on = selected === p.name;
     const attn = att.projects.get(p.name);   // V1.5.23: needs you or failed, not opened yet
     const mk = rep && rep.file && (rep.kind === 'needs' || rep.kind === 'fail') ? markOf(marks, p.name, rep.file) : null;   // V1.5.67-5: handled or read: check mark, no blinking
+    const st = statusOf(notMine ? { ...p, running: false } : p, live.mine.has(p.name) && !notMine, !!mk);
     const bk = p.general ? null : blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '');
     return (
       <div key={p.name} className={`glass pcard${folded ? ' folded' : ''}${bk ? ' pcard-blocked' : ''}${p.running && !notMine ? ' is-working' : ''}${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
@@ -139,17 +140,19 @@ export function Projects() {
         </div>
         <div className="pcard-body" inert={folded ? true : undefined}><div className="pcard-in">
         <dl>
-          <dt>{p.general ? 'Tasks' : 'Current round'}</dt><dd title={roundLine(p)}>{roundLine(p)}</dd>
+          {p.general
+            ? <><dt>Current task</dt><dd><GeneralCurrentTask tasks={((p as { tasks?: { text: string; role?: string; parked?: string }[] }).tasks || []).filter((t) => !t.parked && t.role !== DEBUG_ROLE && t.role !== VAULT_ROLE)} /></dd></>
+            : <><dt>Current round</dt><dd title={roundLine(p)}>{roundLine(p)}</dd></>}
           {!p.general && <><dt>Latest report</dt><dd title={rep ? rep.label : undefined}>{rep ? (
             <span className="pcard-rep" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
               {rep.title && <span className="pcard-rw">{rep.title}</span>}
               {rep.round && <b className="pcard-rn">{rep.round}</b>}
-              <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} />
+              {!mk && <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} />}
               {attn && <i className={`pcard-dot ${rep.kind}`} aria-hidden="true" />}
               {mk && <span className={`pcard-done ${mk.how}`} title={`${markLabel(mk)}: this report no longer needs you`}><Check size={13} strokeWidth={2.6} aria-hidden="true" />{markLabel(mk)}</span>}
               <button type="button" data-qa="safe" className={`pcard-open ${mk ? 'done' : rep.kind}`} disabled={!rep.file}
-                title={rep.kind === 'needs' || rep.kind === 'fail' ? 'This report needs you: open it' : 'Open the latest report'}
-                aria-label={`Open the latest report of ${p.name}${rep.kind === 'needs' || rep.kind === 'fail' ? ' (needs you)' : ''}`}
+                title={!mk && (rep.kind === 'needs' || rep.kind === 'fail') ? 'This report needs you: open it' : 'Open the latest report'}
+                aria-label={`Open the latest report of ${p.name}${!mk && (rep.kind === 'needs' || rep.kind === 'fail') ? ' (needs you)' : ''}`}
                 onClick={() => openReport(p.name, rep.file)}>Open</button>
             </span>
           ) : '—'}</dd></>}
@@ -170,6 +173,7 @@ export function Projects() {
           <b className="pcard-bl">5h</b>
         </div>
         {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
+        {p.general && <TaskQueue title={p.name} kind="general" role="" busy={gtRunning} toast={setToast} pick={() => setSelected(p.name)} />}
         <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />
         </div></div>
       </div>
@@ -217,9 +221,9 @@ export function Projects() {
               {taskCards.map((p, i) => (
                 <Fragment key={'aux-' + p.name}>
                   <VaultCheckLine tick={`${p.running ? 1 : 0}|${JSON.stringify((p as { vaultCheck?: unknown }).vaultCheck ?? null)}`} index={taskCards.length + i} reduce={reduce}
-                    running={vaultRunning} selected={selected === VAULT_CARD} onSelect={() => setSelected(VAULT_CARD)} onInfo={setVaultInfo} />
+                    running={vaultRunning} selected={selected === VAULT_CARD} onSelect={() => setSelected(VAULT_CARD)} onInfo={setVaultInfo} busy={gtRunning} toast={setToast} />
                   <DebuggerCard tick={`${p.running ? 1 : 0}|${(data?.handoffs || []).length}|${((p as { tasks?: unknown[] }).tasks || []).length}`} toast={setToast} index={taskCards.length + i + 1} reduce={reduce}
-                    running={debugRunning} selected={selected === DEBUG_CARD} onSelect={() => setSelected(DEBUG_CARD)} onInfo={setDebugInfo} />
+                    running={debugRunning} selected={selected === DEBUG_CARD} onSelect={() => setSelected(DEBUG_CARD)} onInfo={setDebugInfo} busy={gtRunning} />
                 </Fragment>
               ))}
             </div>

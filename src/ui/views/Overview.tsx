@@ -7,7 +7,7 @@ import { api, type UsageOverview } from '../api';
 import { projectColor } from '../tokens';
 import type { LiveStep, VaultData } from '../graph/model';
 import { useLive } from '../graph/useLive';
-import { useNow, useUsage } from '../usage/hooks';
+import { useUsageCtx } from '../usage/UsageProvider';
 import { UsageStatus } from '../usage/UsageStatus';
 import { buildView, fmtDur, OTHER, roundBars, visible, type StackPoint } from '../usage/model';
 import { UNCLEAR } from '../usage/windows';
@@ -56,8 +56,7 @@ export function Overview() {
   const live = useLive({});
   const steps = useMemo(() => [...live.steps.values()], [live.steps]);
   const step = useStepText(live.data, steps);
-  const { res, error } = useUsage();
-  const now = useNow();
+  const { res, error, now } = useUsageCtx();
   const minute = Math.floor(now / 60e3);
   const running = live.data ? live.data.projects.filter((p) => p.running && !p.general) : [];
   const liveProject = running.length === 1 ? running[0].name : null;

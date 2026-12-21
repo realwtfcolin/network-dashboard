@@ -5,6 +5,8 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Avatars } from '../core';
 import { springs, type ProjectColor } from '../tokens';
+import type { HandoffLine } from '../api';
+import { isDone, useMarks } from '../projects/attention';
 import { SplitButton } from '../fanout/SplitButton';
 import { stepWord, taskNodeId, type GNode, type LiveStep, type VaultData } from './model';
 
@@ -74,7 +76,8 @@ export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onC
     : { opacity: 0, scale: 0.9, borderRadius: 18 };
   const c = work || n.color;
   const p = n.project;
-  const hs = openHandoffs(data, n.id);
+  const marks = useMarks();
+  const hs = openHandoffs(data, n.id).filter((h) => !isDone(marks, h as HandoffLine));
   const level = p && data?.priorities ? data.priorities[p.name] : '';
   return (
     <motion.aside

@@ -72,11 +72,11 @@ export function reportOf(p: PProject): { kind: StatusKind; label: string; word: 
 }
 
 export type StatusWord = 'Idle' | 'Running' | 'Paused' | 'Needs you';
-export function statusOf(p: PProject, mine: boolean): StatusWord {
+export function statusOf(p: PProject, mine: boolean, cleared = false): StatusWord {
   if (p.running || mine) return 'Running';
   if (p.paused) return 'Paused';
   const r = reportOf(p);
-  return r && r.kind === 'needs' ? 'Needs you' : 'Idle';
+  return r && r.kind === 'needs' && !cleared ? 'Needs you' : 'Idle';   // cleared: read or marked done
 }
 
 /** The color a new project would get: the next unused palette color (projectColor's rule), without assigning it. */

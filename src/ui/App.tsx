@@ -19,6 +19,7 @@ import { RunNotices } from './notices/RunNotices';
 import { ColinNotice } from './notices/ColinNotice';
 import { ViewBoundary } from './ViewBoundary';
 import { Chip } from './components/Chip';
+import { TopUsage } from './usage/TopUsage';
 import { ClaudeChip } from './components/ClaudeChip';
 import { springs } from './tokens';
 import { ConnectionBanner, ConnectionChip, SignOutButton } from './remote/ConnectionStatus';
@@ -124,7 +125,7 @@ export default function App() {
           <div className="hide-phone" style={NO_DRAG}>
             <ClaudeChip />
           </div>
-          <div className="hide-phone" style={NO_DRAG}><Chip title="Usage readings (coming in R7c)">5h —% · week —%</Chip></div>
+          <div className="hide-phone" style={NO_DRAG}><TopUsage /></div>
           <SoundMute />
           <RefreshButton />
           {!isRemote && <span className="hide-phone"><FullscreenButton /></span>}

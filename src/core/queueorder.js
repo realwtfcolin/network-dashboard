@@ -7,6 +7,7 @@
 //                             "-<item>", only above the first "## Done" / "## Processed".
 //  moveToBottom(text, round, activeIds)  a round that is resolved re-joins the queue at the bottom of the active list (its number stays).
 //  parkedOf(text, tags, openIds)         rounds with parked items and nothing open: the Parked section at the bottom of the queue (not draggable).
+// A git tag hides nothing (Colin, 2026-12-21): only the item marks say what is open, the same rule as parking.mjs. `tags` is accepted and ignored.
 const ID = /V\d+\.\d+\.\d+/;
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const semver = (id) => id.slice(1).split('.').map(Number);
@@ -65,19 +66,25 @@ function moveToBottom(text, round, activeIds) {
   return join({ head: p.head, secs: rest });
 }
 
-const PARKED = /\*\*needs Colin \(parked [^)]*\):\*\*/;
-const DONE = /\bDone \([A-Za-z ]+\s+\d{4}-\d{2}-\d{2}/;
-/** Ids of the rounds with at least one open item (not done, not parked, round not tagged as built). */
-function openIdsOf(text, tags) {
-  const t = new Set((tags || []).map((x) => String(x).toLowerCase()));
-  return split(text).secs.filter((s) => s.id && !t.has(s.id.toLowerCase()) && !t.has(s.id.toLowerCase() + '-done') && s.lines.some((l) => new RegExp('^- \\*\\*' + esc(s.id) + '-\\d+\\*\\*').test(l) && !DONE.test(l) && !PARKED.test(l))).map((s) => s.id);
+const PARKED = /\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i;   // same mark as parking.mjs
+const DONE = /\b(?:Done|Removed) (?:\([A-Za-z ]+\s+\d{4}-\d{2}-\d{2}|\d{4}-\d{2}-\d{2} \([A-Za-z ]+\))/;
+// Item ids named in the "## Done" section ("V1.2.10-1..4" covers 1 to 4): done, whatever their own line says.
+function doneIds(p) {
+  const ids = new Set();
+  for (const s of p.secs.filter((x) => /^##\s+Done\b/i.test(x.lines[0]))) for (const m of s.lines.join('\n').matchAll(/(V\d+\.\d+\.\d+)-(\d+)(?:\.\.(\d+))?/g)) for (let n = +m[2]; n <= +(m[3] || m[2]); n++) ids.add(m[1] + '-' + n);
+  return ids;
+}
+const itemsOf = (s, done) => s.lines.filter((l) => { const m = new RegExp('^- \\*\\*(' + esc(s.id) + '-\\d+)\\*\\*').exec(l); return m && !DONE.test(l) && !done.has(m[1]); });
+/** Ids of the rounds with at least one open item (not done, not removed, not parked). */
+function openIdsOf(text) {
+  const p = split(text), done = doneIds(p);
+  return p.secs.filter((s) => s.id && itemsOf(s, done).some((l) => !PARKED.test(l))).map((s) => s.id);
 }
 function parkedOf(text, tags, openIds) {
-  const t = new Set((tags || []).map((x) => String(x).toLowerCase())), open = new Set(openIds || []), out = [];
-  for (const s of split(text).secs) {
-    if (!s.id || open.has(s.id) || t.has(s.id.toLowerCase()) || t.has(s.id.toLowerCase() + '-done')) continue;
-    const items = s.lines.filter((l) => new RegExp('^- \\*\\*' + esc(s.id) + '-\\d+\\*\\*').test(l) && !DONE.test(l));
-    const n = items.filter((l) => PARKED.test(l)).length;
+  const p = split(text), done = doneIds(p), open = new Set(openIds || []), out = [];
+  for (const s of p.secs) {
+    if (!s.id || open.has(s.id)) continue;
+    const items = itemsOf(s, done), n = items.filter((l) => PARKED.test(l)).length;
     if (n && n === items.length) out.push({ id: s.id, parked: n, reason: (/\*\*needs Colin \(parked [^)]*\):\*\*\s*(.*)$/.exec(items.find((l) => PARKED.test(l)) || '') || [, ''])[1].slice(0, 160) });
   }
   return out;
@@ -103,9 +110,13 @@ function selfTest() {
   const idsOf = (x) => x.split('\n').map((l) => /^## (V\d+\.\d+\.\d+)/.exec(l)).filter(Boolean).map((m) => m[1]).join();
   if (idsOf(mb) !== 'V1.5.68,V1.5.69,V1.5.43,V1.5.62,V1.5.60') f.push('a resolved round re-joins at the bottom of the active list (below the last active round, above the rest): ' + idsOf(mb));
   if (openIdsOf(T, []).join() !== 'V1.5.43,V1.5.68,V1.5.69') f.push('openIdsOf: ' + openIdsOf(T, []).join());
+  if (openIdsOf(T, ['v1.5.43']).join() !== 'V1.5.43,V1.5.68,V1.5.69') f.push('a git tag hides no round');
+  if (openIdsOf(T.replace('## Done\n', '## Done\n- **V1.5.43-1** done.\n')).join() !== 'V1.5.68,V1.5.69') f.push('an item named in the Done section is done');
   const pk = parkedOf(T, [], ['V1.5.43', 'V1.5.68', 'V1.5.69']);
   if (pk.length !== 1 || pk[0].id !== 'V1.5.60' || !/blocked/.test(pk[0].reason)) f.push('the Parked section lists rounds with only parked items: ' + JSON.stringify(pk));
+  const quoted = '## V9.2.1: q\n- **V9.2.1-1** (role: Builder). Pick up items that carry `needs Colin (parked`, or `**needs Colin (parked <date>):** why`.\n';
+  if (openIdsOf(quoted).join() !== 'V9.2.1') f.push('quoting the parked mark does not park an item');
   return f;
 }
 
-module.exports = { reorder, renumberRefs, moveToBottom, parkedOf, openIdsOf, relabel, selfTest };
+module.exports = { DONE, reorder, renumberRefs, moveToBottom, parkedOf, openIdsOf, relabel, selfTest };

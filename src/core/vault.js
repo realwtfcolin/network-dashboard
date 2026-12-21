@@ -114,7 +114,7 @@ function readReport(rd, n) {
 // not start the project again for it (same mark as Claude/Automation/parking.mjs).
 function newNoteCount(inbox) {
   const m = String(inbox || '').match(/## New\s*\n([\s\S]*?)(?=\n## |\s*$)/);
-  return m ? m[1].replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /^\s*-\s*\S/.test(l) && !/needs Colin \(parked/i.test(l)).length : 0;
+  return m ? m[1].replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /^\s*-\s*\S/.test(l) && !/\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i.test(l)).length : 0;
 }
 
 function loadProjects(P) {
@@ -139,6 +139,7 @@ function loadProjects(P) {
     } catch {}
     const color = CONFIG.COLORS.projectByName[d.name] || CONFIG.COLORS.projectCycle[unknown++ % CONFIG.COLORS.projectCycle.length];
     const none = !round || /^none$/i.test(round);
+    const nextRound = none ? require('./queueorder').openIdsOf(tweaks)[0] || '' : '';   // one queue: what Run takes when nothing is CURRENT
     const suggested = require('./priority').suggest(tweaks, none ? '' : round, inboxNew);
     const auto = require('./priority').autoPlan(tweaks, none ? '' : round, inboxNew);
     const deploy = require('./deploy').loadDeploy(dir, d.name);
@@ -148,7 +149,7 @@ function loadProjects(P) {
     const publish = pubm.canPublish(dir, hub) ? { can: true, liveUrl: pubm.hubLiveUrl(hub) } : null;
     const siteState = require('./sitestate').readSiteState(dir);
     const liveUrl = pubm.localLiveUrl(dir, hub);
-    projects.push({ id: 'p:' + d.name, name: d.name, slug, dir, deploy, publish, siteState, liveUrl, deploying, gitVer: require('./gitversion').read(dir, hub), gh: require('./githubstatus').read(dir), currentRound: round, roundTitle: none ? '' : require('./titles').roundTitle(tweaks, round), roundNum: none ? 'Round: N/A' : require('./roundid').roundLabel(round, require('./roundid').roundsIn(tweaks)), roundTag: none ? '' : require('./roundlabel').roundLabelOf(round, require('./roundid').roundsIn(tweaks)), lastRoundTag: lastReportInfo && lastReportInfo.round ? require('./roundlabel').roundLabelOf(lastReportInfo.round, require('./roundid').roundsIn(tweaks)) : '', lastRoundTitle: lastReportInfo && lastReportInfo.round ? require('./titles').roundTitle(tweaks, lastReportInfo.round) : '', upcoming:require('./ownerinbox').comingUp(tweaks), suggested, auto, autoCaption: require('./priority').autoCaption(auto), inboxNew, paused: pauseText != null, pauseText, running, lastReport, lastReportInfo, queuedNew: none ? 0 : require('./queued').queuedCount(tweaks, round), hasWork: inboxNew > 0 || !none, color });
+    projects.push({ id: 'p:' + d.name, name: d.name, slug, dir, deploy, publish, siteState, liveUrl, deploying, gitVer: require('./gitversion').read(dir, hub), gh: require('./githubstatus').read(dir), currentRound: round, nextRound, roundTitle: none ? '' : require('./titles').roundTitle(tweaks, round), roundNum: none ? 'Round: N/A' : require('./roundid').roundLabel(round, require('./roundid').roundsIn(tweaks)), roundTag: none ? '' : require('./roundlabel').roundLabelOf(round, require('./roundid').roundsIn(tweaks)), lastRoundTag: lastReportInfo && lastReportInfo.round ? require('./roundlabel').roundLabelOf(lastReportInfo.round, require('./roundid').roundsIn(tweaks)) : '', lastRoundTitle: lastReportInfo && lastReportInfo.round ? require('./titles').roundTitle(tweaks, lastReportInfo.round) : '', upcoming:require('./ownerinbox').comingUp(tweaks), suggested, auto, autoCaption: require('./priority').autoCaption(auto), inboxNew, paused: pauseText != null, pauseText, running, lastReport, lastReportInfo, queuedNew: none ? 0 : require('./queued').queuedCount(tweaks, round), hasWork: inboxNew > 0 || !none || !!nextRound, color });
   }
   return projects;
 }

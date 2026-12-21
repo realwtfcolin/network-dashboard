@@ -48,12 +48,16 @@ function register(getWin, getVault, readSettings) {
       // V1.5.77: a needs-you row that was cleared in the Inbox (handled mark, e.g. its round is not parked any more) is not listed here either
       let cleared = new Set(); try { cleared = new Set(((readSettings && readSettings().handledItems) || []).filter((m) => m && m.how === 'handled').map((m) => m.key)); } catch { /* no marks */ }
       const rows = DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.running }).filter((r) => !(r.state === 'needs you' && r.ref && cleared.has('h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'))));
-      return { ok: true, running: !!gt.running, rows };
+      const queue = require('./core/queuedit').view(readTasks(), v.handoffs || []).debug;
+      return { ok: true, running: !!gt.running, rows: DC.merge(rows, queue) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('debugcard:start', (_e, id) => {
     try {
       const v = loadVault(getVault()), DC = require('./core/debugcard');
+      // already in the queue: nothing to add
+      const queued = require('./core/queuedit').view(readTasks(), v.handoffs || []).debug.some((e) => !e.handoffOnly && e.state === 'waiting' && DC.keyOfEntry(e) === id);
+      if (queued) return { ok: true, queued: false };
       const row = DC.list(v.handoffs || []).find((r) => r.id === id), t = DC.taskFor(row, v.handoffs || [], readTasks());
       if (!t) return { ok: false, error: 'This one is not a task the Debugger can start (it needs you).' };
       if (!t.queued) {

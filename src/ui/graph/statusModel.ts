@@ -2,7 +2,8 @@
 // the vault data) into one plain object. Role, skill and item text come from liveThink, the same source Roles & Skills uses,
 // so both always show the same current step. No polling: callers re-run it on the existing live events.
 import stepsMod from '../../core/runsteps.js';
-import type { BrainRole } from '../api';
+import type { BrainRole, HandoffLine } from '../api';
+import { OwnerInbox } from '../core';
 import { liveThink } from '../brain/think';
 import { withAhead } from '../components/RunStepper';
 import type { RunProg } from '../runprogress';
@@ -17,7 +18,7 @@ export interface StatusBox {
   now: { text: string; role: string; skill: string } | null; next: string; since: number; model: string; effort: string;
   needsYou: string; idleNext: string; idleProject: string;
 }
-export interface StatusIn { data: VaultData | null; step: LiveStep | null; prog: RunProg | null; feed: FeedItem[]; model?: string }
+export interface StatusIn { data: VaultData | null; step: LiveStep | null; prog: RunProg | null; feed: FeedItem[]; model?: string; done?: (x: HandoffLine) => boolean }
 
 /** The newest live step (the same pick Roles & Skills makes). */
 export const newestStep = (steps: Iterable<LiveStep>): LiveStep | null => [...steps].sort((a, b) => b.since - a.since)[0] || null;
@@ -43,12 +44,13 @@ function segsOf(prog: RunProg | null, state: BoxState): Seg[] {
   return out;
 }
 
-export function statusOf({ data, step, prog, feed, model = '' }: StatusIn): StatusBox {
+export function statusOf({ data, step, prog, feed, model = '', done: isDone }: StatusIn): StatusBox {
   const project = step?.project || prog?.project || '';
   const p = project && data ? data.projects.find((x) => x.name === project) : undefined;
   const live = !!step || !!(prog && !prog.approx && prog.stages.some((s) => s.status === 'running'));
   const last = project ? feed.find((f) => f.project === project) : undefined;
-  const open = (data?.handoffs || []).find((h) => h.needsColin && !/done|closed/i.test(h.status));
+  // The same list the Inbox shows, minus what was marked done there.
+  const open = OwnerInbox.ownerItems<HandoffLine>((data?.handoffs || []) as HandoffLine[]).items.find((i) => !isDone?.(i.handoff));
   let state: BoxState = 'idle';
   if (live) state = last && /needs colin|waiting on colin/i.test(last.text) ? 'waiting' : 'running';
   else if (open || (p && p.paused)) state = 'waiting';
@@ -70,7 +72,7 @@ export function statusOf({ data, step, prog, feed, model = '' }: StatusIn): Stat
     state, project, round: round ? roundId(round, p?.roundNum) : '', title: p?.roundTitle || '', step: stepNo, total: segs.length, segs, now,
     next: state === 'done' ? (idleP ? `${roundId(idleP.currentRound!, idleP.roundNum)}${idleP.roundTitle ? ': ' + idleP.roundTitle : ''} (queued)` : '') : segs.length && ci === segs.length - 1 ? 'Last step' : after ? after.label : '',
     since: prog?.startedAt || step?.since || 0, model, effort: prog?.effort || step?.level || '',
-    needsYou: state === 'waiting' ? (open?.text || (p?.paused ? `${project} is paused` : last?.text || 'Waiting on you')) : state === 'failed' ? last?.text || 'The run failed' : '',
+    needsYou: state === 'waiting' ? (open?.title || open?.summary || (p?.paused ? `${project} is paused` : last?.text || 'Waiting on you')) : state === 'failed' ? last?.text || 'The run failed' : '',
     idleNext: idleP ? `${roundId(idleP.currentRound!, idleP.roundNum)}${idleP.roundTitle ? ': ' + idleP.roundTitle : ''}` : '', idleProject: idleP?.name || '',
   };
 }
@@ -111,8 +113,10 @@ export function selfTest(): string[] {
   if (run.next !== 'Check') f.push('next step');
   const idle = statusOf({ data, step: null, prog: null, feed: [] });
   if (idle.state !== 'idle' || idle.idleNext !== 'V1.5.56 R56: GitHub CLI support' || idle.idleProject !== 'A') f.push('idle shows the next queued round');
-  const wait = statusOf({ data: { ...data, handoffs: [{ status: 'Open', from: 'Builder', to: 'Colin', type: 'ask', text: 'Approve npm run ui:build', needsColin: true }] } as VaultData, step: null, prog: null, feed: [] });
-  if (wait.state !== 'waiting' || wait.needsYou !== 'Approve npm run ui:build') f.push('waiting on Colin shows Needs you');
+  const wait = statusOf({ data: { ...data, handoffs: [{ status: 'open', from: 'Builder', to: 'Colin', type: 'ask', text: 'Needs your approval to push', needsColin: true }] } as VaultData, step: null, prog: null, feed: [] });
+  if (wait.state !== 'waiting' || wait.needsYou !== 'Needs your approval to push') f.push('waiting on Colin shows Needs you');
+  const cleared = statusOf({ data: { ...data, handoffs: [{ status: 'open', from: 'Builder', to: 'Colin', type: 'ask', text: 'Needs your approval to push', needsColin: true }] } as VaultData, step: null, prog: null, feed: [], done: () => true });
+  if (cleared.state !== 'idle') f.push('an item marked done must not keep the graph waiting');
   const fail = statusOf({ data, step: null, prog: { ...prog, stages: [st('plan', 'Plan', 'done'), st('build', 'Build', 'failed')] }, feed: [{ id: 1, project: 'A', text: 'Failed to run: x', t: 1 }] });
   if (fail.state !== 'failed' || !fail.segs.some((s) => s.kind === 'failed') || !fail.needsYou) f.push('failed state');
   const done = statusOf({ data, step: null, prog, feed: [{ id: 2, project: 'A', text: 'Run finished OK', t: 2 }] });

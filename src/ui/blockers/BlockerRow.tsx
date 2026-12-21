@@ -40,7 +40,7 @@ interface Props { b: Blocker; layout?: 'wide' | 'stack'; running?: boolean; comp
 export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [auto, setAuto] = useState<'wide' | 'stack'>('wide');
-  const [pop, setPop] = useState<'' | 'resolve' | 'dismiss' | 'details' | 'perm'>('');
+  const [pop, setPop] = useState<'' | 'resolve' | 'dismiss' | 'details' | 'perm' | 'done' | 'remove'>('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
@@ -71,6 +71,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
   }, [run?.status, b.id]);
 
   const fileKind = b.kind === 'pause' || b.kind === 'stop';
+  const parkedItem = b.kind === 'parked' && !!b.round;   // Retry, Mark done or Remove: a parked item is never just hidden
   const perm = b.kind === 'permission';   // V1.5.73: Resolve = Allow (that one exact entry), Dismiss = Decline (remembered)
   const resolveOff = perm && !b.allow ? (b.allowWhy || 'This one is a question for Colin in chat') : isRequeue(b) && b.resolve?.disabledWhy ? b.resolve.disabledWhy : !b.resolve && !perm ? NO_RESOLVE : fileKind && running ? RUNNING : '';   // V1.5.77: Re-queue is off, with the reason, when nothing changed since the last re-queue
   const ents = b.allow ? (b.allow.entries && b.allow.entries.length ? b.allow.entries : [b.allow.entry]) : [];
@@ -88,7 +89,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     const r = (await api.blockersResolve(b.id, true).catch((e: Error) => ({ ok: false, error: e.message }))) as Res;
     setPop('');
     finish(r, () => {
-      setDone(perm ? `Allowed ${ents.join(', ')}${b.round ? `; ${b.round} can run again` : ''}` : isRequeue(b) ? `Re-queued ${b.round || 'the round'}: it can run again` : `Resolved: ${b.resolve?.file || b.file} deleted`);
+      setDone(perm ? `Allowed ${ents.join(', ')}${b.round ? `; ${b.round} can run again` : ''}` : isRequeue(b) ? `${b.round || 'The round'} is back in the queue` : `Resolved: ${b.resolve?.file || b.file} deleted`);
       if (perm && safeOk) void startRun();
     });
   };
@@ -107,6 +108,12 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     const r = (await api.blockersDismiss(b.id, note.trim()).catch((e: Error) => ({ ok: false, error: e.message }))) as Res;
     setPop('');
     if (finish(r, () => undefined)) { void reloadBlockers(); void reloadMarks(); onDone?.(); }
+  };
+  const close = async (how: 'done' | 'remove') => {
+    setBusy(true); armConfirmed();
+    const r = (await api.blockersClose(b.id, how, true).catch((e: Error) => ({ ok: false, error: e.message }))) as Res;
+    setPop('');
+    finish(r, () => setDone(how === 'done' ? `${b.round}: parked items marked done` : `${b.round}: parked items removed from the queue`));
   };
   const copyFix = () => { void navigator.clipboard.writeText(b.fix).then(() => play('success'), () => setErr('Could not copy. Nothing changed.')); };
 
@@ -128,12 +135,17 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     return (
       <div className={`bk-acts${wide ? '' : ' stack'}`}>
         <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
-          onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Re-queue</> : <>Resolve</>}</Button>
+          onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>
+        {parkedItem ? <>
+          <Button className="bk-btn" disabled={busy} title="It is finished: mark its parked items done; nothing runs" onClick={() => { setErr(''); setPop('done'); }}><Check size={14} aria-hidden="true" />Mark done</Button>
+          <Button className="bk-btn" disabled={busy} title="Not wanted: take its parked items out of the queue; nothing is deleted" onClick={() => { setErr(''); setPop('remove'); }}><X size={14} aria-hidden="true" />Remove</Button>
+        </> : <>
         {sent
           ? <Button className="bk-btn bk-sent" disabled title="Open in the Debugging tasks card"><Check size={14} aria-hidden="true" />Sent</Button>
           : <Button className="bk-btn" disabled={busy} title="Send to Debugger: one Debugger task for this item (never a second); deletes nothing" onClick={() => void debug()}>
               <Bug size={14} aria-hidden="true" />{wide ? 'Send to Debugger' : 'To Debugger'}</Button>}
         <Button className="bk-btn" disabled={busy} title={perm ? 'Decline: this entry is not added and is not asked about again unless you raise it' : 'Dismiss: it stops showing here; nothing is deleted or approved'} onClick={() => { setNote(''); setPop('dismiss'); }}><EyeOff size={14} aria-hidden="true" />{perm ? <>Decline</> : <>Dismiss</>}</Button>
+        </>}
         {!inPop && <Button className="bk-btn" title="Details: the full reason" onClick={() => setPop('details')}><Info size={14} aria-hidden="true" />Details</Button>}
       </div>
     );
@@ -212,6 +224,10 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
           <div className="bk-foot"><Button onClick={() => setPop('')}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void resolve()}>Delete {b.resolve?.file}</Button></div>
         </>}
+      </Modal>
+      <Modal open={pop === 'done' || pop === 'remove'} onClose={() => setPop('')} title={pop === 'remove' ? `Remove ${b.round}'s parked items?` : `Mark ${b.round}'s parked items done?`} width={420}>
+        <p className="bk-p">{pop === 'remove' ? 'They are marked Removed in TWEAKS.md and leave the queue.' : 'They are marked Done in TWEAKS.md and leave the queue.'} Nothing runs and nothing is deleted.</p>
+        <div className="bk-foot"><Button onClick={() => setPop('')}>Cancel</Button><Button variant="primary" disabled={busy} onClick={() => void close(pop === 'remove' ? 'remove' : 'done')}>{pop === 'remove' ? 'Remove' : 'Mark done'}</Button></div>
       </Modal>
       <Modal open={pop === 'dismiss'} onClose={() => setPop('')} title={perm ? 'Decline this permission?' : 'Dismiss this item?'} width={420}>
         <p className="bk-p">{perm ? `${b.entry || 'The entry'} is not added. It is logged in Permissions.md and not asked about again unless you raise it.` : 'It stops showing here and is logged in Activity. Nothing is deleted and nothing is approved.'}</p>

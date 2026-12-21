@@ -4,7 +4,7 @@
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plain = (s) => String(s || '').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_m, a, b) => b || a).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|`|__/g, '').replace(/\s+/g, ' ').trim();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '').replace(/[\s.,;:]+$/, '') + '…' : s);
-const PARKED = /needs Colin \(parked/i;
+const PARKED = /\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i;   // same mark as parking.mjs
 const NEEDS = /(?:\*\*|\u2014 |- )needs Colin\b(?! \(parked)/i;   // the bold or dash marker, never the words inside an instruction
 
 // Lines of the "## <id>: ..." section (without the heading).

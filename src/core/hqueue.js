@@ -26,7 +26,10 @@
   // V1.2.61-6: a parked-item chain line carries "hop n/2"; past hop 2 it belongs to Colin, so it is never queued for a role.
   const HOPS = 2;
   const hopOf = (h) => { const m = /\bhop (\d+)\/\d+\b/.exec(String((h && h.text) || '')); return m ? +m[1] : 0; };
-  const queueable = (h) => open(h) && hopOf(h) <= HOPS;
+  // 2026-12-21: the Debugger saying "still parked after the Debugger's try" is its own second stop: the blocker has not changed, so it is
+  // never queued back to it. The round stays in the queue's Parked section.
+  const spent = (h) => /^debugger$/i.test(one(h && h.from)) && /still parked after the Debugger/i.test(one(h && h.text));
+  const queueable = (h) => open(h) && hopOf(h) <= HOPS && !spent(h);
 
   // Lessons go to the Vault Librarian, changes to the Project Manager (V1.2.61: or the Debugger when addressed to it),
   // findings to their role (research -> Researcher).
@@ -133,6 +136,7 @@
     if (chipView('change', c, ['change']).disabled || !chipView('change', c, ['change']).on) f.push('chip on');
     if (!runView(0, [], c).disabled || runView(2, [], c).disabled) f.push('run disabled state');
     // V1.2.56: the one `open` rule, the note kind and the badge
+    if (toQueue([H({ from: 'Debugger', text: "V9.1.1-1 is still parked after the Debugger's try." })], '').length) f.push('a second stop must not be queued again');
     const D = (o) => H({ status: 'open', ...o });
     if (open(D({ text: 'DONE 2026-12-18 (x)' })) || open(D({ text: 'APPROVED by Colin 2026-12-18. more' }))) f.push('DONE/APPROVED text is open');
     if (open(D({ to: 'Colin' })) || open(D({ needsColin: true }))) f.push('to Colin is open');

@@ -6,7 +6,7 @@ import { DEBUGGER_COLOR, NEUTRAL_COLOR, ROLE_ACCENT, VAULT_COLOR, projectColor, 
 
 export interface Project {
   id: string; name: string; general?: boolean; running?: boolean; paused?: boolean; hasWork?: boolean;
-  currentRound?: string; roundNum?: string; roundTitle?: string; inboxNew?: number;
+  currentRound?: string; nextRound?: string; roundNum?: string; roundTitle?: string; inboxNew?: number;
   suggested?: { level?: string } | null;
 }
 export interface VaultNode { id: string; type: string; label: string; data?: Record<string, unknown> | null; mode?: boolean; specialist?: boolean }

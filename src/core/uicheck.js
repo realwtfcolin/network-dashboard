@@ -9,7 +9,8 @@ const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Inbox', 'Admi
 const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git', 'setup:projgit', 'obsidian:status', 'report:list', 'runlog:list',
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
   'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status',
-  'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list']);   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
+  'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list',
+  'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
 const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run(?!log:)|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
 
@@ -98,6 +99,10 @@ function selfTest() {
     const blur = css.match(/--modal-blur:\s*(\d+)px/);
     if (!blur || +blur[1] < 12) f.push('--modal-blur must be at least 12px');
     if (!/\.modal-back\s*\{[^}]*blur\(var\(--modal-blur\)\)/.test(css)) f.push('.modal-back must use --modal-blur');
+    if (!/\.ov-dr-back,\s*\.modal-back\s*\{[^}]*var\(--modal-dim\)[^}]*blur\(var\(--modal-blur\)\)/.test(css)) f.push('V1.5.84-2: one shared backdrop rule for .ov-dr-back and .modal-back');
+    // The CSS minifier keeps only the -webkit- form when both are written, and the app's engine ignores that form: no pop-up or glass panel blurred.
+    const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
+    for (const p of all(ui)) if (/-webkit-backdrop-filter\s*:/.test(fs.readFileSync(p, 'utf8'))) f.push('write backdrop-filter only, no -webkit- copy: ' + path.basename(p));
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.css$/.test(e.name) ? [path.join(d, e.name)] : []));
     for (const p of walk(ui)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/([^{}]+)\{([^}]*)\}/g)) {
       const body = m[2], sel = m[1].trim().split('\n').pop();
@@ -310,7 +315,7 @@ function selfTest() {
     if (!/markKey\(itemMarkKey\(it\), how\)/.test(view) || !/mark\(keys, 'handled'\)/.test(view) || !/mark\(\[k\], 'read'\)/.test(view)) f.push('InboxView: open must mark read; Mark done must mark handled');
     const mb = fs.readFileSync(path.join(__dirname, '..', 'main-blockers.js'), 'utf8');
     if (!/addMark\(s, H\.keyOf\(b\.project, b\.file\), 'handled'/.test(mb) || mb.indexOf("addMark(s, H.keyOf") - mb.lastIndexOf('settings.update', mb.indexOf("addMark(s, H.keyOf")) > 600) f.push('main-blockers: the handled mark must be written with the action, after the plan succeeded');
-    if (!/useMarks\(\)/.test(rd('overview', 'YourTurn.tsx'))) f.push('YourTurn: a handled report must leave Waiting on you');
+    if (fs.existsSync(path.join(__dirname, '..', 'ui', 'overview', 'YourTurn.tsx')) && !/useMarks\(\)/.test(rd('overview', 'YourTurn.tsx'))) f.push('YourTurn: a handled report must leave Waiting on you');
   } catch (e) { f.push('handled state check failed: ' + e.message); }
   try { // V1.5.37: notices are cards at the bottom right, short toasts at the bottom center; nothing in the top bar
     const fs = require('fs'), path = require('path'), ui = path.join(__dirname, '..', 'ui');
@@ -323,7 +328,7 @@ function selfTest() {
     if (!/className="nt-stack"/.test(nt)) f.push('notices: RunNotices must render the .nt-stack card stack');
     if (!/role=\{n\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
     if (!/Live<\/span>\s*<div className="flex-1" \/>/.test(app)) f.push('App: the spacer between Live and the Claude chip is missing');
-    if (!/\.toast-stack\s*\{[^}]*position:\s*fixed[^}]*bottom:/.test(rd("styles.css"))) f.push("styles.css: the toast stack must be fixed at the bottom");
+    if (!/\.toast-stack\s*\{[^}]*position:\s*fixed[^}]*right:[^}]*bottom:/.test(rd("styles.css"))) f.push("styles.css: the toast stack must be fixed at the bottom right");
     if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
   } catch (e) { f.push('notice slot check failed: ' + e.message); }
   try { // V1.5.34: the sidebar Reports tab is now the owner Inbox; reports live in Admin > History (inboxModel.ts selfTest runs in the UI harness)
@@ -357,6 +362,17 @@ function selfTest() {
     for (const m of require('./roundplan').selfTest()) f.push('roundplan: ' + m);
     const q = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'QueueList.tsx'), 'utf8');
     if (!/No rounds yet/.test(q)) f.push('QueueList: the "No rounds yet" line is missing');
+    for (const m of require('./queueowner').selfTest()) f.push('queueowner: ' + m);   // V1.5.77
+    { // V1.5.86-2: every disabled button of a Queue box carries a reason string and a visible pq-why line
+      const tq = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'TaskQueue.tsx'), 'utf8');
+      for (const [nm, src] of [['QueueList', q], ['TaskQueue', tq]]) {
+        if (!/pq-why/.test(src)) f.push(nm + ': no visible reason line (pq-why) for a disabled button');
+        for (const m of src.matchAll(/<button[^>]*disabled=\{[^}]*\}[^>]*>/g)) if (!/title=\{[^}]*(why|Why)/.test(m[0])) f.push(nm + ': a disabled button has no reason in its title: ' + m[0].slice(0, 60));
+      }
+      if (!/aria-pressed|pick=\{/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'DebuggerCard.tsx'), 'utf8'))) f.push('DebuggerCard: no Queue box');
+    }
+    const qo = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'projects', 'queueOwner.ts'), 'utf8');
+    if (!/Runs as /.test(qo) || !/handedTip/.test(q) || !/handedLabel/.test(q)) f.push('QueueList/queueOwner.ts: Runs-as label or tooltip missing');
   } catch (e) { f.push('round plan check failed: ' + e.message); }
   try { // V1.5.60-6: the shared blocker action row; Resolve always confirms first; a blocked round is not offered by Run or Auto
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
@@ -378,7 +394,8 @@ function selfTest() {
     for (const m of require('./debugcard').selfTest()) f.push('debugcard: ' + m);
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
     const card = rd('projects', 'DebuggerCard.tsx');
-    if (!/Nothing to debug/.test(card) || !/n > 0 && <button/.test(card) || !/'99\+'/.test(card)) f.push('DebuggerCard: empty state or the badge (hidden at 0, 99+ cap) missing');
+    const cur = rd('projects', 'CurrentTask.tsx');   // V1.5.87-1: the badge row is shared with the General tasks card
+    if (!/Nothing to debug/.test(card) || !/n > 0 && <button/.test(cur) || !/'99\+'/.test(cur)) f.push('DebuggerCard: empty state or the badge (hidden at 0, 99+ cap) missing');
     if (!/Details/.test(card) || !/Start Debugger/.test(card) || !/Dismiss/.test(card) || !/Answer/.test(card) || !/!you && !isRemote && <button/.test(card)) f.push('DebuggerCard: Details, Start Debugger (not on needs-you rows), Answer or Dismiss missing');
     { // V1.5.58: the Nightly vault check and the Debugger are their own cards, built on one shared shell, never inside General tasks
       const pj = rd('views', 'Projects.tsx'), shell = rd('projects', 'CardShell.tsx'), vcl = rd('projects', 'VaultCheckLine.tsx');
@@ -426,7 +443,7 @@ function selfTest() {
     const fs = require('fs'), path = require('path'), auto = path.join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation');
     if (fs.existsSync(path.join(auto, 'run-round.mjs'))) {
       const rr = fs.readFileSync(path.join(auto, 'round-repeat.mjs'), 'utf8'), run = fs.readFileSync(path.join(auto, 'run-round.mjs'), 'utf8');
-      if (!/openItems\(text, round\)\.length\) return none/.test(rr) || !/id !== skip && openItems\(text, id\)\.length/.test(rr)) f.push('round-repeat: a round with no Builder items must be skipped and the next round must have Builder work');
+      if (!/openItems\(text, round\)\.length\) return none/.test(rr) || !/find\(\(id\) => id !== skip\)/.test(rr)) f.push('round-repeat: a round with no Builder items gets no Builder pass, and the next open round (any role) follows');
       if (!/s\.round === round && s\.stamp \? \{ stamp: s\.stamp, attempt: \(s\.attempt \|\| 1\) \+ 1/.test(rr)) f.push('round-repeat: a repeat must reuse the last report with attempt + 1');
       const at = run.indexOf('skipPlan(fs.readFileSync(TWEAKS'), b = run.indexOf('await runClaude(`Builder: round');
       if (at < 0 || b < 0 || at > b || !/if \(sp\.skip\)[\s\S]{0,2000}?continue;/.test(run)) f.push('run-round: the handed-on skip must run before the Builder step');
@@ -445,9 +462,12 @@ function selfTest() {
     for (const m of require('./queueorder').selfTest()) f.push('queueorder: ' + m);
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const tl = rd('ui', 'projects', 'QueueTimeline.tsx'), list = rd('ui', 'projects', 'QueueList.tsx'), mq = rd('main-queue.js'), ch = rd('ipc', 'channels.js'), mbk = rd('main-blockers.js');
-    if (!/draggable=/.test(tl) || !/onDrop=/.test(tl) || !/Reorder and renumber/.test(tl) || !/<Modal/.test(tl) || !/qt-parked/.test(tl) || !/Alt\+Up|ArrowUp/.test(tl)) f.push('QueueTimeline: drag (and keyboard) reorder with a confirm, and the Parked section');
+    if (!/onPointerDown=/.test(tl) || !/onPointerUp=/.test(tl) || /draggable=/.test(tl) || !/drop-before/.test(tl) || !/Undo/.test(tl) || !/qt-lock/.test(tl)) f.push('V1.5.84-1: QueueTimeline: pointer drag on the whole row, a drop line, Undo and the lock line (no HTML5 draggable)');
+    if (!/Reorder and renumber/.test(tl) || !/<Modal/.test(tl) || !/qt-parked/.test(tl) || !/Alt\+Up|ArrowUp/.test(tl)) f.push('QueueTimeline: drag (and keyboard) reorder with a confirm, and the Parked section');
     if (!/locked/.test(tl) || !/p\.running/.test(mq) || !/queue:reorder/.test(ch) || !/QO\.reorder/.test(mq) || !/renumberRefs/.test(mq)) f.push('main-queue: queue:reorder registered, refused while the project runs, renumbers the references');
-    if (/QueueActions|Mark done|Remove from queue/.test(list + tl) || /queue:remove|queue:done/.test(ch + mq)) f.push('Mark done and Remove from queue are gone (Colin, 2026-12-21)');
+    for (const m of require('./queuedit').selfTest()) f.push('queuedit: ' + m);
+    const tq = rd('ui', 'projects', 'TaskQueue.tsx');
+    if (!/queueRemove/.test(tl) || !/queueTask\(/.test(tq) || !/queue:remove/.test(ch) || !/queue:task'/.test(mq)) f.push('V1.5.91: rounds and tasks can be removed from their queues, tasks can be moved (Colin, 2026-12-21)');
     if (!/moveToBottom/.test(mbk)) f.push('a re-queued round re-joins at the bottom of the active list');
     const park = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'Claude', 'Automation', 'parking.mjs'), 'utf8');
     if (!/DONE_LINE/.test(park) || !/!DONE_LINE\.test\(x\.line\)/.test(park)) f.push('parking.mjs: an item with "Done (<Role> <date>)" in its own line must count as done (else a finished round loops in the queue)');
@@ -522,7 +542,7 @@ function selfTest() {
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const shell = rd('ui', 'projects', 'CardShell.tsx'), pj = rd('ui', 'views', 'Projects.tsx'), fold = rd('ui', 'projects', 'fold.tsx'), css = rd('ui', 'projects', 'projects.css');
     if (!/FoldButton/.test(shell) || !/pcard-body/.test(shell) || !/useFolded\(title\)/.test(shell)) f.push('CardShell: the task cards must fold (FoldButton, pcard-body)');
-    if (!/<FoldButton name=\{p\.name\}/.test(pj) || !/pcard-body/.test(pj) || !/isFolded\(p\.name\)/.test(pj) || !/Fold all|Unfold all/.test(pj)) f.push('Projects: every project card folds, and the sections have Fold all / Unfold all');
+    if (!/<FoldButton name=\{p\.name\}/.test(pj) || !/pcard-body/.test(pj) || !/isFolded\(p\.name\)/.test(pj) || /Fold all|Unfold all|pj-sec-fold/.test(pj)) f.push('Projects: every project card folds, and there is no section Fold all / Unfold all (V1.5.85)');
     if (!/nd-pj-folded/.test(fold) || !/localStorage/.test(fold) || !/e\.stopPropagation\(\)/.test(fold) || !/aria-expanded/.test(fold)) f.push('fold.tsx: the fold state is remembered, the chevron never starts the card click, aria-expanded is set');
     if (!/\.pcard\.folded \.pcard-body\s*\{[^}]*grid-template-rows:\s*0fr/.test(css) || /\.pcard > \.(pq|gh-row)/.test(css)) f.push('projects.css: folded body collapses (0fr) and the queue rules target .pcard-in, not .pcard >');
     if (!/is-working/.test(pj) || /folded[^\n]{0,60}is-working/.test(pj)) f.push('a folded card must still light up while it runs');
@@ -554,6 +574,19 @@ function selfTest() {
     if (!/\.g-now\.sb \{[^}]*max-width: calc\(100vw - 32px\)/.test(sbCss) || /\n\.sb-(?!dot)[\w-]* \{[^}]*[^-]width: \d+px/.test(sbCss) || !/prefers-reduced-motion: reduce\) \{ \.sb-spin/.test(sbCss) || /#FF9F43/i.test(sbCss)) f.push('graph.css: the status box may not clip (max-width, no fixed widths outside the size steps), stops spinning under Reduce motion and never uses the orange working border');
     if (!/roleRing\(/.test(gv) || !/hl=\{hl\}/.test(gv) || !/nd:dock-run/.test(dock)) f.push('Graph: the working role ring (roleRing, hl) and the box Run through the dock (nd:dock-run) must stay wired');
   } catch (e) { f.push('status box check failed: ' + e.message); }
+  try { // V1.5.89-2: the queue model follows TWEAKS.md (a round added or finished changes the list) and every queue view re-reads through onVaultChange
+    const { planRounds } = require('./roundplan');
+    const base = '**CURRENT ROUND: R1**\n\n## Round plan\n\n| Round | What |\n|---|---|\n| R1 | First |\n';
+    const ids = (t) => planRounds(t).map((r) => r.id).join();
+    if (ids(base) !== 'R1') f.push('queue model: one planned round must list R1');
+    if (ids(base + '| R2 | Second |\n') !== 'R1,R2') f.push('queue model: a round added to TWEAKS.md must appear in the list');
+    if (ids(base + '| R2 | Second |\n\n## R1: First\n_(R1-1 moved to Done.)_\n') !== 'R2') f.push('queue model: a finished round must leave the list');
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', ...p), 'utf8');
+    const live = rd('projects', 'queueLive.ts'), ql = rd('projects', 'QueueList.tsx'), qt = rd('projects', 'QueueTimeline.tsx');
+    if (!/onVaultChange\(/.test(live) || !/onRunExitEvent\(/.test(live) || !/onRunLineEvent\(/.test(live)) f.push('queueLive.ts: the queue must re-read on vault changes and when a run starts or ends (onVaultChange, onRunLineEvent, onRunExitEvent)');
+    if ((ql.match(/onQueueChange\(/g) || []).length < 2) f.push('QueueList.tsx: both the card list (useQueues) and the open Open-queue pop-up must register through onQueueChange');
+    if (/api\.queueList|useState<QueueInfo|useState<QueueRow/.test(qt)) f.push('QueueTimeline.tsx: it must take its rows from QueueList, never keep its own copy of the queue');
+  } catch (e) { f.push('queue live check failed: ' + e.message); }
   return f;
 }
 

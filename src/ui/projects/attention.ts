@@ -2,7 +2,9 @@
 // "Seen" is the report's file name per project in localStorage; a newer needs-you report has a new file name and marks again.
 import { useMemo, useSyncExternalStore } from 'react';
 import handledMod from '../../core/handled.js';
-import { api, isRemote } from '../api';
+import { api, isRemote, type HandoffLine } from '../api';
+import { OwnerInbox } from '../core';
+import { onVaultChange } from '../graph/useLive';
 import { reportOf, type PProject } from './model';
 
 const KEY = 'nd-seen-reports';
@@ -48,7 +50,7 @@ function load(): Mark[] {
   try { list = H.normalize(JSON.parse(localStorage.getItem(MARKS_KEY) || '[]')); } catch { /* start empty */ }
   try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); if (Array.isArray(a)) for (const x of a.slice(-CAP)) if (!list.some((m) => m.key === String(x))) list = H.mark(list, String(x), 'read', 0); } catch { /* none */ }
   marks = list; keys = new Set(list.map((m) => m.key));
-  if (!isRemote) void reloadMarks();
+  if (!isRemote) { void reloadMarks(); onVaultChange(() => void reloadMarks(), reloadMarks); }   // also re-read on vault changes and Refresh
   return marks;
 }
 const save = () => { try { localStorage.setItem(MARKS_KEY, JSON.stringify(marks || [])); } catch { /* kept in memory only */ } };
@@ -78,6 +80,9 @@ export const markSeen = (project: string, file: string, how: 'read' | 'handled' 
 /** The mark of one report, or null; and the words for it ("Handled 14:05"). */
 export const markOf = (list: ReadonlyMap<string, Mark>, project: string, file: string): Mark | null => list.get(seenKey(project, file)) || null;
 export const markLabel = (m: Mark | null) => H.label(m);
+/** Resolved state of a handoff: the same key the Inbox marks ("Mark done" / Archive). Every screen asks this. */
+export const handoffKey = (x: HandoffLine) => 'h|' + OwnerInbox.keyOf(x);
+export const isDone = (list: ReadonlyMap<string, Mark>, x: HandoffLine) => list.get(handoffKey(x))?.how === 'handled';
 /** The seen keys; the component re-renders when an item is marked. */
 export function useSeen(): ReadonlySet<string> {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => version);

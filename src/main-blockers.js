@@ -14,6 +14,7 @@ const { paths } = require('./core/vault');
 const { addTask } = require('./core/tasknote');
 const { rewrite } = require('./services/safewrite');
 const B = require('./core/blockers');
+const { closeLines } = require('./core/handoffsEdit');
 const H = require('./core/handled');
 const { addMark } = require('./main-handled');
 
@@ -52,7 +53,7 @@ function register(getVault, settings, notify) {
       let cur = '';
       for (const l of readText(path.join(p.dir, 'TWEAKS.md')).split('\n')) {
         const h = /^##\s+(\S+?):/.exec(l); if (h) cur = h[1];
-        if (cur && /^- \*\*\S+-\d+\*\*/.test(l) && /needs Colin \(parked [^)]*\):\*\*/.test(l) && !/\bDone \([A-Za-z ]+\s+\d{4}-\d{2}-\d{2}/.test(l)) set.add(`${p.name}|${cur}`);
+        if (cur && /^- \*\*\S+-\d+\*\*/.test(l) && /\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i.test(l) && !require('./core/queueorder').DONE.test(l)) set.add(`${p.name}|${cur}`);
       }
     }
     return set;
@@ -76,7 +77,7 @@ function register(getVault, settings, notify) {
     const { v, rows } = current();
     const b = rows.find((r) => r.id === id), p = b && (v.projects || []).find((x) => x.name === b.project);
     const tweaksFile = p && p.dir ? path.join(p.dir, 'TWEAKS.md') : '';
-    const plan = B.plan(action, b, { ...extra, running: !!(p && p.running), dir: A(), tasksText: action === 'debug' ? readText(tasksFile()) : '', tweaksText: action === 'resolve' && b && ((b.resolve && b.resolve.action === 'requeue') || b.kind === 'permission') && tweaksFile ? readText(tweaksFile) : '' });
+    const plan = B.plan(action, b, { ...extra, running: !!(p && p.running), dir: A(), tasksText: action === 'debug' ? readText(tasksFile()) : '', tweaksText: (action === 'done' || action === 'remove' || (action === 'resolve' && b && ((b.resolve && b.resolve.action === 'requeue') || b.kind === 'permission'))) && tweaksFile ? readText(tweaksFile) : '' });
     if (!plan.ok) return { ok: false, error: plan.error };
     if (plan.gone) { if (notify) notify(); return { ok: true, gone: true }; }   // V1.5.78: already handled: nothing to do, the window drops it
     for (const f of plan.deletes) fs.unlinkSync(f);
@@ -102,6 +103,18 @@ function register(getVault, settings, notify) {
       if (!r.ok || !n) return { ok: false, error: (r && r.error) || `Nothing is parked in ${plan.requeue.round} any more.` };
       if (plan.requeue.sig) settings.update((s) => { s.requeuedSigs = (Array.isArray(s.requeuedSigs) ? s.requeuedSigs : []).filter((x) => x !== plan.requeue.sig).concat([plan.requeue.sig]).slice(-200); });   // V1.5.77: this reason was re-queued once
     }
+    if (plan.close) {
+      const date = new Date().toLocaleDateString('en-CA');
+      let n = 0;
+      const r = rewrite(tweaksFile, (raw) => { const q = B.closeText(raw, plan.close.round, plan.close.how, date); n = q.ids.length; return n ? q.text : null; });
+      if (!r.ok || !n) return { ok: false, error: (r && r.error) || `Nothing is parked in ${plan.close.round} any more.` };
+    }
+    // The answered handoff lines move to Done, so the same item can be reported again if it is ever parked again.
+    const answered = plan.close ? plan.close.round : plan.requeue ? plan.requeue.round : '';
+    if (answered) {
+      const tag = `Parked item needs you (${answered})`;
+      try { rewrite(path.join(paths(getVault()).AGENTS, 'Handoffs.md'), (raw) => closeLines(raw, (l) => l.includes(tag), new Date().toLocaleDateString('en-CA'), plan.close ? `${plan.close.how === 'remove' ? 'removed' : 'marked done'} by Colin` : 're-queued by Colin').text); } catch { /* the settings mark below still hides it */ }
+    }
     if (plan.task && !plan.task.queued) { const r = addTask(tasksFile(), plan.task.text, 'Debugger'); if (!r.ok) return { ok: false, error: r.error }; }
     settings.update((s) => {
       if (b.kind === 'failed-build' && b.file) addMark(s, H.keyOf(b.project, b.file), 'handled', action);   // V1.5.67-3: the one handled state
@@ -121,9 +134,77 @@ function register(getVault, settings, notify) {
     const p = (c.v.projects || []).find((x) => x.name === r.project), s = S.fromEntries(r.allow.entries && r.allow.entries.length ? r.allow.entries : [r.allow.entry], { projectDir: p && p.dir, vaultRoot: getVault() });
     return { ...r, safe: { ok: s.ok, commands: s.commands, reason: s.ok ? '' : s.reason } };
   });
+  // Re-queue from the queue pop-ups (Colin, 2026-12-21): any parked round or task, under the same rules as the Inbox re-queue
+  // (never for a missing permission, never twice for the same reason, never while that project runs).
+  const QE = require('./core/queuedit');
+  const tweaksOf = (p) => (p && p.dir ? path.join(p.dir, 'TWEAKS.md') : '');
+  const roundCheck = (c, p, round, reason) => {
+    const mine = c.all.filter((r) => r.project === p.name && r.round === round && (r.kind === 'parked' || r.kind === 'permission'));
+    const sigs = [B.sigOf(p.name, round, reason), ...mine.map((r) => r.sig)];
+    return { mine, sigs: sigs.filter(Boolean), why: B.requeueWhy({ reason, permission: mine.some((r) => r.kind === 'permission'), sigs, done: requeuedSigs(), running: !!p.running }) };
+  };
+  const taskCheck = (v, t) => {
+    const sig = B.sigOf('Tasks', t.title, t.reason), running = (v.projects || []).some((x) => x.general && x.running);
+    return { sigs: [sig], why: B.requeueWhy({ reason: t.reason, sigs: [sig], done: requeuedSigs(), running }) };
+  };
+  const remember = (s, sigs) => { s.requeuedSigs = (Array.isArray(s.requeuedSigs) ? s.requeuedSigs : []).filter((x) => !sigs.includes(x)).concat(sigs).slice(-200); };
+  const logged = (s, project, what) => { s.blockerLog = (Array.isArray(s.blockerLog) ? s.blockerLog : []).concat([{ at: new Date().toLocaleString('sv-SE').slice(0, 16), action: 'resolve', kind: 'parked', project, file: '', text: what }]).slice(-LOG_KEEP); };
+  ipcMain.handle('requeue:check', (_e, name) => {
+    try {
+      const c = current(), rounds = {}, tasks = {};
+      const p = (c.v.projects || []).find((x) => x.name === name);
+      if (p) for (const [round, reason] of Object.entries(B.parkedReasons(readText(tweaksOf(p))))) rounds[round] = { why: roundCheck(c, p, round, reason).why, reason };
+      const text = readText(tasksFile());
+      for (const list of Object.values(QE.view(text, []))) for (const x of list) { const t = x.state === 'stuck' && QE.parkedTask(text, x.id); if (t) tasks[x.id] = { why: taskCheck(c.v, t).why, reason: t.reason }; }
+      return { ok: true, rounds, tasks };
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('requeue:round', (_e, name, round) => {
+    try {
+      const c = current(), p = (c.v.projects || []).find((x) => x.name === name), file = tweaksOf(p);
+      const reason = file ? B.parkedReasons(readText(file))[round] : undefined;
+      if (reason === undefined) throw new Error(`Nothing is parked in ${round} any more.`);
+      const chk = roundCheck(c, p, round, reason);
+      if (chk.why) throw new Error(chk.why);
+      const QO = require('./core/queueorder');
+      let n = 0;
+      const w = rewrite(file, (raw) => {
+        const q = B.requeueText(raw, round, !QO.openIdsOf(raw, []).length); n = q.ids.length;   // CURRENT ROUND moves to it only when nothing else is open
+        if (!n) return null;
+        const open = QO.openIdsOf(q.text, []);
+        return QO.openIdsOf(raw, []).includes(round) ? q.text : QO.moveToBottom(q.text, round, open);   // a fully parked round re-joins at the bottom
+      });
+      if (!w.ok || !n) throw new Error((w && w.error) || `Nothing is parked in ${round} any more.`);
+      try { rewrite(path.join(paths(getVault()).AGENTS, 'Handoffs.md'), (raw) => closeLines(raw, (l) => l.includes(`Parked item needs you (${round})`), new Date().toLocaleDateString('en-CA'), 're-queued by Colin').text); } catch { /* the settings mark below still hides it */ }
+      settings.update((s) => {
+        remember(s, chk.sigs);
+        for (const r of chk.mine) if (r.ref) addMark(s, 'h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'), 'handled', 'resolve');
+        logged(s, name, `Re-queued ${round} from the queue`);
+      });
+      store.invalidate(); if (notify) notify();
+      return { ok: true };
+    } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('requeue:task', (_e, id) => {
+    try {
+      const v = store.loadVault(getVault()), t = QE.parkedTask(readText(tasksFile()), id);
+      if (!t) throw new Error('That task is not parked any more.');
+      const chk = taskCheck(v, t);
+      if (chk.why) throw new Error(chk.why);
+      let done = false;
+      const w = rewrite(tasksFile(), (raw) => { const out = QE.requeueTask(raw, id); done = !!out; return out; });
+      if (!w.ok || !done) throw new Error((w && w.error) || 'That task is not parked any more.');
+      settings.update((s) => { remember(s, chk.sigs); logged(s, 'Tasks', `Re-queued from the queue: ${t.title.slice(0, 120)}`); });
+      store.invalidate(); if (notify) notify();
+      return { ok: true };
+    } catch (e) { return fail(e); }
+  });
   ipcMain.handle('blockers:list', () => { try { const c = current(); sweepStale(c); return { ok: true, rows: withSafe(c), log: actionLog().slice().reverse() }; } catch (e) { return fail(e); } });
   ipcMain.handle('blockers:resolve', (_e, id, confirmed) => {
     try { if (typeof id !== 'string') throw new Error('Unknown item.'); return act('resolve', id, { confirmed: confirmed === true }); } catch (e) { return fail(e); }
+  });
+  ipcMain.handle('blockers:close', (_e, id, how, confirmed) => {
+    try { if (typeof id !== 'string' || (how !== 'done' && how !== 'remove')) throw new Error('Unknown item.'); return act(how, id, { confirmed: confirmed === true }); } catch (e) { return fail(e); }
   });
   ipcMain.handle('blockers:debug', (_e, id) => { try { if (typeof id !== 'string') throw new Error('Unknown item.'); return act('debug', id, {}); } catch (e) { return fail(e); } });
   ipcMain.handle('blockers:dismiss', (_e, id, note) => {

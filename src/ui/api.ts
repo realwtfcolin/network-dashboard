@@ -32,9 +32,12 @@ export interface RunLogEntry { date: string; stamp: string; version: string; res
 /** V1.4.4 `queue:list` (src/main-queue.js): CURRENT ROUND and the open rounds of one project, in the order the runner takes them. */
 export type QueueStatus = 'queued' | 'next' | 'later' | 'parked' | 'needs-colin';
 /** V1.5.12-6: with `full`, each row also carries summary, priority, itemsTotal and status (src/core/queuedetail.js). */
-export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus }
+export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus; builder?: number; owners?: string[]; otherIds?: string[] }
+export interface Requeue { why: string; reason: string }
+export type RequeueInfo = { ok: true; rounds: Record<string, Requeue>; tasks: Record<string, Requeue> } | { ok: false; error: string };
 export interface QueueParked { id: string; title: string; parked: number; reason: string }
-export interface QueueInfo { current: string; total?: number; rows: QueueRow[]; parked?: QueueParked[] }
+export interface QueueTaskRow { id: string; title: string; role: string; state: 'waiting' | 'stuck' | 'done'; handoffOnly?: boolean }
+export interface QueueInfo { current: string; parkedCount?: number; total?: number; rows: QueueRow[]; parked?: QueueParked[] }
 
 /** V1.3.11 `reports:all`: one Round Report or Archive report (src/main-reports.js). */
 export interface ReportItem { key: string; project: string; file: string; archived: boolean; stamp: string; round: string; result: string; ok: boolean; problem: boolean; plain: string; needs?: string }
@@ -130,8 +133,12 @@ export interface DashboardApi {
   vaultCheckQueue(): Promise<unknown>;
   debugCardList(): Promise<unknown>;
   debugCardStart(id: string): Promise<unknown>;
+  requeueCheck(name: string): Promise<RequeueInfo | null>;   // parked rounds and tasks that the queue pop-ups can re-queue
+  requeueRound(name: string, round: string): Promise<{ ok: true } | { ok: false; error: string } | null>;
+  requeueTask(id: string): Promise<{ ok: true } | { ok: false; error: string } | null>;
   blockersList(): Promise<unknown>;   // V1.5.60: needs-Colin blockers (local window only)
   blockersResolve(id: string, confirmed: boolean): Promise<unknown>;
+  blockersClose(id: string, how: 'done' | 'remove', confirmed: boolean): Promise<unknown>;
   blockersDebug(id: string): Promise<unknown>;
   blockersDismiss(id: string, note?: string): Promise<unknown>;
   safecmdRun(id: string): Promise<unknown>;   // V1.5.76: Allow runs the one safe command (local window only)
@@ -149,6 +156,9 @@ export interface DashboardApi {
   appStatus(): Promise<{ ok: boolean; uiBuild: string; mainChanged: boolean } | null>;   // V1.5.76
   reloadWindow(): Promise<{ ok: boolean } | null>;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
+  queueRemove(name: string, id: string, restore?: boolean): Promise<{ ok: true } | { ok: false; error: string } | null>;   // V1.5.91
+  queueTasks(): Promise<{ ok: true; general: QueueTaskRow[]; debug: QueueTaskRow[]; vault: QueueTaskRow[] } | { ok: false; error: string } | null>;
+  queueTask(action: 'up' | 'down' | 'remove', ids: string[]): Promise<{ ok: true } | { ok: false; error: string } | null>;
   queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
   inboxPurge(items: { project: string; file: string }[], confirmed: boolean): Promise<{ ok: true; deleted: string[]; bytes: number; missing: number } | { ok: false; error: string } | null>;   // V1.5.84

@@ -2,6 +2,28 @@
 // Orbit by drag, pan with shift / right / middle drag, wheel zoom at the pointer, double-click reset, slow idle spin.
 import type { BrainRole, BrainSkill } from '../api';
 import { ROLE_ACCENT } from '../tokens';
+import { Avatars } from '../core';
+
+// Role icon for the canvas: the real avatar SVG drawn as an image (cached); null until loaded or for an unknown role, then the initials show.
+const roleImgs = new Map<string, HTMLImageElement | null>();
+function roleImg(role: string): HTMLImageElement | null {
+  let im = roleImgs.get(role);
+  if (im === undefined) {
+    im = null;
+    try {
+      if (!Avatars) throw new Error('no avatars');
+      const svg = Avatars.get(role, 96);
+      if (svg.getAttribute('data-avatar') !== 'unknown') {
+        if (!svg.getAttribute('xmlns')) svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+        im = img;
+      }
+    } catch { im = null; }
+    roleImgs.set(role, im);
+  }
+  return im && im.complete && im.naturalWidth > 0 ? im : null;
+}
 import { buildExternal, buildInternal, hitNode, primaryRoles, project, related, unitPx, type BEdge, type BNode, type Cam, type Scene, type V3 } from './scene';
 
 export type Mode = 'internal' | 'external';
@@ -217,7 +239,9 @@ export class BrainEngine {
       cx.lineCap = 'butt';
     }
     if (n.type === 'role' || n.type === 'core') {
-      cx.fillStyle = '#fff'; cx.font = `600 ${Math.max(9, r * 0.7)}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(n.m || '', x, y + 1);
+      const ic = n.type === 'role' ? roleImg(n.name) : null, isz = r * 1.5;
+      if (ic) { cx.drawImage(ic, x - isz / 2, y - isz / 2, isz, isz); cx.textAlign = 'center'; }
+      else { cx.fillStyle = '#fff'; cx.font = `600 ${Math.max(9, r * 0.7)}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(n.m || '', x, y + 1); }
       cx.font = `12px ${FONT}`; cx.fillStyle = 'rgba(232,234,240,.92)'; cx.textBaseline = 'top'; cx.fillText(n.name, x, y + r + (n.type === 'role' ? 10 : 6));
       if (n.reg && n.type === 'role') { cx.font = `10px ${FONT}`; cx.fillStyle = 'rgba(154,163,178,.8)'; cx.fillText(n.reg, x, y + r + 24); }
     } else if ((this.hov === n.id || this.sel === n.id) && !n.act) this.label(n.name, x + r + 7, y);

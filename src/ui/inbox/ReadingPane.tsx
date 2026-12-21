@@ -72,8 +72,8 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
       </div>
       {it && (
         <div className="ib-actions">
-          {x && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
-          {x && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
+          {x && blk?.kind !== 'parked' && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
+          {x && blk?.kind !== 'parked' && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
           <button type="button" className="btn" disabled={!it.command} title={it.command ? `Copy: ${it.command}` : 'No command to copy'} onClick={copy}><ClipboardCopy size={15} />Do it</button>
           <button type="button" className="btn" onClick={() => onDone(row.key)}><Archive size={15} />Mark done</button>
           {it.project && <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}

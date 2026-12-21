@@ -53,8 +53,12 @@ contextBridge.exposeInMainWorld('api', {
   vaultCheckQueue: () => ipcRenderer.invoke('vaultcheck:queue'),
   debugCardList: () => ipcRenderer.invoke('debugcard:list'),
   debugCardStart: (id) => ipcRenderer.invoke('debugcard:start', id),
+  requeueCheck: (name) => ipcRenderer.invoke('requeue:check', String(name)),
+  requeueRound: (name, round) => ipcRenderer.invoke('requeue:round', String(name), String(round)),
+  requeueTask: (id) => ipcRenderer.invoke('requeue:task', String(id)),
   blockersList: () => ipcRenderer.invoke('blockers:list'),   // V1.5.60
   blockersResolve: (id, confirmed) => ipcRenderer.invoke('blockers:resolve', id, confirmed),
+  blockersClose: (id, how, confirmed) => ipcRenderer.invoke('blockers:close', id, how, confirmed),
   blockersDebug: (id) => ipcRenderer.invoke('blockers:debug', id),
   blockersDismiss: (id, note) => ipcRenderer.invoke('blockers:dismiss', id, note),
   safecmdRun: (id) => ipcRenderer.invoke('safecmd:run', id),   // V1.5.76
@@ -79,6 +83,9 @@ contextBridge.exposeInMainWorld('api', {
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },
   openReport: (name, file, archived) => ipcRenderer.invoke('report:open', name, file, archived === true),
   queueList: (full) => ipcRenderer.invoke('queue:list', full === true),                            // V1.4.4: Projects queue list
+  queueRemove: (name, id, restore) => ipcRenderer.invoke('queue:remove', String(name), String(id), restore === true),   // V1.5.91
+  queueTasks: () => ipcRenderer.invoke('queue:tasks'),
+  queueTask: (action, ids) => ipcRenderer.invoke('queue:task', String(action), Array.isArray(ids) ? ids.map(String) : []),
   queueNext: (name) => ipcRenderer.invoke('queue:next', String(name)),
   inboxPurge: (items, confirmed) => ipcRenderer.invoke('inbox:purge', Array.isArray(items) ? items.map((x) => ({ project: String(x && x.project), file: String(x && x.file) })) : [], confirmed === true),   // V1.5.84
   queueReorder: (name, order) => ipcRenderer.invoke('queue:reorder', String(name), Array.isArray(order) ? order.map(String) : []),   // V1.5.83

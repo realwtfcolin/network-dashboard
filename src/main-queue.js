@@ -13,6 +13,9 @@ const { roundTitle } = require('./core/titles');
 const { detailOf, statusOf } = require('./core/queuedetail');
 const { planRounds } = require('./core/roundplan');
 const QO = require('./core/queueorder');
+const QOW = require('./core/queueowner');
+const QE = require('./core/queuedit');
+const { closeLines } = require('./core/handoffsEdit');
 const { rewrite } = require('./services/safewrite');
 
 const MAX_ROWS = 3;
@@ -26,33 +29,37 @@ function tagsOf(dir) {
 const automation = async (v, file) => import(pathToFileURL(path.join(paths(v).AUTOMATION, file)).href);
 
 // { current, rows: [{ id, title, open }] } for one TWEAKS.md text.
-function queueOf(text, tags, pending, full) {
+function queueOf(text, tags, pending, full, own) {
   const current = (CUR_RE.exec(text) || [, ''])[1].trim();
   let all = pending(text, tags);
   if (!all.length) all = planRounds(text); // V1.5.44-2: Round-plan-only projects (R1, R2...) still list
   if (!isNone(current)) all = all.filter((r) => r.id === current).concat(all.filter((r) => r.id !== current)); // V1.4.9: CURRENT ROUND first (V1.5.7: card too)
   let other = 0;
-  const rows = (full ? all : all.slice(0, MAX_ROWS)).map((r) => {
+  const own2 = (rs) => (own ? QOW.withOwners(rs, (id) => own.openItems(text, id).length, (id) => own.otherRoleItems(text, id)) : rs);   // V1.5.77-1
+  const rows = own2((full ? all : all.slice(0, MAX_ROWS)).map((r) => {
     const base = { id: r.id, title: roundTitle(text, r.id), open: r.open };
     if (!full) return base;
     // V1.5.12-6: the timeline detail (full list only; the card keeps the small shape).
     const d = detailOf(text, r.id), isCurrent = !isNone(current) && r.id === current;
     const isFirstOther = !isCurrent && other++ === 0;
     return { ...base, summary: d.summary, priority: d.priority, itemsTotal: d.total, status: statusOf({ parked: d.parked, needsColin: d.needsColin, isCurrent, isFirstOther }) };
-  });
-  return { current: isNone(current) ? 'none' : current, rows, total: all.length, ...(full ? { parked: QO.parkedOf(text, tags, all.map((r) => r.id)).map((r) => ({ id: r.id, title: roundTitle(text, r.id), parked: r.parked, reason: r.reason })) } : {}) };   // V1.5.83: rounds with only parked items sit in their own section at the bottom
+  }));
+  const parkedCount = QO.parkedOf(text, tags, all.map((r) => r.id)).length;
+  return { current: isNone(current) ? 'none' : current, rows, total: all.length, parkedCount, ...(full ? { parked: QO.parkedOf(text, tags, all.map((r) => r.id)).map((r) => ({ id: r.id, title: roundTitle(text, r.id), parked: r.parked, reason: r.reason })) } : {}) };   // V1.5.83: rounds with only parked items sit in their own section at the bottom
 }
 
 function register(getVault, notifyChanged) {
+  const today = () => { const d = new Date(), p2 = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  const changed = () => { require('./services/vaultstore').invalidate(); if (notifyChanged) notifyChanged(); };
   ipcMain.handle('queue:list', async (_e, full) => {
     try {
       const v = getVault();
       if (!v) return { ok: true, items: {} };
-      const { pendingRounds } = await automation(v, 'parking.mjs');
+      const { pendingRounds, openItems, otherRoleItems } = await automation(v, 'parking.mjs');
       const items = {};
       for (const p of loadVault(v).projects || []) {
         if (p.general || !p.dir) continue;
-        try { items[p.name] = queueOf(fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'), tagsOf(p.dir), pendingRounds, full === true); } catch { items[p.name] = { current: 'none', rows: [], total: 0 }; }
+        try { items[p.name] = queueOf(fs.readFileSync(path.join(p.dir, 'TWEAKS.md'), 'utf8'), tagsOf(p.dir), pendingRounds, full === true, { openItems, otherRoleItems }); } catch { items[p.name] = { current: 'none', rows: [], total: 0 }; }
       }
       return { ok: true, items };
     } catch (e) { return fail(e); }
@@ -92,6 +99,60 @@ function register(getVault, notifyChanged) {
     } catch (e) { return fail(e); }
   });
 
+  // V1.5.91: take a round out of the queue (or put it back: restore). Its unfinished items are marked, nothing is deleted or run.
+  ipcMain.handle('queue:remove', async (_e, name, id, restore) => {
+    try {
+      const v = getVault();
+      const p = v && (loadVault(v).projects || []).find((x) => x.name === name && !x.general && x.dir);
+      if (!p) throw new Error('Unknown project.');
+      if (p.running) throw new Error('A run is going. Try again when it finishes.');
+      let error = '';
+      const w = rewrite(path.join(p.dir, 'TWEAKS.md'), (raw) => {
+        if (restore === true) return QE.restoreRound(raw, String(id));
+        const r = QE.removeRound(raw, String(id), today());
+        if (!r.ok) { error = r.error; return null; }
+        return r.text;
+      });
+      if (error || !w.ok) throw new Error(error || w.error);
+      changed();
+      return { ok: true };
+    } catch (e) { return fail(e); }
+  });
+
+  // V1.5.91: the General, Debugging and Vault check queues in run order, with finished and stuck entries told apart.
+  const tasksFile = (v) => path.join(paths(v).BRAIN, 'notes', 'Tasks.md');
+  ipcMain.handle('queue:tasks', async () => {
+    try {
+      const v = getVault();
+      return { ok: true, ...QE.view(fs.readFileSync(tasksFile(v), 'utf8'), loadVault(v).handoffs || []) };
+    } catch (e) { return fail(e); }
+  });
+
+  // action: 'up' | 'down' (one id) or 'remove' (any number). Removing also closes the handoff line behind an entry, so it does not come back.
+  ipcMain.handle('queue:task', async (_e, action, ids) => {
+    try {
+      const v = getVault();
+      if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !['up', 'down', 'remove'].includes(action)) throw new Error('Unknown request.');
+      if ((loadVault(v).projects || []).some((x) => x.general && x.running)) throw new Error('A task run is going. Try again when it finishes.');
+      const file = tasksFile(v), handoffs = loadVault(v).handoffs || [];
+      if (action !== 'remove') {
+        const w = rewrite(file, (raw) => QE.moveTask(raw, String(ids[0]), action === 'up' ? -1 : 1));
+        if (!w.ok) throw new Error(w.error);
+        changed();
+        return { ok: true };
+      }
+      const texts = ids.flatMap((id) => QE.handoffsFor(handoffs, String(id))).map((h) => String(h.text || '').trim()).filter(Boolean);
+      if (texts.length) {
+        const w = rewrite(path.join(paths(v).AGENTS, 'Handoffs.md'), (raw) => closeLines(raw, (line) => texts.some((t) => line.includes(t)), today(), 'removed from the queue by Colin').text);
+        if (!w.ok) throw new Error(w.error);
+      }
+      const w = rewrite(file, (raw) => ids.reduce((t, id) => QE.removeTask(t, String(id), today()) || t, raw));
+      if (!w.ok) throw new Error(w.error);
+      changed();
+      return { ok: true };
+    } catch (e) { return fail(e); }
+  });
+
   ipcMain.handle('queue:next', async (_e, name) => {
     try {
       const v = getVault();
@@ -100,11 +161,11 @@ function register(getVault, notifyChanged) {
       if (p.running) throw new Error('A run is going. Try again when it finishes.');
       const file = path.join(p.dir, 'TWEAKS.md');
       const text = fs.readFileSync(file, 'utf8');
-      const { pendingRounds } = await automation(v, 'parking.mjs');
-      const q = queueOf(text, tagsOf(p.dir), pendingRounds);
+      const { pendingRounds, openItems, otherRoleItems } = await automation(v, 'parking.mjs');
+      const q = queueOf(text, tagsOf(p.dir), pendingRounds, true, { openItems, otherRoleItems });   // V1.5.77-3: full list, so handed-on rounds are skipped wherever they sit
       if (q.current !== 'none') throw new Error(`${q.current} is already queued.`);
       if (!q.rows.length) throw new Error('No open round to queue.');
-      const next = q.rows[0].id;
+      const next = q.rows[0].id;   // one queue: the top round, whatever role its items are for
       const { safeWrite } = await automation(v, 'safe-write.mjs');
       const m = CUR_RE.exec(text);
       const r = safeWrite(file, { replace: [m[0], `**CURRENT ROUND: ${next}**`] });

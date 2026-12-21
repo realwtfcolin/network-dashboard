@@ -133,6 +133,7 @@ body.reduce .gh-spin { animation: none; }
 .pq-list li em { font-style: normal; font-size: 11.5px; color: var(--faint); }
 .pq-list li.on b, .pq-list li.on em { color: var(--c); }
 .pq-empty { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.pq-why { margin: 8px 0 0; }
 .pq-btns { display: flex; flex-wrap: nowrap; gap: 9px; padding: 3px; margin: -3px; }   /* V1.5.12-4: space between the two buttons; the padding keeps focus rings unclipped */
 .pq-btn { flex: 1 1 0; min-width: 0; height: 36px; min-height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0 10px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; cursor: pointer; }   /* fix: both queue buttons same size, one row, centered */
 .pq-btn:disabled { cursor: default; }
@@ -152,7 +153,10 @@ body.reduce .gh-spin { animation: none; }
 .qt-title { color: var(--muted); font-size: 12.5px; min-width: 0; flex: 1 1 140px; overflow-wrap: anywhere; }
 .qt-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); color: var(--muted); border: var(--bw) solid var(--line); }
 .qt-sum { margin-top: 3px; font-size: 12.5px; color: var(--text); opacity: .85; overflow-wrap: anywhere; }
-.qt-meta { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11.5px; color: var(--faint); }
+.qt-why { margin-top: 3px; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.qt-requeue { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.tq-row .qt-why { display: block; }
+.qt-meta { align-items: center; margin-top: 3px; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11.5px; color: var(--faint); }
 .qt-item.st-queued .qt-dot, .qt-item.st-queued .qt-chip { color: var(--c); border-color: var(--c); }
 .qt-item.st-next .qt-dot, .qt-item.st-next .qt-chip { color: #CFE3D6; border-color: rgba(207, 227, 214, .55); }
 .qt-item.st-parked .qt-dot, .qt-item.st-parked .qt-chip { color: #E8C98A; border-color: rgba(232, 201, 138, .6); }
@@ -163,7 +167,8 @@ body.reduce .gh-spin { animation: none; }
 
 /* V1.5.23: Latest report row: round number, status icon and word, an Open button (filled when it needs you). Plain 1px and 2px rings only. */
 .pcard dd:has(.pcard-rep) { padding: 4px 8px; margin: -4px -8px; overflow: visible; }
-.pcard-rep { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.pcard-rep { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; min-width: 0; }
+.pcard dt:has(+ dd .pcard-rep) { white-space: nowrap; }
 .pcard-rn { font-weight: 600; font-size: 12px; color: var(--text); white-space: nowrap; }
 .pcard-rw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pcard-open { flex: none; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; padding: 6px 12px; border-radius: 999px; cursor: pointer;
@@ -207,13 +212,20 @@ body.reduce .gh-spin { animation: none; }
 @media (prefers-reduced-motion: reduce) { .pcard-body, .pcard-hd, .pcard-fold svg { transition: none; } }
 .pj-sec-top { display: flex; align-items: center; gap: 8px; }
 .pj-sec-top .pj-sec-hd { flex: 1 1 auto; width: auto; }
-.pj-sec-fold { flex: none; font: inherit; font-size: 12px; color: var(--muted); background: transparent; border: var(--bw-hair) solid rgba(255,255,255,.25); border-radius: var(--r-pill); padding: 2px 10px; margin-bottom: 8px; cursor: pointer; }
-.pj-sec-fold:hover { color: var(--text); background: rgba(255,255,255,.08); }
 /* V1.5.83: drag to reorder in the Open queue pop-up, and the Parked section at the bottom */
 .qt-hint { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
-.qt-item[draggable="true"] { cursor: grab; }
+/* V1.5.84-1: pointer drag on the whole row; a drop line shows where the round lands */
+.qt-item.can { cursor: grab; user-select: none; -webkit-user-select: none; }
+.qt-line.dragging, .qt-line.dragging .qt-item { cursor: grabbing; }
 .qt-item.dragging { opacity: .45; }
-.qt-item.over { box-shadow: 0 -2px 0 0 var(--c); }
+.qt-item.drop-before::after, .qt-item.drop-after::after { content: ''; position: absolute; left: 30px; right: 0; height: 3px; border-radius: 2px; background: var(--c); pointer-events: none; }
+.qt-item.drop-before::after { top: -9px; }
+.qt-item.drop-after::after { bottom: 4px; }
+.qt-item.drop-after:last-child::after { bottom: -8px; }
+.qt-grip { touch-action: none; }
+.qt-lock, .qt-undo { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 8px 12px; border-radius: var(--r-btn); border: var(--bw-hair) solid var(--line); background: rgba(255, 255, 255, .05); color: var(--text); }
+.qt-lock { color: var(--warn); border-color: currentColor; margin-bottom: 8px; }
+.qt-undo { justify-content: space-between; margin-bottom: 8px; }
 .qt-grip { margin-left: auto; flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: grab; }
 .qt-grip:hover { color: var(--text); background: rgba(255,255,255,.08); }
 .qt-grip:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
@@ -226,3 +238,5 @@ body.reduce .gh-spin { animation: none; }
 .qt-prev em { color: var(--muted); font-style: normal; }
 /* V1.5.83: the task cards have no version badge, so their header keeps no space for one */
 .pcard-aux .pcard-hd { padding-right: 0; }
+/* V1.5.77: owner role chips in the queue list */
+.pq-role, .qt-role { font-style: normal; font-size: 10px; padding: 0 6px; border-radius: 8px; border: var(--bw-hair) solid currentColor; opacity: .8; white-space: nowrap; margin-left: 4px; }

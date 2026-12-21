@@ -9,6 +9,7 @@ import { api, isRemote, LOCAL_ONLY_NOTE, type HandoffLine } from '../api';
 import { RoleIcon } from '../components/RoleIcon';
 import { Modal, originOf, type Origin } from '../components/Modal';
 import { decisionRows, type InboxRow } from './model';
+import { isDone, useMarks } from '../projects/attention';
 
 // V1.5.19: decisions only (only things that need Colin). "Read" is kept in memory for this session (nothing is stored in the browser any more).
 
@@ -25,7 +26,8 @@ export function Inbox({ handoffs, projects, reduce }: Props) {
   const [read, setRead] = useState<Set<string>>(() => new Set());
   const [gone, setGone] = useState<Set<string>>(() => new Set());   // acted on, hidden until the vault reload drops it
   const decisions = useMemo(() => decisionRows(handoffs, projects, read), [handoffs, projects, read]);
-  const rows = useMemo(() => decisions.filter((r) => !gone.has(r.key)), [decisions, gone]);
+  const marks = useMarks();
+  const rows = useMemo(() => decisions.filter((r) => !gone.has(r.key) && !(r.handoff && isDone(marks, r.handoff))), [decisions, gone, marks]);
   const nDec = rows.length;
 
   const expand = (r: InboxRow) => {

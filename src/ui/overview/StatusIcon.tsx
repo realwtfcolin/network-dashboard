@@ -12,7 +12,7 @@ const MARK: Record<StatusKind, ReactNode> = {
 
 export function StatusIcon({ kind, label, reduce }: { kind: StatusKind; label: string; reduce: boolean }) {
   return (
-    <span className={`sb ${kind}${reduce ? ' reduce' : ''}`} title={label} aria-label={label} role="img">
+    <span className={`stico ${kind}${reduce ? ' reduce' : ''}`} title={label} aria-label={label} role="img">
       <svg viewBox="0 0 20 20"><circle className="ring" cx="10" cy="10" r="8.5" />{MARK[kind]}</svg>
     </span>
   );

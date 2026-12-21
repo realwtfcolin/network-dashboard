@@ -70,6 +70,7 @@ const CHANNELS = {
   // V1.5.60: needs-Colin blockers (local window only; never remote: true)
   'blockers:list': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Open blockers (pause, stop, failed build, parked, permission) and the recent action log (read only).' },
   'blockers:resolve': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Resolve after a confirm: delete only that project\'s PAUSED- or STOP- file in Claude/Automation, never while it runs.' },
+  'blockers:close': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Close a parked item after a confirm: Mark done or Remove, written into its own TWEAKS.md line; nothing runs or is deleted.' },
   'blockers:debug': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Send to Debugger: queue the one Debugger task for a blocker (never a second); deletes nothing.' },
   // V1.5.76: Allow runs the one safe command (local window only; never remote: true)
   'safecmd:run': { kind: 'invoke', owner: 'src/main-safecmd.js', does: 'Run the exact command Allow just added, once, only if it is one of five exact shapes (npm run, npm test, npm --prefix, node Claude/Automation); shell off, one at a time, never during a round.' },
@@ -95,6 +96,12 @@ const CHANNELS = {
   'window:reload': { kind: 'invoke', owner: 'src/main-appstatus.js', does: 'Reload the whole window from the built UI. Local window only.' },
   'inbox:purge': { kind: 'invoke', owner: 'src/main-inbox.js', does: 'Inbox Delete forever: deletes ONLY a Round Report and its (raw) twin in the project\'s notes/Reports, after the window\'s confirm pop-up (confirmed must be true); one line per file in Claude/notes/Deleted Log.md. Local window only.' },
   'queue:reorder': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Drag to reorder the open queue: the open rounds are put in the given order and renumbered to match (src/core/queueorder.js); Handoffs, Tasks and Inbox lines that name them follow. Never while the project runs. Local window only.' },
+  'requeue:check': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Which parked rounds and tasks the queue pop-ups can re-queue, and why not (read only).' },
+  'requeue:round': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Re-queue a parked round from the queue pop-up: its parked marks come off in TWEAKS.md. Refused for a missing permission or an unchanged reason. Local window only.' },
+  'requeue:task': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Re-queue a parked task: its parked mark comes off in Tasks.md, under the same rules. Local window only.' },
+  'queue:remove': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Take a round out of the queue (or restore it): its unfinished items are marked Removed in TWEAKS.md. Local window only.' },
+  'queue:tasks': { kind: 'invoke', owner: 'src/main-queue.js', does: 'The General, Debugging and Vault check queues in run order (read-only, local window only).' },
+  'queue:task': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Move a waiting task up or down, or remove entries from a task queue (closes the handoff line behind them). Local window only.' },
   'queue:next': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Queue the next open round: set CURRENT ROUND in TWEAKS.md (safe-write). Starts no run. Local window only.' },
   'reports:all': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Round Reports and Archive reports across projects for the new Reports tab (read-only, also over the web).' },
   'reports:read': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (read-only, also over the web).' },

@@ -139,17 +139,25 @@ export function Stage(p: StageProps) {
       const ax = (cx - A.x) / da, ay = (cy - A.y) / da, bx = (B.x - cx) / db, by = (B.y - cy) / db;
       return { x1: A.x + ax * (ra + 3), y1: A.y + ay * (ra + 3), x2: B.x - bx * (rb + tip), y2: B.y - by * (rb + tip), cx, cy };
     };
+    // Only write what changed: rewriting every line on every frame made panning lag.
+    const wrote = new WeakMap<Element, string>();
     const put = (el: SVGPathElement, g: Seg | null) => {
       if (!g) { el.style.visibility = 'hidden'; return; }
       el.style.visibility = '';
-      el.setAttribute('d', `M${g.x1.toFixed(1)} ${g.y1.toFixed(1)} Q${g.cx.toFixed(1)} ${g.cy.toFixed(1)} ${g.x2.toFixed(1)} ${g.y2.toFixed(1)}`);
+      const d = `M${g.x1.toFixed(1)} ${g.y1.toFixed(1)} Q${g.cx.toFixed(1)} ${g.cy.toFixed(1)} ${g.x2.toFixed(1)} ${g.y2.toFixed(1)}`;
+      if (wrote.get(el) !== d) { wrote.set(el, d); el.setAttribute('d', d); }
     };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last); last = now;
       const s = sim.current, L = latest.current, lv = liveRef.current;
       if (s) {
         if (!L.reduce) Physics.step(s, dt / 33.33);
-        for (const n of s.list) { const el = nodeEls.current.get(n.id); if (el) el.style.transform = `translate3d(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px,0)`; }
+        for (const n of s.list) {
+          const el = nodeEls.current.get(n.id);
+          if (!el) continue;
+          const at = `translate3d(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px,0)`;
+          if (wrote.get(el) !== at) { wrote.set(el, at); el.style.transform = at; }
+        }
         for (const e of L.edges) { const el = lineEls.current.get(e.id); if (el) put(el, seg(s, e.from, e.to, 7)); }
         for (const t of lv.tmp) { const el = lineEls.current.get(t.key); if (el) put(el, seg(s, t.from, t.to, 7)); }
         if (!L.reduce) for (const pu of lv.pulses) {

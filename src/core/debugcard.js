@@ -26,6 +26,22 @@ function list(handoffs, opts) {
   });
   return rows.sort((a, b) => (b.since > a.since ? 1 : b.since < a.since ? -1 : 0));
 }
+// 2026-12-21: the card and the queue are ONE list. `queue` is the debugging queue from queuedit.view (Tasks.md plus open lines), so a task that
+// waits in Tasks.md is always a row here, and a row that already ran or got stuck is never counted as waiting.
+const keyOfEntry = (e) => (e.handoffOnly ? e.id.slice(2) : (/\[(?:hq \w+|bk) ([a-z0-9]+)\]/.exec(e.id) || [, ''])[1] || e.id);
+function merge(rows, queue) {
+  const by = new Map((queue || []).map((e) => [keyOfEntry(e), e]));
+  const out = rows.map((r) => {
+    const e = r.state === 'waiting' ? by.get(r.id) : null;
+    return e && e.state !== 'waiting' ? { ...r, state: e.state === 'done' ? 'already done' : 'tried, stuck' } : r;
+  });
+  const have = new Set(rows.map((r) => r.id));
+  for (const [key, e] of by) {
+    if (e.state !== 'waiting' || have.has(key)) continue;
+    out.push({ id: key, source: 'queue', title: String(e.title).slice(0, 80), project: '', round: '', since: '', state: 'waiting', detail: e.title, count: 1, from: '', to: 'Debugger', ref: null });
+  }
+  return out;
+}
 const counts = (rows) => { const n = Array.isArray(rows) ? rows.length : 0; return { all: n, badge: HQ.badgeFor(n) }; };
 // What the Start button may do: a Colin row never starts by itself; a run in progress or a stop-usage rule disables it with a reason.
 function startView(row, ctx) {
@@ -70,6 +86,8 @@ function selfTest() {
   const t = taskFor(open, hs, ''), t2 = taskFor(open, hs, `- ${t && t.text}`);
   if (!t || t.role !== 'Debugger' || t.queued || !t2 || !t2.queued) f.push('one task per row, never a second for the same key');
   if (taskFor(y, hs, '')) f.push('no task is made for a needs-you row');
+  const mg = merge(rows, [{ id: '- only in Tasks [hq change zz1] | role: Debugger', title: 'only in Tasks', state: 'waiting' }, { id: 'h:' + open.id, handoffOnly: true, title: 'x', state: 'done' }]);
+  if (!mg.some((r) => r.id === 'zz1' && r.state === 'waiting') || mg.find((r) => r.id === open.id).state !== 'already done') f.push('the card must show what the queue holds');
   return f;
 }
-module.exports = { list, counts, startView, taskFor, blockerTask, selfTest };
+module.exports = { list, merge, keyOfEntry, counts, startView, taskFor, blockerTask, selfTest };

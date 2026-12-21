@@ -9,6 +9,7 @@ import { HoldRun } from '../components/HoldRun';
 import { queuedCount, runRule } from '../components/runRule';
 import { isFanoutProject } from '../fanout/look';
 import { goTo } from '../nav';
+import { isDone, useMarks } from '../projects/attention';
 import { clock, useActivity } from '../runprogress';
 import { useSelection } from '../selection';
 import type { ProjectColor } from '../tokens';
@@ -35,7 +36,8 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
   const lastFeed = feed[0]?.project || '';
   const name = step?.project || act.running[0] || lastFeed;
   const prog = (name && (act.progress.get(name) || last.current.get(name))) || null;
-  const b = useMemo(() => statusOf({ data, step, prog, feed }), [data, step, prog, feed]);
+  const marks = useMarks();
+  const b = useMemo(() => statusOf({ data, step, prog, feed, done: (x) => isDone(marks, x) }), [data, step, prog, feed, marks]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {   // the running clock only (display), no data polling
     if (b.state !== 'running' && b.state !== 'waiting') return;
@@ -67,11 +69,12 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
   return (
     <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}`} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <div className="sb-hdr">
-        {b.state === 'idle'
+        {b.state === 'idle' || !(b.round || b.project)
           ? <div className="sb-round sb-idle-main">No round running</div>
-          : <div className="sb-round" title={full} aria-label={full}><span className="sb-id">{b.round || b.project}</span>{b.title && <span className="sb-t">: {b.title}</span>}</div>}
+          : <div className="sb-round" title={full} aria-label={full}><span className="sb-id">{b.round || b.project}</span></div>}
         <span className={`sb-badge b-${b.state}`}><Icon size={12} aria-hidden="true" className={b.state === 'running' && !reduce ? 'sb-spin' : ''} />{word}</span>
       </div>
+      {b.state !== 'idle' && b.title && <div className="sb-title" title={full}>{b.title}</div>}
       {b.state === 'idle' ? (
         <div>
           <div className="sb-lbl">Next queued</div>

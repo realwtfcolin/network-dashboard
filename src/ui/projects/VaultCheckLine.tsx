@@ -5,19 +5,22 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { CardShell } from './CardShell';
 import { VAULT_COLOR } from '../tokens';
+import { TaskQueue } from './TaskQueue';
+import { VAULT_ROLE } from './taskRole';
+import { onQueueChange } from './queueLive';
 
 interface View { ok?: boolean; qa?: string; on: boolean; head: string; last: string; next: string; runDisabled: boolean; runTitle: string }
 export interface RoleInfo { canRun: boolean; why: string; waiting?: number }
 
 /** `tick` changes whenever the vault data reloads, so the card follows the schedule live. `running` = this check is the run going now. */
-export function VaultCheckLine({ tick, index, reduce, running, selected, onSelect, onInfo }: {
-  tick: unknown; index?: number; reduce?: boolean; running: boolean; selected: boolean; onSelect: () => void; onInfo: (i: RoleInfo) => void;
+export function VaultCheckLine({ tick, index, reduce, running, selected, onSelect, onInfo, busy, toast }: {
+  tick: unknown; index?: number; reduce?: boolean; running: boolean; selected: boolean; onSelect: () => void; onInfo: (i: RoleInfo) => void; busy: boolean; toast: (m: string) => void;
 }) {
   const [v, setV] = useState<View | null>(null);
   const load = useCallback(async () => {
     try { const r = (await api.vaultCheckView()) as View | null; setV(r && r.ok ? r : null); } catch { setV(null); }
   }, []);
-  useEffect(() => { void load(); }, [load, tick]);
+  useEffect(() => { void load(); return onQueueChange(() => { void load(); }); }, [load, tick]);
   const can = !!v && !v.runDisabled, why = v ? (v.runDisabled ? v.runTitle : '') : 'Not loaded yet';
   useEffect(() => { onInfo({ canRun: can, why }); }, [can, why]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!v) return null;
@@ -30,6 +33,8 @@ export function VaultCheckLine({ tick, index, reduce, running, selected, onSelec
       rows={[
         { label: 'Status', value: sched, title: v.head },
         ...(v.qa ? [{ label: 'App check', value: v.qa, title: 'The nightly app check (QA Reviewer, then Debugger): ' + v.qa }] : []),
-      ]} />
+      ]}>
+      <TaskQueue title="Vault check" role={VAULT_ROLE} kind="vault" busy={busy} toast={toast} pick={onSelect} fallback={can ? { id: 'vault', title: 'Nightly vault check', role: VAULT_ROLE } : undefined} />
+    </CardShell>
   );
 }

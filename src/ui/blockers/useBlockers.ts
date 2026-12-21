@@ -13,7 +13,7 @@ export interface Blocker {
   summary?: string; risk?: string; safer?: string;   // V1.5.75: the permission pop-up text
   ref?: { date: string; from: string; to: string; type: string; text: string };
 }
-export interface BlockerLogEntry { at: string; action: 'resolve' | 'debug' | 'dismiss'; kind: BlockerKind; project: string; file: string; text: string }
+export interface BlockerLogEntry { at: string; action: 'resolve' | 'debug' | 'dismiss' | 'done' | 'remove'; kind: BlockerKind; project: string; file: string; text: string }
 interface State { rows: Blocker[]; log: BlockerLogEntry[]; loaded: boolean }
 
 let state: State = { rows: [], log: [], loaded: false };
@@ -44,9 +44,9 @@ export function useBlockers(tick?: unknown): State {
   return s;
 }
 
-/** Same rule as src/core/blockers.js blockFor: the open blocker that stops this project's round, or null. */
+/** Same rule as src/core/blockers.js blockFor: a pause or stop file stops the project; anything else only its own round. */
 export const blockFor = (rows: Blocker[], project: string, round?: string): Blocker | null =>
-  rows.find((b) => b.project === project && (!round || !b.round || b.round === round || b.kind === 'pause' || b.kind === 'stop')) || null;
+  rows.find((b) => b.project === project && (b.kind === 'pause' || b.kind === 'stop' || (!!round && b.round === round))) || null;
 
 /** The blocker behind an Inbox item: the same handoff line (parked, permission) or the same failed Round Report. */
 export function blockerForItem(rows: Blocker[], it: { project: string; handoff?: { date: string; from: string; to: string; text: string }; report?: { project: string; file: string } | null } | null | undefined): Blocker | null {

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const GENERAL = 'General tasks';
-const PARKED_MARK = /\s*\*\*needs Colin \(parked/i;   // same mark as Claude/Automation/parking.mjs and run-task.mjs
+const PARKED_MARK = /\s*\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i;   // same mark as Claude/Automation/parking.mjs and run-task.mjs
 const read = (f) => { try { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); } catch { return null; } };
 
 // "- <text> | role: <Role>" lines under "## New" -> [{ text, role }]; the role defaults to Project Manager.

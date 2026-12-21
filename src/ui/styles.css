@@ -66,7 +66,7 @@ button:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offse
 /* glass panel */
 .glass {
   background: var(--glass); border: var(--bw) solid var(--line); border-radius: var(--r-panel);
-  backdrop-filter: blur(var(--blur)) saturate(140%); -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+  backdrop-filter: blur(var(--blur)) saturate(140%);
   box-shadow: var(--sh-panel);
 }
 .glass-lift { transition: box-shadow .3s; }
@@ -148,7 +148,9 @@ body.reduce .seg-livedot { animation: none; }
 .app-head { position: relative; }
 /* V1.5.37: toast at the bottom center (notices are the .nt-stack cards at the bottom right) */
 /* V1.5.82: the toast stack (info fades, urgent stays until closed) */
-.toast-stack { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; max-width: min(92vw, 640px); }
+/* Colin, 2026-12-21: nothing pops up above the run bar. Toasts sit in the bottom-right corner with the notices (the notices move up while a toast shows). */
+.toast-stack { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; width: min(340px, calc(100vw - 36px)); }
+body:has(.toast) .nt-stack { bottom: 120px; }
 .toast { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; font-size: 13px; pointer-events: auto; max-width: 100%; }
 .toast-tx { min-width: 0; overflow-wrap: anywhere; }
 .toast-x { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: pointer; }
@@ -157,10 +159,21 @@ body.reduce .seg-livedot { animation: none; }
 .toast.urgent > svg { color: var(--warn); flex: none; }
 
 /* modal */
-.modal-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(5, 6, 10, var(--modal-dim));
-  backdrop-filter: blur(var(--modal-blur)) saturate(110%); -webkit-backdrop-filter: blur(var(--modal-blur)) saturate(110%); }
-@supports not (backdrop-filter: blur(1px)) { .modal-back { background: rgba(5, 6, 10, .7); } }
-.modal-box { padding: 24px; display: flex; flex-direction: column; gap: 14px; max-width: calc(100vw - 40px); max-height: calc(100dvh - 24px); overflow-y: auto; background: rgb(22, 25, 33); backdrop-filter: none; -webkit-backdrop-filter: none; }   /* opaque: nothing behind shows through; the backdrop dims and blurs the page */
+/* V1.5.84-2: ONE backdrop for every pop-up (Modal and the Overview drawer): the same dim (--modal-dim) and blur (--modal-blur) tokens, in this one rule. */
+.ov-dr-back, .modal-back { position: fixed; inset: 0; background: rgba(5, 6, 10, var(--modal-dim));
+  backdrop-filter: blur(var(--modal-blur)) saturate(110%); }
+.modal-back { z-index: 60; display: grid; place-items: center; }
+@supports not (backdrop-filter: blur(1px)) { .ov-dr-back, .modal-back { background: rgba(5, 6, 10, .7); } }
+.modal-box { padding: 24px; display: flex; flex-direction: column; gap: 14px; max-width: calc(100vw - 40px); max-height: calc(100dvh - 24px); overflow-y: auto; background: rgb(22, 25, 33); backdrop-filter: none; }   /* opaque: nothing behind shows through; the backdrop dims and blurs the page */
+
+/* V1.5.85: ONE scroll bar style for every scroll area (thin, transparent track, rounded thumb, no arrows). Chromium ignores ::-webkit-scrollbar once scrollbar-color is set, so the standard pair is only the fallback. */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: var(--r-pill); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: rgba(255,255,255,.3); background-clip: padding-box; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; } }
 
 /* Reduce motion: the toggle (body.reduce) and the OS setting */
 body.reduce *, body.reduce *::before, body.reduce *::after { animation: none !important; transition-duration: .01s !important; }
