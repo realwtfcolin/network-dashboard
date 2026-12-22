@@ -24,6 +24,7 @@ import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
 import { FoldButton, isFolded, useFoldTick } from '../projects/fold';
 import { QueueList, useQueues } from '../projects/QueueList';
+import { useTileHeight } from '../projects/useTileHeight';
 import { ChecksLine } from '../projects/ChecksLine';
 import { VaultCheckLine, type RoleInfo } from '../projects/VaultCheckLine';
 import { TaskQueue } from '../projects/TaskQueue';
@@ -82,6 +83,7 @@ export function Projects() {
   const usage = useMemo(() => usageByProject(res, Date.now(), runningName), [res, runningName]);
   const list = (data ? data.projects : []) as PProject[];
   const projectCards = list.filter((p) => !p.general), taskCards = list.filter((p) => p.general);
+  const tileRef = useTileHeight(projectCards.map((p) => p.name).join('|'));   // V1.5.101
   const limits = (data?.config as { GIT_LIMITS?: GitLimits } | undefined)?.GIT_LIMITS || { aheadRed: 5, changedRed: 15 };
   const { confirm, el: confirmEl } = useConfirm();
   const { rows: blockers } = useBlockers(data);   // V1.5.60: a paused or blocked card shows the shared action row
@@ -212,7 +214,7 @@ export function Projects() {
           <div className="pj-grid">
             {projectCards.map((p, i) => renderCard(p, i))}
             {data && (
-              <button type="button" className="padd" onClick={() => setAdding(true)}><div><span>+</span>Add a project</div></button>
+              <button type="button" ref={tileRef} className={`padd${reduce ? ' still' : ''}`}onClick={() => setAdding(true)}><div><span>+</span>Add a project</div></button>
             )}
             </div>
         </Section>

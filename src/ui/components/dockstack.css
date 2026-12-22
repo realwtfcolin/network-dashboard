@@ -8,7 +8,7 @@
 @media (min-width: 760px) {
   .g-dockstack > .g-dock { position: relative; left: auto; bottom: auto; transform: none; max-width: 100%; flex-wrap: nowrap; }
 }
-/* Under the width threshold Dry run, Run all and Stop show their icon only (the tooltip and aria-label keep the name). */
+/* Under the width threshold Stop shows its icon only (the tooltip and aria-label keep the name). */
 .g-dock-ic { display: inline-flex; align-items: center; gap: 6px; }
 .g-dock-ic svg { flex: none; }
 @container dock (max-width: 1100px) { .g-dock-ic .g-dock-lbl { display: none; } .g-dock-ic { padding-left: 10px; padding-right: 10px; } }

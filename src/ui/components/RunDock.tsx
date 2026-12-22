@@ -1,10 +1,10 @@
 // V1.3.8: the shared run dock (moved from src/ui/graph/Dock.tsx, V1.3.1), shown on the Graph and Projects views.
-// Priority (Low, Medium, High), Run round, Dry run, Run all and Stop. Same calls, confirms and safety as
-// src/renderer/runui.js: the startup gate must be open, a real run on High asks first (unless the round recommends High),
-// Run all lists every project and asks, Stop is two-stage (then forced). A paused target shows Resume first
+// Priority (Low, Medium, High), Run round and Stop. Same calls, confirms and safety as
+// src/renderer/runui.js: the startup gate must be open, a run on High asks first (unless the round recommends High),
+// Stop is two-stage (then forced). A paused target shows Resume first
 // (api.clearPause, as the old card's Resume); the accents take the target project's color.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { FlaskConical, ListChecks, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { api, armConfirmed } from '../api';
 import { useDockSize } from './dockSize';
 import './dockstack.css';
@@ -123,8 +123,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t); }, []);
 
   const sugHigh = (p: Project) => !!(p.suggested && p.suggested.level === 'high');
-  async function highOk(p: Project, dryRun: boolean) {
-    if (dryRun || levelOf(p) !== 'high') return true;
+  async function highOk(p: Project) {
+    if (levelOf(p) !== 'high') return true;
     const pts = data?.usagePoints || [];
     const warn = UsageLog.highWarning(pts[pts.length - 1] || null, Date.now());
     if (warn) return confirm('Run on High?', <><p className="g-warn">{warn}</p><p>{p.name}: High uses more of your usage. Continue?</p></>, 'Run on High');
@@ -132,13 +132,13 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     return confirm('Run on High?', <p>{p.name}: High uses more of your usage (stronger models, more effort). Continue?</p>, 'Run on High');
   }
 
-  async function startOne(p: Project, dryRun: boolean, rounds?: number) {
+  async function startOne(p: Project) {
     if (isRunning(p)) return;
     const level = levelOf(p);
     markStarted(p.name, level);
-    const r = (await api.runStart({ project: p.name, dryRun, level, ...(rounds ? { rounds } : {}) })) as Res | null;
+    const r = (await api.runStart({ project: p.name, dryRun: false, level })) as Res | null;
     if (!r || !r.ok) { markEnded(p.name); toast(`Could not start ${p.name}: ${(r && r.error) || 'no answer'}`); return; }
-    toast(`${dryRun ? 'Dry run' : 'Run round'} started: ${p.name}`);
+    toast(`Run round started: ${p.name}`);
   }
 
   // V1.5.64: one task of a role (queue it, then the normal one-task run with that role). Same gate and High confirm as every run.
@@ -154,11 +154,11 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     toast(`${p.label} started`);
   }
 
-  async function run(dryRun: boolean) {
+  async function run() {
     if (!target) return;
     if (!gate.unlocked) { toast(gate.line); return; }
-    if (isRoleTarget(target)) { if (!dryRun && await highOk(target, false)) await runRoleOnce(target); return; }
-    if (await highOk(target, dryRun)) await startOne(target, dryRun);
+    if (isRoleTarget(target)) { if (await highOk(target)) await runRoleOnce(target); return; }
+    if (await highOk(target)) await startOne(target);
   }
 
   // V1.3.18: a full hold turns Auto run on: the existing Run until done (src/renderer/runui.js startUntilDone), with its
@@ -174,7 +174,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       <p className="g-muted">A round that fails is parked and handed to the Debugger once; Auto goes on with the next round and never runs the failed one again on its own.</p>
       <p className="g-muted">Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(target)]}.</p>
     </>, 'Turn on Auto run');
-    if (!ok || !(await highOk(target, false)) || isRunning(target)) return;
+    if (!ok || !(await highOk(target)) || isRunning(target)) return;
     const p = target, level = levelOf(p);
     markStarted(p.name, level);
     const r = (await api.runStart({ project: p.name, dryRun: false, level, untilDone: true })) as Res | null;
@@ -194,7 +194,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       <p className="g-muted">It stops when no task is left, after {max} tasks, at about 90% of the 5-hour usage (real or recently calibrated numbers; otherwise it asks you to log a reading), or when Claude Code cannot run at all. Before any push, deploy or real delete it asks you first.</p>
       <p className="g-muted">A task that fails is parked and handed to the Debugger once, and the run goes on with the next task; it is never run again on its own. One summary goes to your Owner Inbox. Click the button again to turn Auto run off. Priority: {LV_LABEL[levelOf(p)]}.</p>
     </>, 'Auto run');
-    if (!ok || !(await highOk(p, false)) || isRunning(p)) return;
+    if (!ok || !(await highOk(p)) || isRunning(p)) return;
     toast(`Auto run on: ${role ? what : 'General tasks'} run one after another`);
     if (role) setActiveRole(role);
     await startTaskAuto({ level: levelOf(p), reload, toast, role });
@@ -231,24 +231,6 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     if (!r || !r.ok) { toast(`Resume failed, pause not cleared: ${(r && r.error) || 'no answer'}`); await reload(); return; }
     toast(`Pause cleared: ${target.name}`);
     await reload();
-  }
-
-  async function runAll() {
-    if (!data) return;
-    if (!gate.unlocked) { toast(gate.line); return; }
-    const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !isRunning(p) && !blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : ''));
-    if (!list.length) { toast('Run all: no project has work.'); return; }
-    const caps: { builderUsd?: number; pmUsd?: number } = (data.config && data.config.CAPS) || {};
-    const ok = await confirm('Run all projects?', <>
-      <p className="g-muted">One round each. All of these start at the same time and run together.</p>
-      <ul className="g-list">{list.map((p) => <li key={p.name}>{p.name} ({p.roundNum || 'Round: N/A'}, Pending notes: {p.inboxNew ?? 0}) - {LV_LABEL[levelOf(p)]}</li>)}</ul>
-      {list.some((p) => levelOf(p) === 'high' && !sugHigh(p)) && <p className="g-warn">At least one project is on High: stronger models and more effort use more of your usage.</p>}
-      {caps.builderUsd != null && <p>Spending caps per step: Builder ${caps.builderUsd}, Project Manager ${caps.pmUsd}.</p>}
-      <p className="g-warn">Running together uses more of your usage window at once: it fills about {list.length + runningNames.length} times as fast.</p>
-    </>, 'Run all');
-    if (!ok) return;
-    toast(`Run all: ${list.length} running together`);
-    await Promise.all(list.map((p) => startOne(p, false, 1)));
   }
 
   async function forceStop(name: string) {
@@ -295,7 +277,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const boxRun = useRef<(auto: boolean, name: string) => void>(() => {});
   boxRun.current = (auto, name) => {
     if (!target || target.name !== name || tRun || tAuto || paused || blocked || !gate.unlocked || !next.can) return;
-    void (auto && rule.many ? autoStart() : run(false));
+    void (auto && rule.many ? autoStart() : run());
   };
   useEffect(() => {
     const f = (e: Event) => { const d = ((e as CustomEvent).detail || {}) as { project?: string; auto?: boolean }; boxRun.current(!!d.auto, String(d.project || '')); };
@@ -332,12 +314,10 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
         <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many}
           title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : rule.aria}
-          onRun={() => void run(false)} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
+          onRun={() => void run()} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
           {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
-      <Button className="g-dock-ic" aria-label="Dry run" disabled={noTarget || tRun || paused || !gate.unlocked || isRoleTarget(target)} title={gateTip || (isRoleTarget(target) ? 'Dry run: not available for this card' : paused ? 'Dry run: resume first' : 'Dry run: a test run, nothing is changed')} onClick={() => void run(true)}><FlaskConical size={15} aria-hidden="true" /><span className="g-dock-lbl">Dry run</span></Button>
-      <Button className="g-dock-ic" aria-label="Run all" disabled={!data || !gate.unlocked} title={gateTip || 'Run all: one round of every project with work, together'} onClick={() => void runAll()}><ListChecks size={15} aria-hidden="true" /><span className="g-dock-lbl">Run all</span></Button>
       <Button className="g-dock-ic" aria-label={stopping.size ? 'Stop now' : 'Stop'} disabled={!runningNames.length} title={stopping.size ? 'Stop now: end the runs right away (forced stop)' : 'Stop: stop every run after its current step'} onClick={() => void stopAll()}>
         <Square size={14} aria-hidden="true" /><span className="g-dock-lbl">{stopping.size ? 'Stop now' : 'Stop'}</span>
       </Button>

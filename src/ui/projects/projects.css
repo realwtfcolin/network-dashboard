@@ -56,7 +56,9 @@ input.pcard-time { cursor: text; text-decoration: none; color-scheme: dark; }
 .pcard.still .pcard-bar i { transition: none; animation: none; }
 @keyframes pj-pulse { 50% { opacity: 1; } }
 
-.padd { min-height: 200px; border-radius: var(--r-panel, 18px); border: var(--bw) dashed rgba(255,255,255,.32); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+.padd { min-height: 200px; border-radius: var(--r-panel, 18px); border: var(--bw) dashed rgba(255,255,255,.32); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s, height .18s ease, min-height .18s ease; }
+.padd.still { transition: none; }
+@media (prefers-reduced-motion: reduce) { .padd { transition: none; } }
 .padd:hover { border-color: rgba(255,255,255,.45); color: var(--text); background: rgba(255,255,255,.03); }
 .padd div { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; }
 .padd span { font-size: 26px; line-height: 1; }

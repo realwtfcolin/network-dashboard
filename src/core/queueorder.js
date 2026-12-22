@@ -18,7 +18,7 @@ function split(text) {
   const lines = String(text || '').split('\n'), secs = [];
   let head = [], cur = null;
   for (const l of lines) {
-    if (/^##\s/.test(l)) { const m = new RegExp('^##\\s+(' + ID.source + ')(?=[\\s:(])').exec(l); cur = { id: m ? m[1] : '', lines: [l] }; secs.push(cur); }
+    if (/^##\s/.test(l)) { const m = new RegExp('^##\\s+(' + ID.source + '):').exec(l); cur = { id: m ? m[1] : '', lines: [l] }; secs.push(cur); }
     else if (cur) cur.lines.push(l); else head.push(l);
   }
   return { head, secs };
@@ -116,6 +116,9 @@ function selfTest() {
   if (pk.length !== 1 || pk[0].id !== 'V1.5.60' || !/blocked/.test(pk[0].reason)) f.push('the Parked section lists rounds with only parked items: ' + JSON.stringify(pk));
   const quoted = '## V9.2.1: q\n- **V9.2.1-1** (role: Builder). Pick up items that carry `needs Colin (parked`, or `**needs Colin (parked <date>):** why`.\n';
   if (openIdsOf(quoted).join() !== 'V9.2.1') f.push('quoting the parked mark does not park an item');
+  // same heading rule as parking.mjs sections: only "## V1.x.y:" names a round
+  const noColon = '## V1.5.5 (DONE 2026-12-20, built in chat)\n- **V1.5.5-1** (role: Builder). Old.\n';
+  if (openIdsOf(noColon).length || parkedOf(noColon).length) f.push('a heading without "V1.x.y:" is not a round: ' + openIdsOf(noColon).join());
   return f;
 }
 

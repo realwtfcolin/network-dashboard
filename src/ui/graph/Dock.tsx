@@ -1,6 +1,6 @@
-// V1.3.1 (R7b): the run dock under the graph: priority (Low, Medium, High), Run round, Dry run, Run all and Stop.
-// Same calls, confirms and safety as src/renderer/runui.js: the startup gate must be open, a real run on High asks first
-// (unless the round recommends High), Run all lists every project and asks, Stop is two-stage (then forced).
+// V1.3.1 (R7b): the run dock under the graph: priority (Low, Medium, High), Run round and Stop.
+// Same calls, confirms and safety as src/renderer/runui.js: the startup gate must be open, a run on High asks first
+// (unless the round recommends High), Stop is two-stage (then forced).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, armConfirmed } from '../api';
 import { UsageLog } from '../core';
@@ -67,8 +67,8 @@ export function Dock({ data, target, targetColor, mine, gate, toast, markStarted
   useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t); }, []);
 
   const sugHigh = (p: Project) => !!(p.suggested && p.suggested.level === 'high');
-  async function highOk(p: Project, dryRun: boolean) {
-    if (dryRun || levelOf(p) !== 'high') return true;
+  async function highOk(p: Project) {
+    if (levelOf(p) !== 'high') return true;
     const pts = data?.usagePoints || [];
     const warn = UsageLog.highWarning(pts[pts.length - 1] || null, Date.now());
     if (warn) return confirm('Run on High?', <><p className="g-warn">{warn}</p><p>{p.name}: High uses more of your usage. Continue?</p></>, 'Run on High');
@@ -76,37 +76,19 @@ export function Dock({ data, target, targetColor, mine, gate, toast, markStarted
     return confirm('Run on High?', <p>{p.name}: High uses more of your usage (stronger models, more effort). Continue?</p>, 'Run on High');
   }
 
-  async function startOne(p: Project, dryRun: boolean, rounds?: number) {
+  async function startOne(p: Project) {
     if (isRunning(p)) return;
     const level = levelOf(p);
     markStarted(p.name, level);
-    const r = (await api.runStart({ project: p.name, dryRun, level, ...(rounds ? { rounds } : {}) })) as Res | null;
+    const r = (await api.runStart({ project: p.name, dryRun: false, level })) as Res | null;
     if (!r || !r.ok) { markEnded(p.name); toast(`Could not start ${p.name}: ${(r && r.error) || 'no answer'}`); return; }
-    toast(`${dryRun ? 'Dry run' : 'Run round'} started: ${p.name}`);
+    toast(`Run round started: ${p.name}`);
   }
 
-  async function run(dryRun: boolean) {
+  async function run() {
     if (!target) return;
     if (!gate.unlocked) { toast(gate.line); return; }
-    if (await highOk(target, dryRun)) await startOne(target, dryRun);
-  }
-
-  async function runAll() {
-    if (!data) return;
-    if (!gate.unlocked) { toast(gate.line); return; }
-    const list = data.projects.filter((p) => !p.general && p.hasWork && !p.paused && !isRunning(p));
-    if (!list.length) { toast('Run all: no project has work.'); return; }
-    const caps: { builderUsd?: number; pmUsd?: number } = (data.config && data.config.CAPS) || {};
-    const ok = await confirm('Run all projects?', <>
-      <p className="g-muted">One round each. All of these start at the same time and run together.</p>
-      <ul className="g-list">{list.map((p) => <li key={p.name}>{p.name} ({p.roundNum || 'Round: N/A'}, Pending notes: {p.inboxNew ?? 0}) - {LV_LABEL[levelOf(p)]}</li>)}</ul>
-      {list.some((p) => levelOf(p) === 'high' && !sugHigh(p)) && <p className="g-warn">At least one project is on High: stronger models and more effort use more of your usage.</p>}
-      {caps.builderUsd != null && <p>Spending caps per step: Builder ${caps.builderUsd}, Project Manager ${caps.pmUsd}.</p>}
-      <p className="g-warn">Running together uses more of your usage window at once: it fills about {list.length + runningNames.length} times as fast.</p>
-    </>, 'Run all');
-    if (!ok) return;
-    toast(`Run all: ${list.length} running together`);
-    await Promise.all(list.map((p) => startOne(p, false, 1)));
+    if (await highOk(target)) await startOne(target);
   }
 
   async function forceStop(name: string) {
@@ -147,11 +129,9 @@ export function Dock({ data, target, targetColor, mine, gate, toast, markStarted
         onChange={(v) => { if (!target) return; setPicks((m) => ({ ...m, [target.name]: v })); void api.setPriority(target.name, v); }}
         options={priorityOptions(tRun, lv, target?.suggested?.level, false, targetColor.base)}
       />
-      <Button variant="primary" className={tRun ? 'g-running' : ''} disabled={noTarget || tRun || !gate.unlocked} title={gateTip || (tRun ? 'Running…' : 'Run one round of this project')} onClick={() => void run(false)}>
+      <Button variant="primary" className={tRun ? 'g-running' : ''} disabled={noTarget || tRun || !gate.unlocked} title={gateTip || (tRun ? 'Running…' : 'Run one round of this project')} onClick={() => void run()}>
         {tRun ? 'Running…' : 'Run round'}
       </Button>
-      <Button disabled={noTarget || tRun || !gate.unlocked} title={gateTip || 'Test run: nothing is changed'} onClick={() => void run(true)}>Dry run</Button>
-      <Button disabled={!data || !gate.unlocked} title={gateTip || 'One round of every project with work, together'} onClick={() => void runAll()}>Run all</Button>
       <Button disabled={!runningNames.length} title={stopping.size ? 'End the runs right away (forced stop)' : 'Stop every run after its current step'} onClick={() => void stopAll()}>
         {stopping.size ? 'Stop now' : 'Stop'}
       </Button>

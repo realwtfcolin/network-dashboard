@@ -382,7 +382,7 @@ function selfTest() {
     if (!/blockersResolve\(b\.id, true\)/.test(row) || (row.match(/blockersResolve\(/g) || []).length !== 1) f.push('BlockerRow: one Resolve call, only from the confirm');
     if (/blockersResolve/.test(row.slice(row.indexOf('const debug'), row.indexOf('const copyFix')))) f.push('BlockerRow: Dismiss or Send to Debugger must never delete a file');
     if (!/rows\.find\(\(b\) => b\.project === project/.test(hook)) f.push('useBlockers: blockFor must follow src/core/blockers.js');
-    if (!/blockFor\(blockers, target\.name/.test(dock) || !/\|\| blocked\}/.test(dock) || !/!blockFor\(blockers, p\.name/.test(dock)) f.push('RunDock: a blocked round must not be offered by Run, Auto or Run all');
+    if (!/blockFor\(blockers, target\.name/.test(dock) || !/\|\| blocked\}/.test(dock)) f.push('RunDock: a blocked round must not be offered by Run or Auto');
     if (!/<BlockerRow/.test(rd('views', 'Projects.tsx')) || !/<BlockerRow/.test(rd('projects', 'DebuggerCard.tsx')) || !/<BlockerRow/.test(rd('inbox', 'ReadingPane.tsx'))) f.push('BlockerRow: missing on a project card, the Debugger card or the Inbox item');
     if (!/Blocker actions/.test(rd('overview', 'Activity.tsx'))) f.push('Activity: the blocker action log is missing');
     // V1.5.76: Allow runs the one safe command: the matcher selfTest, one run call only after a successful Allow, and the refusal text on the card
