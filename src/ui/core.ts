@@ -43,8 +43,6 @@ export interface OwnerInboxApi {
   ownerItems<H>(handoffs: H[] | null | undefined): { items: OwnerItem<H>[]; count: number };
   keyOf(x: unknown): string;
   ageText(date: string, now?: number): string;
-  /** V1.5.28-3: open needs-Colin follow-ups (not decisions) that name a project. */
-  checksFor<H>(handoffs: H[] | null | undefined, name: string): H[];
 }
 export interface AvatarsApi { get(roleId: string, size: number, opts?: { running?: boolean; color?: string } | null): SVGSVGElement }
 
@@ -93,5 +91,4 @@ export const OwnerInbox: OwnerInboxApi = OI || {
   ownerItems: () => ({ items: [], count: 0 }),
   keyOf: (x) => { const h = x as Record<string, string>; return [h.date, h.from, h.to, h.type, h.text].join('|'); },
   ageText: () => '',
-  checksFor: () => [],
 };

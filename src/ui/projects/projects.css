@@ -5,8 +5,9 @@
 .pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: auto; align-items: start; gap: 16px; }
 .pj-grid > .pcard { display: flex; flex-direction: column; }
 
-.pcard { padding: 20px; position: relative; overflow: hidden; cursor: pointer; text-align: left;
+.pcard { padding: 20px; position: relative; min-width: 0; cursor: pointer; text-align: left;
   transition: transform .3s cubic-bezier(.34,1.4,.64,1), box-shadow .3s, border-color .3s; animation: pj-in .5s both; }
+.pcard.is-working { box-shadow: var(--sh-panel); }   /* V1.5.104: the running ring (runring.css) replaces the shared orange ring */
 .pcard.still { animation: none; transition: none; }
 .pcard:hover { transform: translateY(-4px); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
 .pcard.still:hover { transform: none; }
@@ -14,7 +15,7 @@
 .glass.pcard.sel { border-color: var(--c); }
 .pcard.sel { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 14px 44px rgba(0,0,0,.38); }
 .pcard:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-.pcard::before { content: ""; position: absolute; inset: 0; background: radial-gradient(260px 160px at 0% 0%, var(--t), transparent 70%); pointer-events: none; }
+.pcard::before { content: ""; position: absolute; inset: 0; border-radius: calc(var(--r-panel) - var(--bw)); background: radial-gradient(260px 160px at 0% 0%, var(--t), transparent 70%); pointer-events: none; }
 @keyframes pj-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 .pcard-hd { display: flex; align-items: center; gap: 12px; position: relative; margin-bottom: 14px; padding-right: 70px; }
@@ -46,15 +47,6 @@ button.dbc-n:hover { background: rgba(255,255,255,.18); }
 .pcard-time { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 input.pcard-time { cursor: text; text-decoration: none; color-scheme: dark; }
 .pcard dd { text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px; margin: -8px; }
-.pcard-bar { position: relative; margin-top: 14px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: visible; }
-.pcard-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .6s ease; }
-.pcard-bar.five { margin-top: 6px; height: 3px; }
-.pcard-bar.five i { background: color-mix(in srgb, var(--c) 55%, white); }
-.pcard-bar { margin-right: 22px; }
-.pcard-bar .pcard-bl { position: absolute; right: -22px; top: 50%; transform: translateY(-50%); font-size: 9px; line-height: 1; font-weight: 600; letter-spacing: .04em; color: rgba(255,255,255,.45); }
-.pcard-bar.run i { opacity: .55; animation: pj-pulse 1.6s ease-in-out infinite; }
-.pcard.still .pcard-bar i { transition: none; animation: none; }
-@keyframes pj-pulse { 50% { opacity: 1; } }
 
 .padd { min-height: 200px; border-radius: var(--r-panel, 18px); border: var(--bw) dashed rgba(255,255,255,.32); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s, height .18s ease, min-height .18s ease; }
 .padd.still { transition: none; }
@@ -109,7 +101,6 @@ input.pcard-time { cursor: text; text-decoration: none; color-scheme: dark; }
 .gh-badge { position: absolute; top: -5px; right: -5px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px; display: grid; place-items: center; font-size: 9px; line-height: 1; font-weight: 700; background: var(--c); color: #0b0b0d; }
 .gh-badge.warn { background: var(--warn); }
 .gh-badge.bad { background: var(--error); }
-.pcard-line { font-size: 12px; margin-top: 6px; height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-chip.ok { color: var(--ok); }
 .gh-chip.warn { color: var(--warn); border-color: rgba(181,165,126,.4); }
 .gh-chip.bad { color: var(--error); border-color: rgba(184,131,128,.45); }

@@ -16,8 +16,6 @@
   }
   // V1.5.28-3: open needs-Colin lines that are not decisions: quiet "needs checks" follow-ups.
   const followUps = (handoffs) => (handoffs || []).filter((x) => isOpenColin(x) && !isDecision(x));
-  const names = (x, name) => { const n = String(name || '').toLowerCase(); return !!n && (String(x.text).toLowerCase().includes(n) || x.from === name || x.to === name); };
-  const checksFor = (handoffs, name) => followUps(handoffs).filter((x) => names(x, name));
   function ownerItems(handoffs) {
     const items = (handoffs || []).filter(isDecision).map((x) => ({
       from: x.from, summary: x.summary || x.text, ask: (x.ask && x.ask.ask) || null,
@@ -96,7 +94,6 @@
     const mix = [fin, rep, dec, blk, pau, hs0[2], hs0[3]];
     const gm = groupInbox(mix, null), om = ownerItems(mix);
     if (om.count !== 3 || gm.waiting.length !== 3 || followUps(mix).length !== 2) f.push('counts');
-    if (checksFor([{ ...fin, text: 'Network Dashboard ' + fin.text }], 'Network Dashboard').length !== 1 || checksFor([fin], 'Other').length) f.push('checksFor');
     const cu = comingUp('**CURRENT ROUND: V1.0.14**\n## V1.0.13: old\n## V1.0.14: Now\n## V1.0.15: Next one\n## V1.0.16: Later');
     if (cu.length !== 2 || cu[0].version !== 'V1.0.15' || cu[0].name !== 'Next one') f.push('comingUp');
     const hs = [{ status: 'open', needsColin: true, from: 'Builder', to: 'Project Manager', text: 'Network Dashboard x', summary: 's', ask: { ask: 'a', decision: 'Approve', reason: 'r' } },
@@ -112,6 +109,6 @@
     if (waitingFor(hs, 'Network Dashboard') !== 1 || waitingFor(hs, 'Other') !== 0) f.push('waitingFor');
     return f;
   }
-  const api = { isDecision, followUps, checksFor, ownerItems, forProject, waitingFor, groupInbox, comingUp, folderCounts, clampWidth, keyOf, ageText, selfTest };
+  const api = { isDecision, followUps, ownerItems, forProject, waitingFor, groupInbox, comingUp, folderCounts, clampWidth, keyOf, ageText, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OwnerInbox = api;
 })(typeof window !== 'undefined' ? window : globalThis);

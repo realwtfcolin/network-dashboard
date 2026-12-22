@@ -25,7 +25,8 @@ import { GitRow, type GitLimits } from '../projects/GitRow';
 import { FoldButton, isFolded, useFoldTick } from '../projects/fold';
 import { QueueList, useQueues } from '../projects/QueueList';
 import { useTileHeight } from '../projects/useTileHeight';
-import { ChecksLine } from '../projects/ChecksLine';
+import { RunRing } from '../projects/RunRing';
+import { useTaskAuto } from '../components/taskAuto';
 import { VaultCheckLine, type RoleInfo } from '../projects/VaultCheckLine';
 import { TaskQueue } from '../projects/TaskQueue';
 import { GeneralCurrentTask } from '../projects/CurrentTask';
@@ -96,6 +97,7 @@ export function Projects() {
   // V1.5.80 (Colin): a Debugging tasks run or a Vault check run lights ONLY its own card; General tasks never lights for them. What is running comes from the run itself
   // (the role and the task text of its "> Task for <Role>:" line, so a run started by the schedule counts too), or from the card the run bar started it from.
   useFoldTick();   // V1.5.81: redraw the cards when one is folded or unfolded
+  const taskAuto = useTaskAuto().active;   // V1.5.104: Auto run on the task cards (projects: data.autoRuns)
   const act = useActivity(), gtRun = act.progress.get('General tasks');
   const runType: string = gtRunning ? (activeRole ? stepsMod.typeOfRole(activeRole) : gtRun && gtRun.role ? stepsMod.typeOfRole(gtRun.role, gtRun.task) : 'unknown') : 'none';
   const generalRunning = gtRunning && (runType === 'task' || runType === 'unknown'), vaultRunning = gtRunning && runType === 'vault', debugRunning = gtRunning && runType === 'debug';
@@ -130,7 +132,7 @@ export function Projects() {
     const st = statusOf(notMine ? { ...p, running: false } : p, live.mine.has(p.name) && !notMine, !!mk);
     const bk = p.general ? null : blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '');
     return (
-      <div key={p.name} className={`glass pcard${folded ? ' folded' : ''}${bk ? ' pcard-blocked' : ''}${p.running && !notMine ? ' is-working' : ''}${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
+      <div key={p.name} className={`glass pcard${folded ? ' folded' : ''}${bk ? ' pcard-blocked' : ''}${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}${st === 'Running' ? ' is-working' : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
         title={`Pick ${p.name} as the run dock's target`}
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
@@ -164,22 +166,14 @@ export function Projects() {
           <dt>Avg per 5-hour window</dt><dd title={usageTip(u)}>{pct(u?.avgFive)}</dd>
         </dl>
         {bk && <BlockerRow b={bk} layout="stack" slim running={!!p.running} />}
-        {!p.general && <ChecksLine handoffs={data?.handoffs} name={p.name} />}
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
-        <div className={`pcard-bar${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : usageTip(u)}>
-          <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.week || 0))}%` }} />
-          <b className="pcard-bl">wk</b>
-        </div>
-        <div className={`pcard-bar five${st === 'Running' ? ' run' : ''}`} title={st === 'Running' ? 'Running' : usageTip(u)}>
-          <i style={{ width: st === 'Running' ? '100%' : `${Math.min(100, Math.max(0, u?.avgFive || 0))}%` }} />
-          <b className="pcard-bl">5h</b>
-        </div>
         {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
         {p.general && <TaskQueue title={p.name} kind="general" role="" busy={gtRunning} toast={setToast} pick={() => setSelected(p.name)} />}
         <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />
         </div></div>
+        <RunRing on={st === 'Running'} auto={p.general ? taskAuto : !!data?.autoRuns?.includes(p.name)} />
       </div>
     );
   };

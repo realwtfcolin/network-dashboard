@@ -210,7 +210,7 @@ function selfTest() {
     if (/localStorage/.test(inbox)) f.push('Inbox must not write localStorage');
     // V1.5.28-5: decisions only; no Earlier folder or approved / declined history in the Overview inbox.
     if (/\bEarlier\b|\bhandled\b|groupInbox/.test(inbox)) f.push('Inbox.tsx: Earlier or handled history rendering is back');
-    if (!/<ChecksLine\b/.test(fs.readFileSync(path.join(ui, 'views', 'Projects.tsx'), 'utf8'))) f.push('Projects.tsx: the quiet Checklist (needs checks) line is missing');
+    if (/ChecksLine/.test(fs.readFileSync(path.join(ui, 'views', 'Projects.tsx'), 'utf8'))) f.push('Projects.tsx: the Checklist line was removed in V1.5.104');
     if (!/api\.approveHandoff/.test(inbox) || !/api\.declineHandoff/.test(inbox) || !/api\.openReport/.test(inbox) || !/Nothing needs you right now\./.test(inbox)) f.push('decision actions or empty state missing');
   } catch (e) { f.push('inbox check failed: ' + e.message); }
   try { // V1.5.55: Overview = greeting, Inbox and Activity in one row, then the usage row (charts right of the graph); Inbox reading pane default 1.5x; split saved in try/catch; stacked under 900px
@@ -401,7 +401,8 @@ function selfTest() {
       const pj = rd('views', 'Projects.tsx'), shell = rd('projects', 'CardShell.tsx'), vcl = rd('projects', 'VaultCheckLine.tsx');
       if (!/<DebuggerCard/.test(pj) || /p\.general && <DebuggerCard/.test(pj)) f.push('Projects: the Debugger must be its own card, not inside the General tasks card');
       if (!/<VaultCheckLine/.test(pj) || /p\.general && <VaultCheckLine/.test(pj)) f.push('Projects: the Nightly vault check must be its own card, not inside the General tasks card');
-      if (!/pcard-hd/.test(shell) || !/pcard-ic/.test(shell) || !/pcard-st/.test(shell) || !/<dl>/.test(shell) || !/pcard-bar five/.test(shell) || /GitRow|QueueList/.test(shell)) f.push('CardShell: needs the avatar, status line, stat rows and both usage bars, and no GitHub row or queue');
+      if (!/pcard-hd/.test(shell) || !/pcard-ic/.test(shell) || !/pcard-st/.test(shell) || !/<dl>/.test(shell) || /pcard-bar/.test(shell + pj) || /GitRow|QueueList/.test(shell)) f.push('CardShell: needs the avatar, status line and stat rows, and no usage bars (V1.5.104), GitHub row or queue');
+      if (!/<RunRing on=/.test(shell) || !/<RunRing on=/.test(pj) || !/showUsage=\{false\}/.test(vcl)) f.push('V1.5.104: every project and task card draws the shared RunRing; the Vault check card has no usage rows');
       if (!/<CardShell/.test(card) || !/<CardShell/.test(vcl)) f.push('The Debugger and Nightly vault check cards must use CardShell');
       // V1.5.64: the item list is not on the card face; the count badge opens it in the centered pop-up
       if (/slice\(0, 3\)/.test(card) || !/dbc-all/.test(card) || !/setAll\(true\)/.test(card) || !/Current task/.test(card) || !/Latest report/.test(card) || /Need you|Open tasks/.test(card)) f.push('Debugger card: Current task + Latest report on the face, the full list only in the pop-up (badge), no Need you or Open tasks row');

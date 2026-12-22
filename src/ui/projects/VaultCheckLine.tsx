@@ -1,6 +1,6 @@
 // V1.5.53-2 / V1.5.58 / V1.5.64: the "Nightly vault check" card (its own card next to General tasks). Same layout as every project card:
-// the status line under the title is Idle or Running, one Next run row (click to change the start time, V1.5.98), the two usage rows with their
-// bars directly under them. No Run now button: click the card to pick it, then Run now in the run bar. Text comes from main (vaultcheck.js view()).
+// the status line under the title is Idle or Running, one Next run row (click to change the start time, V1.5.98), no usage
+// rows (V1.5.104). No Run now button: click the card to pick it, then Run now in the run bar. Text comes from main (vaultcheck.js view()).
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { CardShell } from './CardShell';
@@ -44,7 +44,7 @@ export function VaultCheckLine({ tick, index, reduce, running, selected, onSelec
   const save = async (m: number) => { try { await api.vaultCheckSetTime(m); } finally { await load(); } };
   return (
     <CardShell title="Vault check" ic="VC" status={running ? 'Running' : v.on ? 'Idle' : 'Off'} statusKind={running ? 'running' : v.on ? 'idle' : 'paused'}
-      index={index} reduce={reduce} accent={VAULT_COLOR} selected={selected} running={running} onSelect={onSelect}
+      index={index} reduce={reduce} accent={VAULT_COLOR} selected={selected} running={running} showUsage={false} onSelect={onSelect}
       pick="Pick the Vault check as the run dock's target"
       rows={[
         { label: 'Next run', value: <NextRun text={v.next.replace(/^Next: /, '')} startMin={v.startMin} title={v.head} onSave={(m) => { void save(m); }} /> },

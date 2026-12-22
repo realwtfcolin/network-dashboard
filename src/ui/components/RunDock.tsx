@@ -182,6 +182,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     setAutoOffLocal((s) => { if (!s.has(p.name)) return s; const n = new Set(s); n.delete(p.name); return n; });
     setAutoOnLocal((s) => new Set(s).add(p.name));
     toast(`Auto run on: ${p.name} runs rounds until none are left`);
+    void reload();   // V1.5.104: the card's running border follows data.autoRuns
   }
 
   // V1.5.15: Auto run for the General tasks: one confirm (same wording as the classic card), then the taskAuto loop.
@@ -218,6 +219,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     setAutoOffLocal((s) => new Set(s).add(name));
     setAutoOnLocal((s) => { if (!s.has(name)) return s; const n = new Set(s); n.delete(name); return n; });
     toast(r.graceful ? `Auto run off: ${name} finishes the step in progress, then stops` : `Auto run off: stop requested for ${name}. A partial round may exist; check the project before running again.`);
+    void reload();
   }
 
   // Same as the old card's Resume (src/renderer/runui.js doResume): confirm, clear the pause, say so, reload.

@@ -34,7 +34,7 @@
 .bk-strip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-strip button { flex: none; cursor: pointer; }
 /* Project card in a blocked state */
-.pcard.pcard-blocked { border: var(--bw-strong) solid var(--p-amber); }
+.glass.pcard.pcard-blocked { border: var(--bw-strong) solid var(--p-amber); }
 .pcard .bk { margin-top: 8px; }
 /* Debugger card: one collapsed row per needs-you item */
 .dbc-tog { display: inline-flex; align-items: center; cursor: pointer; }

@@ -25,6 +25,9 @@
   --line: rgba(255, 255, 255, 0.22);
   --bw: 2px;
   --working: #D97757;
+  /* V1.5.104: the running border on cards (projects/runring.css) */
+  --run-ring: #F4F6FA; --run-ring-track: rgba(255, 255, 255, .24); --run-auto: #FF8A1F;
+  --run-lap: 3s; --run-dash: 12px; --run-gap: 8px; --run-march: .4s;
   --bw-strong: 3px;
   --bw-hair: 1px;
   --text: #E6E9EF;
