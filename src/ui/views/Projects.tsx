@@ -2,7 +2,7 @@
 // color; clicking a card makes it the run dock's target (shared with the Graph). The cards scroll inside; the dock
 // stays on screen. Live by events only (vault:changed, run:line, run:exit), like the Graph.
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Pin } from 'lucide-react';
 import { useMotionPrefs } from '../motionPrefs';
 import { api, isRemote, LOCAL_ONLY_NOTE } from '../api';
 import { Toast } from '../components/Toast';
@@ -41,6 +41,8 @@ import { nextColor, pct, reportOf, roundLine, statusOf, usageByProject, usageTip
 import '../graph/graph.css';
 import '../overview/overview.css';
 import '../projects/projects.css';
+
+const PINNED = 'Network Dashboard';
 
 /** A collapsible section (Projects, Tasks). Open or shut is remembered. */
 function Section({ id, title, count, reduce, names, children }: { id: string; title: string; count: number; reduce: boolean; names?: string[]; children: ReactNode }) {
@@ -83,7 +85,8 @@ export function Projects() {
   const runningName = data ? data.projects.find((p) => p.running)?.name || null : null;
   const usage = useMemo(() => usageByProject(res, Date.now(), runningName), [res, runningName]);
   const list = (data ? data.projects : []) as PProject[];
-  const projectCards = list.filter((p) => !p.general), taskCards = list.filter((p) => p.general);
+  // V1.5.105: the Network Dashboard card is pinned first; the others keep their order (stable sort).
+  const projectCards = list.filter((p) => !p.general).sort((a, b) => Number(b.name === PINNED) - Number(a.name === PINNED)), taskCards = list.filter((p) => p.general);
   const tileRef = useTileHeight(projectCards.map((p) => p.name).join('|'));   // V1.5.101
   const limits = (data?.config as { GIT_LIMITS?: GitLimits } | undefined)?.GIT_LIMITS || { aheadRed: 5, changedRed: 15 };
   const { confirm, el: confirmEl } = useConfirm();
@@ -142,6 +145,7 @@ export function Projects() {
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>
           </div>
+          {p.name === PINNED && <span className="pcard-pin" role="img" aria-label="Pinned first" title="Pinned first" style={{ flex: 'none', display: 'flex', opacity: 0.6 }}><Pin size={13} strokeWidth={1.8} aria-hidden="true" /></span>}
           <FoldButton name={p.name} folded={folded} />
         </div>
         <div className="pcard-body" inert={folded ? true : undefined}><div className="pcard-in">
