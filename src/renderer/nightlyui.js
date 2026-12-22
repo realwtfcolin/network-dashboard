@@ -35,13 +35,8 @@ const NightlyUI = (() => {
     fill();
   }
 
-  async function tick() {
-    if (!data) return;
-    await syncTime();
-    const st = load();
-    const d = Nightly.dueNow({ now: Date.now(), settings: settings(), lastRun: st.lastRun, running: anyRunning(), fiveHour: five() });
-    if (d.run) start(false);
-  }
+  // V1.5.113: the automatic run is started by the main process (main-vaultnightly.js); this only follows the time.
+  async function tick() { if (data) await syncTime(); }
 
   // V1.2.3: one start time (hour and minute) in the card, no popup.
   function timeInput(startMin, onChange) {

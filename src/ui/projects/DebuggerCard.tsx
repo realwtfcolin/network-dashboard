@@ -112,7 +112,7 @@ export function DebuggerCard({ tick, toast, index, reduce, running, selected, on
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   const kind = last ? (isOk(last.result) ? 'pass' : /FAIL/i.test(last.result) ? 'fail' : /NEEDS/i.test(last.result) ? 'needs' : 'note') as 'pass' | 'note' | 'needs' | 'fail' : 'pass';
   return (
-    <CardShell title="Debugging tasks" ic="DT" status={running ? 'Running' : 'Idle'} statusKind={running ? 'running' : 'idle'} index={index} reduce={reduce} accent={DEBUGGER_COLOR}
+    <CardShell title="Debugging tasks" status={running ? 'Running' : 'Idle'} statusKind={running ? 'running' : 'idle'} index={index} reduce={reduce} accent={DEBUGGER_COLOR}
       selected={selected} running={running} onSelect={onSelect} pick="Pick Debugging tasks as the run dock's target"
       rows={[
         { label: 'Current task', title: next ? next.title : 'Nothing waiting', value: (

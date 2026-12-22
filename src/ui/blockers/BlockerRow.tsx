@@ -15,6 +15,7 @@ import './blockers.css';
 const CHIP: Record<BlockerKind, { word: string; Icon: LucideIcon }> = {
   pause: { word: 'Paused', Icon: Pause }, stop: { word: 'Stopped', Icon: Square }, 'failed-build': { word: 'Build failed', Icon: XCircle },
   parked: { word: 'Parked', Icon: Hourglass }, permission: { word: 'Permission', Icon: ShieldAlert },
+  'vault-check': { word: 'Vault check', Icon: XCircle },
 };
 const NO_RESOLVE = 'Nothing to remove here: send it to the Debugger or open Details';
 import { InstallButton } from './InstallButton';
@@ -136,7 +137,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     return (
       <div className={`bk-acts${wide ? '' : ' stack'}`}>
         {b.round && (b.installs || []).map((c) => <InstallButton key={c.command} project={b.project} round={b.round} cmd={c} className="btn btn-primary bk-btn" onDone={() => { void reloadBlockers(); void reloadMarks(); onDone?.(); }} />)}
-        {!(perm && !b.allow) && <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
+        {!(perm && !b.allow) && b.kind !== 'vault-check' && <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
           onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>}
         {parkedItem ? <>
           <Button className="bk-btn" disabled={busy} title="It is finished: mark its parked items done; nothing runs" onClick={() => { setErr(''); setPop('done'); }}><Check size={14} aria-hidden="true" />Mark done</Button>

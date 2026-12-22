@@ -28,7 +28,7 @@ function register(getWin, getVault, readSettings, updateSettings) {
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
-  // V1.5.53-2: read-only nightly settings for the Nightly vault check line; and Run now (queues today's one task, never a second).
+  // V1.5.53-2: read-only nightly settings for the Nightly vault check line; and Run now (V1.5.113: any number of times; during a run, one more starts after it).
   ipcMain.handle('vaultcheck:view', () => {
     try {
       const gt = (loadVault(getVault()).projects || []).find((p) => p.general) || {};
@@ -37,12 +37,13 @@ function register(getWin, getVault, readSettings, updateSettings) {
       const storedStartMin = Number.isInteger(raw.startMin) ? settings.startMin : null;
       let qa = null;   // V1.5.59-4: the last nightly app check result, written by Claude/Automation/ui-check.mjs
       try { qa = JSON.parse(require('fs').readFileSync(path.join(paths(getVault()).BRAIN, 'notes', 'Reports', 'ui-check', 'last.json'), 'utf8')); } catch { /* none yet */ }
-      return { ok: true, startMin: settings.startMin, storedStartMin, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa }) };
+      return { ok: true, checks: require('./core/vaultsteps').read(getVault()), startMin: settings.startMin, storedStartMin, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa, auto: ((readSettings && readSettings()) || {}).vaultAuto }) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('vaultcheck:queue', () => {
     try {
-      const r = require('./core/vaultcheck').syncDaily(path.join(paths(getVault()).BRAIN, 'notes', 'Tasks.md'));
+      if (require('./main-vaultnightly').laterIfBusy()) return { ok: true, later: true };
+      const r = require('./core/vaultcheck').queueRun(path.join(paths(getVault()).BRAIN, 'notes', 'Tasks.md'));
       if (r.ok) { store.invalidate(); setTimeout(() => { const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send('vault:changed'); }, 200); }
       return r;
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }

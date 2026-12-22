@@ -4,8 +4,9 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { api, isRemote } from '../api';
 import { onVaultChange } from '../graph/useLive';
 
-export type BlockerKind = 'pause' | 'stop' | 'failed-build' | 'parked' | 'permission';
+export type BlockerKind = 'pause' | 'stop' | 'failed-build' | 'parked' | 'permission' | 'vault-check';
 export interface Blocker {
+  step?: string;   // V1.5.111: which Vault check step failed
   id: string; kind: BlockerKind; project: string; slug: string; why: string; reasonText: string; file: string; round: string; since: string;
   resolve: { action: string; file?: string; round?: string; text: string; disabledWhy?: string } | null; fix: string;
   entry?: string; entries?: string[]; allow?: { entry: string; entries?: string[] } | null; allowWhy?: string; sig?: string;   // V1.5.73: a permission item: the one exact entry Allow would add, or why it can not be added here

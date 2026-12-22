@@ -22,7 +22,7 @@ import liveMod from '../../core/livelevel.js';
 import { blockFor, openBlocker, useBlockers } from '../blockers/useBlockers';
 import '../blockers/blockers.css';
 import { goTo } from '../nav';
-import { isRoleTarget, queueRole, setActiveRole, DEBUG_ROLE } from '../projects/taskRole';
+import { isRoleTarget, queueRole, setActiveRole, DEBUG_ROLE, VAULT_ROLE } from '../projects/taskRole';
 
 const BLOCKED_TIP = 'Blocked: resolve, dismiss or send to the Debugger first';
 import type { ProjectColor } from '../tokens';
@@ -157,6 +157,11 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   async function run() {
     if (!target) return;
     if (!gate.unlocked) { toast(gate.line); return; }
+    if (queueMore) {   // V1.5.113-1: main remembers it and starts it when this run ends
+      const q = await queueRole(VAULT_ROLE);
+      toast(q.ok ? 'One more Vault check will start after this run' : q.error || 'Could not queue it');
+      return;
+    }
     if (isRoleTarget(target)) { if (await highOk(target)) await runRoleOnce(target); return; }
     if (await highOk(target)) await startOne(target);
   }
@@ -264,6 +269,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const liveLv = (tRun && target ? liveMod.liveLevel(levelOf(target), true, prog?.effort) : null) as Lv | null;
   const liveTipText = liveMod.liveTip(target ? levelOf(target) : 'auto', liveLv, prog?.step, prog?.round);
   const paused = !!target && !!target.paused && !tRun;
+  const queueMore = !!target && tRun && !tAuto && isRoleTarget(target) && target.taskRole === VAULT_ROLE;
   const next = nextRun(target);
   const qn = target?.general ? ((target as PProject & { ownWaiting?: number }).ownWaiting ?? (target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
   const rule = runRule(qn, !!target?.general);
@@ -313,11 +319,11 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       {paused ? (
         <Button variant="primary" disabled={noTarget || !gate.unlocked} title={gateTip || `Clear the pause of ${target!.name}; then ${next.label} is available`} onClick={() => void resume()}>Resume</Button>
       ) : (
-        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || tRun || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many}
-          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
-          ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : rule.aria}
+        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || (tRun && !queueMore) || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many && !queueMore}
+          title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (queueMore ? 'Queue one more Vault check to start after this run' : tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
+          ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : queueMore ? 'Queue one more Vault check' : rule.aria}
           onRun={() => void run()} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
-          {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
+          {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : queueMore ? 'Run again after' : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
       <Button className="g-dock-ic" aria-label={stopping.size ? 'Stop now' : 'Stop'} disabled={!runningNames.length} title={stopping.size ? 'Stop now: end the runs right away (forced stop)' : 'Stop: stop every run after its current step'} onClick={() => void stopAll()}>

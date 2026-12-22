@@ -21,7 +21,7 @@ function register(getWin, getVault) {
   const A = () => paths(getVault()).AUTOMATION;
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
 
-  ipcMain.handle('run:start', (_e, raw) => safe(() => {
+  const startNow = (raw) => safe(() => {
     // Priority level -> the four override values (relative to each role's own default); buildRunArgs validates them.
     const level = priority.migrate(raw && raw.level);
     const v = loadVault(getVault()), role = (t) => v.agents.find((a) => a.title === t);
@@ -54,7 +54,8 @@ function register(getWin, getVault) {
     });
     if (auto) { AutoRuns.add(project); send('vault:changed'); }
     return { ok: true, pid };
-  }));
+  });
+  ipcMain.handle('run:start', (_e, raw) => startNow(raw));
   // Deploy: fixed script, only a discovered project name; the confirm happens in the renderer.
   ipcMain.handle('deploy:start', (_e, project) => safe(() => {
     const p = projects().find((x) => x.name === project);
@@ -118,6 +119,7 @@ function register(getWin, getVault) {
     fs.unlinkSync(path.join(A(), `PAUSED-${p.slug}.txt`));
     return { ok: true };
   }));
+  return { start: startNow };   // V1.5.113: the nightly Vault check starts its run the same way as the button
 }
 
 module.exports = { register };

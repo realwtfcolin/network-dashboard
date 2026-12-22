@@ -505,7 +505,7 @@ function selfTest() {
     const row = rd('ui', 'blockers', 'BlockerRow.tsx'), ub = rd('ui', 'blockers', 'useBlockers.ts'), mb = rd('main-blockers.js'), tr = rd('ui', 'projects', 'taskRole.ts'), vc = rd('ui', 'projects', 'VaultCheckLine.tsx'), dc = rd('ui', 'projects', 'DebuggerCard.tsx');
     if (!/r\.gone/.test(row) || !/plan\.gone/.test(mb)) f.push('BlockerRow and main-blockers: an action on a gone item is a quiet success (gone), not an error');
     if (!/onVaultChange/.test(ub) || !/reloadMarks/.test(row)) f.push('useBlockers must re-read on vault changes and Refresh; BlockerRow reloads the marks after an action');
-    if (!/VAULT_CARD = 'Vault check'/.test(tr) || !/DEBUG_CARD = 'Debugging tasks'/.test(tr) || !/title="Vault check" ic="VC"/.test(vc) || !/title="Debugging tasks"/.test(dc)) f.push('the cards are named "Vault check" (VC) and "Debugging tasks"');
+    if (!/VAULT_CARD = 'Vault check'/.test(tr) || !/DEBUG_CARD = 'Debugging tasks'/.test(tr) || !/title="Vault check"/.test(vc) || !/title="Debugging tasks"/.test(dc)) f.push('the cards are named "Vault check" and "Debugging tasks"');
   } catch (e) { f.push('gone-item / rename check failed: ' + e.message); }
   try { // V1.5.79: one step definition per run type (runsteps.js) and the contract with the run scripts: they only print the steps the definition lists
     for (const m of require('./runsteps').selfTest()) f.push('runsteps: ' + m);

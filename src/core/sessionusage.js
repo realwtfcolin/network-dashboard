@@ -77,7 +77,9 @@ function scan(opts) {
       const proj = owner(r[7]);
       if (!proj) continue;                                   // only the vault's projects and the General tasks folder
       add(total, r);
-      add(days[dayKey(r[1])] || (days[dayKey(r[1])] = blank()), r);
+      const day = days[dayKey(r[1])] || (days[dayKey(r[1])] = { ...blank(), byProject: {} });
+      add(day, r);
+      day.byProject[proj] = (day.byProject[proj] || 0) + r[2] + r[3] + r[4] + r[5];   // V1.5.110-1: the day's bar segments
       add(projects[proj] || (projects[proj] = blank()), r);
       const s = sessions[r[6]] || (sessions[r[6]] = { id: r[6], project: proj, start: r[1], end: r[1], ...blank() });
       add(s, r); if (r[1] < s.start) s.start = r[1]; if (r[1] > s.end) s.end = r[1];
@@ -105,6 +107,7 @@ function selfTest() {
     if (r.total.requests !== 2) out.push('duplicate request counted twice: ' + r.total.requests);
     if (r.total.output !== 10) out.push('last duplicate should win, output ' + r.total.output);
     if (Object.keys(r.days).length !== 2) out.push('expected two days');
+    for (const [k, d] of Object.entries(r.days)) if (Object.values(d.byProject).reduce((a, b) => a + b, 0) !== d.total) out.push('day segments do not add up: ' + k);
     if (r.total.total !== 1 + 7 + 10 + 100 + 1 + 3 + 10 + 100) out.push('total tokens ' + r.total.total);
     fs.appendFileSync(file, '":1}\n' + ln('r3', '2026-12-03T11:00:00Z', 2) + '\n');   // the half line is now a bad line; one new request
     r = scan(opts);

@@ -255,7 +255,7 @@ function currentVault() {
   try { vaultPath = findVault(__dirname, readSettings().vault) || null; } catch { /* settings not readable yet */ }
   return vaultPath;
 }
-require('./src/main-run').register(() => win, currentVault);
+const runs = require('./src/main-run').register(() => win, currentVault);
 require('./src/main-reattach').register(() => win, currentVault);
 require('./src/main-setup').register(() => win, currentVault);
 require('./src/main-tasks').register(() => win, currentVault, readSettings, (fn) => settings().update(fn));
@@ -281,6 +281,7 @@ require('./src/main-install').register(currentVault);   // the Install button (t
 require('./src/main-handled').register({ read: readSettings, update: (fn) => settings().update(fn) }, notifyChanged);   // V1.5.67: the one handled/read state (local window only)
 remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
 if (!UI_CHECK) require('./src/main-uichecknightly').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.17: nightly UI check
+if (!UI_CHECK) require('./src/main-vaultnightly').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) }, runs);   // V1.5.113: nightly Vault check
 // Audit 2026-12-18: one dashboard at a time. A second copy used to write the same settings.json and tail the same
 // runs; now starting it again just brings the open window to the front.
 const firstInstance = UI_CHECK || app.requestSingleInstanceLock();

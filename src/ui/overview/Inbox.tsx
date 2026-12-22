@@ -81,7 +81,7 @@ function DecisionBody({ r, onGone }: { r: InboxRow; onGone: () => void }) {
   // a parked or permission item is answered by the blocker buttons only, so answering it also moves its round (same as the Inbox page)
   const { rows: blockers } = useBlockers(x.text);
   const blk = blockerForItem(blockers, { project: '', handoff: x });
-  const byBlocker = blk?.kind === 'parked' || blk?.kind === 'permission';
+  const byBlocker = blk?.kind === 'parked' || blk?.kind === 'permission' || blk?.kind === 'vault-check';
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);

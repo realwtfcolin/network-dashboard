@@ -8,6 +8,7 @@ import { pct, usageTip, type UsageNums } from './model';
 import { NEUTRAL_COLOR, type ProjectColor } from '../tokens';
 import { FoldButton, useFolded } from './fold';   // V1.5.81
 import { RunRing } from './RunRing';
+import { CardIcon } from './cardIcon';
 import { useTaskAuto } from '../components/taskAuto';
 
 /** V1.5.96: usage per card title (the category on the Usage Log lines); no entry = the dash stays. */
@@ -15,8 +16,8 @@ export const CardUsage = createContext<Map<string, UsageNums> | null>(null);
 
 export interface ShellRow { label: string; value: ReactNode; title?: string }
 
-export function CardShell({ title, ic, status, statusKind = 'idle', rows, children, index = 0, reduce = false, accent = NEUTRAL_COLOR, usageNote = 'No usage reading for this card yet',selected = false, running = false, showUsage = true, onSelect, pick }: {
-  title: string; ic: string; status: string; statusKind?: string; rows: ShellRow[]; children?: ReactNode; index?: number; reduce?: boolean; accent?: ProjectColor; usageNote?: string;
+export function CardShell({ title, status, statusKind = 'idle', rows, children, index = 0, reduce = false, accent = NEUTRAL_COLOR, usageNote = 'No usage reading for this card yet',selected = false, running = false, showUsage = true, onSelect, pick }: {
+  title: string; status: string; statusKind?: string; rows: ShellRow[]; children?: ReactNode; index?: number; reduce?: boolean; accent?: ProjectColor; usageNote?: string;
   selected?: boolean; running?: boolean; showUsage?: boolean; onSelect?: () => void; pick?: string;
 }) {
   const c = accent;   // only the colour differs between the three task cards (V1.5.58); General tasks passes nothing = neutral
@@ -31,7 +32,7 @@ export function CardShell({ title, ic, status, statusKind = 'idle', rows, childr
       {...(clickable ? { role: 'button', tabIndex: 0, 'aria-pressed': selected, title: pick || `Pick ${title} as the run dock's target`,
         onClick: onSelect, onKeyDown: (e: React.KeyboardEvent) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onSelect!(); } } } : { onClick: (e: React.MouseEvent) => e.stopPropagation() })}>
       <div className="pcard-hd">
-        <div className="pcard-ic">{ic}</div>
+        <div className="pcard-ic"><CardIcon name={title} /></div>
         <div className="min-w-0 pcard-tt">
           <h3>{title}</h3>
           <div className={`pcard-st st-${statusKind}`} title={status}>{status}</div>

@@ -10,6 +10,7 @@ const { paths } = require('./core/vault');
 const { loadVault } = require('./services/vaultstore');   // shared, short-lived copy of the vault
 const { formatUsageLine, clamp, parseLine } = require('./core/usagelog');
 const M = require('./core/usagemodel');
+const A = require('./core/usageattrib');
 
 const modelFile = () => path.join(app.getPath('userData'), 'usage-model.json');
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
@@ -104,7 +105,11 @@ function register(getWin, getVault) {
   // project each round id belongs to (from the `## <round>` headings in each project's TWEAKS.md).
   ipcMain.handle('usage:overview', () => safe(() => {
     const v = loadVault(getVault());
-    const pts = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
+    const raw = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
+    // Lines with no project are named from the run logs (core/usageattrib.js).
+    const runs = [...A.runsFrom(read(path.join(paths(getVault()).BRAIN, 'notes', 'History', 'Run Log.md')), ''),
+      ...(v.projects || []).filter((p) => !p.general && p.dir).flatMap((p) => A.runsFrom(read(path.join(p.dir, 'notes', 'History', 'Run Log.md')), p.name))];
+    const pts = A.nameProjects(raw, runs);
     // V1.5.40: the reading plus its state (live, stale, none, error) and when it was written.
     const ls = require('./core/usagelive').liveState(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')), Date.now());
     const live = ls.live;

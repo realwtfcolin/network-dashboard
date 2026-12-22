@@ -17,7 +17,7 @@ import { useUsage } from '../usage/hooks';
 import { CardUsage } from '../projects/CardShell';
 import { StatusIcon } from '../overview/StatusIcon';
 import { useSelection } from '../selection';
-import { initials } from '../overview/model';
+import { CardIcon } from '../projects/cardIcon';
 import { attentionOf, markLabel, markOf, markSeen, useMarks, useSeen } from '../projects/attention';
 import { jumpToReport } from '../admin/jump';
 import { goTo } from '../nav';
@@ -140,7 +140,7 @@ export function Projects() {
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
         <div className="pcard-hd">
-          {p.name === 'The Hive' ? <HiveAvatar text={initials(p.name)} toast={setToast} /> : <div className="pcard-ic">{initials(p.name)}</div>}
+          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
           <div className="min-w-0 pcard-tt">
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>

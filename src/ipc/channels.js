@@ -65,7 +65,7 @@ const CHANNELS = {
   // tasks, history, usage, handoffs
   'task:add': { remote: true, kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue one General task for a role.' },
   'vaultcheck:view': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Read the nightly settings for the Nightly vault check line (read only).' },
-  'vaultcheck:queue': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue today\'s Nightly vault check once (never a second task the same day).' },
+  'vaultcheck:queue': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue the Vault check (one waiting line at most); during a run, one more starts after it.' },
   'vaultcheck:settime': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Save the start time of the nightly check in the app settings (local window only).' },
   'debugcard:list': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Open debugging tasks for the Debugger card (read only).' },
   'debugcard:start': { kind: 'invoke', owner: 'src/main-tasks.js', does: 'Queue the one General task for a Debugger row once (never a second).' },

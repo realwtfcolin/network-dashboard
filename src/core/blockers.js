@@ -6,8 +6,9 @@ const path = require('path');
 const DC = require('./debugcard');
 const I = require('./installcmd');
 const { DONE } = require('./queueorder');
+const { STEPS } = require('./vaultsteps');
 
-const KINDS = ['pause', 'stop', 'failed-build', 'parked', 'permission'];
+const KINDS = ['pause', 'stop', 'failed-build', 'parked', 'permission', 'vault-check'];
 const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const hash = (s) => { let x = 5381; const t = String(s || ''); for (let i = 0; i < t.length; i++) x = ((x * 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(36); };
 const FILE_RE = /^(PAUSED|STOP)-([A-Za-z0-9_]+)\.txt$/;
@@ -95,6 +96,15 @@ function list(input) {
       summary: perm ? `${row.round || 'A round'} was stopped because the Builder may not run ${entry ? entry.replace(/^Bash\(|\)$/g, '') : 'a command'}. Allow adds only that one exact command.` : '',
       risk: perm ? (cands.length ? 'Low: only the exact command named above is added; it can be removed from the allowlist later.' : 'Unknown: no command was named, so nothing can be added from here.') : '',
       safer: perm ? 'Send it to the Debugger to find another way, or Deny and the entry is not asked about again.' : '' });
+  }
+  // V1.5.111-3: a failed Vault check step (its one Open line, written by vaultsteps.js): Send to Debugger or Dismiss only
+  for (const h of o.handoffs || []) {
+    const text = String((h && h.text) || ''), m = h && h.status === 'open' && /\[vault-step (\w+)\]/.exec(text);
+    const step = m && STEPS.find((x) => x.id === m[1]);
+    if (!step) continue;
+    add({ id: `vault-check:${step.id}:${hash(h.date + text)}`, kind: 'vault-check', step: step.id, project: '', slug: '', why: `Vault check: ${step.title} failed`,
+      reasonText: one((/Details:\s*(.*?)\s*\[vault-step/.exec(text) || [, ''])[1]), file: '', round: '', since: h.date, resolve: null, fix: 'Send it to the Debugger, or dismiss it.',
+      ref: { date: h.date, from: h.from, to: h.to, type: h.type, text: h.text } });
   }
   // V1.5.107-3: one card per parked item: two handoff lines naming the same item make one row (the permission one wins).
   const itemOf = (b) => ((b.kind === 'parked' || b.kind === 'permission') && b.round ? (/V\d+\.\d+\.\d+-\d+/.exec(`${b.reasonText || ''} ${(b.ref && b.ref.text) || ''}`) || [''])[0] : '');

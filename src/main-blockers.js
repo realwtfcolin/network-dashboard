@@ -121,7 +121,7 @@ function register(getVault, settings, notify) {
     if (plan.task && !plan.task.queued) { const r = addTask(tasksFile(), plan.task.text, 'Debugger'); if (!r.ok) return { ok: false, error: r.error }; }
     settings.update((s) => {
       if (b.kind === 'failed-build' && b.file) addMark(s, H.keyOf(b.project, b.file), 'handled', action);   // V1.5.67-3: the one handled state
-      if (b.ref && (b.kind === 'parked' || b.kind === 'permission')) addMark(s, 'h|' + [b.ref.date, b.ref.from, b.ref.to, b.ref.type, b.ref.text].join('|'), 'handled', action);   // V1.5.78: whatever Colin did with it, the Inbox item leaves the list
+      if (b.ref && ['parked', 'permission', 'vault-check'].includes(b.kind)) addMark(s, 'h|' + [b.ref.date, b.ref.from, b.ref.to, b.ref.type, b.ref.text].join('|'), 'handled', action);   // V1.5.78: whatever Colin did with it, the Inbox item leaves the list
       if (plan.handled) s.handledBlockers = (Array.isArray(s.handledBlockers) ? s.handledBlockers : []).filter((h) => h.id !== plan.handled.id).concat([plan.handled]).slice(-KEEP);
       s.blockerLog = (Array.isArray(s.blockerLog) ? s.blockerLog : []).concat([plan.activity]).slice(-LOG_KEEP);
     });

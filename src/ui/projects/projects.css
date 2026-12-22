@@ -45,7 +45,22 @@ button.dbc-n:hover { background: rgba(255,255,255,.18); }
 .pcard dl { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; align-items: center; }
 .pcard dt { color: var(--faint); }
 .pcard-time { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-input.pcard-time { cursor: text; text-decoration: none; color-scheme: dark; }
+/* V1.5.111: time picker and the Vault check's Recent checks list */
+.tp { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin: 12px 0; font-family: Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.tp-col { display: flex; flex-direction: column; gap: 6px; width: 72px; }
+.tp-sep { font-size: 22px; line-height: 40px; }
+.tp-in { width: 100%; height: 40px; text-align: center; font: inherit; font-size: 22px; color: inherit; background: none; border: 2px solid var(--bw); border-radius: 8px; }
+.tp-list { position: relative; height: 144px; overflow-y: auto; border: 2px solid var(--bw); border-radius: 8px; }
+.tp-list button { display: block; width: 100%; padding: 4px 0; font: inherit; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.tp-list button.on { color: inherit; font-weight: 600; background: rgba(127, 127, 127, 0.25); }
+.tp-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.vc-checks { margin-top: 10px; font-size: 12px; }
+.vc-checks h4 { margin: 0 0 4px; color: var(--muted); font-weight: 600; }
+.vc-checks ul { list-style: none; margin: 0; padding: 0; }
+.vc-checks li { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.vc-x { display: inline-flex; padding: 0; color: #ff6b6b; background: none; border: 0; cursor: pointer; }
+.vc-ok { color: #4cd97b; }
+.vc-none { color: var(--muted); }
 .pcard dd { text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px; margin: -8px; }
 
 .padd { min-height: 200px; border-radius: var(--r-panel, 18px); border: var(--bw) dashed rgba(255,255,255,.32); background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, color .2s, background .2s, height .18s ease, min-height .18s ease; }

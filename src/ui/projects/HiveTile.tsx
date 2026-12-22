@@ -1,12 +1,12 @@
 // The Hive's card circle: a click opens the app; the dot on its top left is green when it is running, gray when it is not.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 
 type Hive = NonNullable<Awaited<ReturnType<typeof api.hiveStatus>>>;
 
 const when = (iso: string): string => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export function HiveAvatar({ text, toast }: { text: string; toast: (m: string) => void }) {
+export function HiveAvatar({ icon, toast }: { icon: ReactNode; toast: (m: string) => void }) {
   const [s, setS] = useState<Hive | null>(null);
   useEffect(() => {
     let live = true;
@@ -15,7 +15,7 @@ export function HiveAvatar({ text, toast }: { text: string; toast: (m: string) =
     const t = window.setInterval(read, 15_000);
     return () => { live = false; window.clearInterval(t); };
   }, []);
-  if (!s) return <div className="pcard-ic">{text}</div>;   // not available here (web view)
+  if (!s) return <div className="pcard-ic">{icon}</div>;   // not available here (web view)
   const open = async () => {
     const r = await api.hiveLaunch().catch(() => null);
     toast(r && r.ok ? 'Opening The Hive' : r?.error || 'The Hive could not be started');
@@ -25,7 +25,7 @@ export function HiveAvatar({ text, toast }: { text: string; toast: (m: string) =
   return (
     <button type="button" className="pcard-ic hive-ic" title={tip} aria-label={tip}
       onClick={(e) => { e.stopPropagation(); void open(); }} onKeyDown={(e) => e.stopPropagation()}>
-      {text}
+      {icon}
       <span className={`hive-dot${s.running ? ' on' : ''}`} aria-hidden="true" />
     </button>
   );

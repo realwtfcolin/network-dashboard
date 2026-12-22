@@ -106,7 +106,7 @@ export function Overview() {
         <LiveChart r={rangeKey === 'five' ? f : w} rangeKey={rangeKey} onRange={setRangeKey} names={view.names} colorOf={colorOf}
           hidden={hidden} onToggle={toggle} now={now} last={view.last} reduce={reduce} />
         <div className="ov-right">
-          <RoundBars rounds={view.rounds} avg={view.avg} colorOf={colorOf} reduce={reduce} />
+          <RoundBars rounds={view.rounds}colorOf={colorOf} reduce={reduce} />
           <TokenCard colorOf={colorOf} />
         </div>
       </div>

@@ -6,27 +6,56 @@ import { api } from '../api';
 import { CardShell } from './CardShell';
 import { VAULT_COLOR } from '../tokens';
 import { onQueueChange } from './queueLive';
+import { Check, Minus, X } from 'lucide-react';
+import { Modal } from '../components/Modal';
+import { BlockerRow } from '../blockers/BlockerRow';
+import { useBlockers } from '../blockers/useBlockers';
+import { TimePicker } from './TimePicker';
 
-/** V1.5.98: the "Next run" value; click it to pick the start time. Saved on Enter or when the field is left; Escape cancels. */
+/** V1.5.98 / V1.5.111: the "Next run" value; click it to pick the start time. */
 function NextRun({ text, startMin, title, onSave }: { text: string; startMin: number; title: string; onSave: (m: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const hhmm = `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(2, '0')}`;
-  const commit = () => {
-    const m = /^(\d\d):(\d\d)/.exec(draft || '');
-    setDraft(null);
-    if (m && draft !== hhmm) onSave(Number(m[1]) * 60 + Number(m[2]));
-  };
-  if (draft === null) {
-    return <button type="button" className="pcard-time" title={`${title}. Click to change the time.`} onClick={(e) => { e.stopPropagation(); setDraft(hhmm); }}>{text}</button>;
-  }
+  const [open, setOpen] = useState(false);
   return (
-    <input type="time" className="pcard-time" aria-label="Start time of the nightly check" autoFocus value={draft}
-      onClick={(e) => e.stopPropagation()} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
-      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') commit(); if (e.key === 'Escape') setDraft(null); }} />
+    <>
+      <button type="button" className="pcard-time" title={`${title}. Click to change the time.`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} onKeyDown={(e) => e.stopPropagation()}>{text}</button>
+      <TimePicker open={open} startMin={startMin} onSave={onSave} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
-interface View { startMin: number; ok?: boolean; qa?: string; on: boolean; head: string; last: string; next: string; runDisabled: boolean; runTitle: string }
+interface Step { id: string; title: string; state: 'passed' | 'failed' | 'not run'; why: string }
+const MARK = { passed: { Icon: Check, word: 'passed' }, failed: { Icon: X, word: 'failed' }, 'not run': { Icon: Minus, word: 'not run' } };
+
+/** V1.5.111: the five steps of the latest run. A click on an X opens that failure (its Inbox item's actions). */
+function RecentChecks({ date, steps }: { date: string; steps: Step[] }) {
+  const [openId, setOpenId] = useState('');
+  const { rows } = useBlockers(`${date}|${steps.map((s) => s.state).join()}`);
+  const step = steps.find((s) => s.id === openId), bk = rows.find((b) => b.kind === 'vault-check' && b.step === openId);
+  return (
+    <div className="vc-checks" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <h4>Recent checks{date ? ` · ${date}` : ''}</h4>
+      <ul>
+        {steps.map((s) => {
+          const { Icon, word } = MARK[s.state];
+          return (
+            <li key={s.id}>
+              {s.state === 'failed'
+                ? <button type="button" className="vc-x" aria-label={`${s.title} failed. Open`} title={s.why} onClick={() => setOpenId(s.id)}><Icon size={14} aria-hidden="true" /></button>
+                : <Icon size={14} className={s.state === 'passed' ? 'vc-ok' : 'vc-none'} role="img" aria-label={word} />}
+              <span>{s.title}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <Modal open={!!step} onClose={() => setOpenId('')} title={step ? `${step.title} failed` : ''} width={480}>
+        <p>{step?.why}</p>
+        {bk && <BlockerRow b={bk} layout="wide" onDone={() => setOpenId('')} />}
+      </Modal>
+    </div>
+  );
+}
+
+interface View { skip?: string;checks?: { date: string; steps: Step[] }; startMin: number; ok?: boolean; qa?: string; on: boolean; head: string; last: string; next: string; runDisabled: boolean; runTitle: string }
 export interface RoleInfo { canRun: boolean; why: string; waiting?: number }
 
 /** `tick` changes whenever the vault data reloads, so the card follows the schedule live. `running` = this check is the run going now. */
@@ -43,12 +72,15 @@ export function VaultCheckLine({ tick, index, reduce, running, selected, onSelec
   if (!v) return null;
   const save = async (m: number) => { try { await api.vaultCheckSetTime(m); } finally { await load(); } };
   return (
-    <CardShell title="Vault check" ic="VC" status={running ? 'Running' : v.on ? 'Idle' : 'Off'} statusKind={running ? 'running' : v.on ? 'idle' : 'paused'}
+    <CardShell title="Vault check" status={running ? 'Running' : v.on ? 'Idle' : 'Off'} statusKind={running ? 'running' : v.on ? 'idle' : 'paused'}
       index={index} reduce={reduce} accent={VAULT_COLOR} selected={selected} running={running} showUsage={false} onSelect={onSelect}
       pick="Pick the Vault check as the run dock's target"
       rows={[
         { label: 'Next run', value: <NextRun text={v.next.replace(/^Next: /, '')} startMin={v.startMin} title={v.head} onSave={(m) => { void save(m); }} /> },
+        ...(v.skip ? [{ label: 'Last night', value: v.skip, title: v.skip }] : []),
         ...(v.qa ? [{ label: 'App check', value: v.qa, title: 'The nightly app check (QA Reviewer, then Debugger): ' + v.qa }] : []),
-      ]} />
+      ]}>
+      {v.checks && <RecentChecks date={v.checks.date} steps={v.checks.steps} />}
+    </CardShell>
   );
 }
