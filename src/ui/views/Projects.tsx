@@ -14,6 +14,7 @@ import { SplitButton } from '../fanout/SplitButton';
 import { NEUTRAL_COLOR, VAULT_COLOR, DEBUGGER_COLOR, projectColor } from '../tokens';
 import { useGate, useLive } from '../graph/useLive';
 import { useUsage } from '../usage/hooks';
+import { CardUsage } from '../projects/CardShell';
 import { StatusIcon } from '../overview/StatusIcon';
 import { useSelection } from '../selection';
 import { initials } from '../overview/model';
@@ -30,6 +31,7 @@ import { GeneralCurrentTask } from '../projects/CurrentTask';
 import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useActiveRole, type RoleTarget } from '../projects/taskRole';
 import { useActivity } from '../runprogress';
 import stepsMod from '../../core/runsteps.js';
+import { HiveAvatar } from '../projects/HiveTile';
 import { DebuggerCard } from '../projects/DebuggerCard';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { blockFor, useBlockers } from '../blockers/useBlockers';
@@ -131,7 +133,7 @@ export function Projects() {
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
         <div className="pcard-hd">
-          <div className="pcard-ic">{initials(p.name)}</div>
+          {p.name === 'The Hive' ? <HiveAvatar text={initials(p.name)} toast={setToast} /> : <div className="pcard-ic">{initials(p.name)}</div>}
           <div className="min-w-0 pcard-tt">
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>
@@ -145,11 +147,11 @@ export function Projects() {
             : <><dt>Current round</dt><dd title={roundLine(p)}>{roundLine(p)}</dd></>}
           {!p.general && <><dt>Latest report</dt><dd title={rep ? rep.label : undefined}>{rep ? (
             <span className="pcard-rep" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-              {rep.title && <span className="pcard-rw">{rep.title}</span>}
+              {rep.title && <span className="pcard-rw" title={rep.title}>{rep.title}</span>}
               {rep.round && <b className="pcard-rn">{rep.round}</b>}
               {!mk && <StatusIcon kind={rep.kind} label={rep.label} reduce={reduce} />}
               {attn && <i className={`pcard-dot ${rep.kind}`} aria-hidden="true" />}
-              {mk && <span className={`pcard-done ${mk.how}`} title={`${markLabel(mk)}: this report no longer needs you`}><Check size={13} strokeWidth={2.6} aria-hidden="true" />{markLabel(mk)}</span>}
+              {mk && <span className={`pcard-done ${mk.how}`} role="img" aria-label={markLabel(mk)} title={`${markLabel(mk)}: this report no longer needs you`}><Check size={13} strokeWidth={2.6} aria-hidden="true" /></span>}
               <button type="button" data-qa="safe" className={`pcard-open ${mk ? 'done' : rep.kind}`} disabled={!rep.file}
                 title={!mk && (rep.kind === 'needs' || rep.kind === 'fail') ? 'This report needs you: open it' : 'Open the latest report'}
                 aria-label={`Open the latest report of ${p.name}${!mk && (rep.kind === 'needs' || rep.kind === 'fail') ? ' (needs you)' : ''}`}
@@ -202,6 +204,7 @@ export function Projects() {
   }
 
   return (
+    <CardUsage.Provider value={usage}>
     <div className="pj-view">
       <div className="pj-scroll">
         {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
@@ -214,14 +217,14 @@ export function Projects() {
             </div>
         </Section>
         {taskCards.length > 0 && (
-          <Section id="tasks" title="Tasks" count={taskCards.length} reduce={reduce} names={[...taskCards.map((p) => p.name), VAULT_CARD, DEBUG_CARD]}>
+          <Section id="tasks" title="Tasks" count={taskCards.length * 3} reduce={reduce} names={[...taskCards.map((p) => p.name), VAULT_CARD, DEBUG_CARD]}>
             <div className="pj-grid">
               {taskCards.map((p, i) => renderCard(p, i))}
               {/* V1.5.58: the Nightly vault check and the Debugger are their own cards next to General tasks (same shell, no GitHub row) */}
               {taskCards.map((p, i) => (
                 <Fragment key={'aux-' + p.name}>
                   <VaultCheckLine tick={`${p.running ? 1 : 0}|${JSON.stringify((p as { vaultCheck?: unknown }).vaultCheck ?? null)}`} index={taskCards.length + i} reduce={reduce}
-                    running={vaultRunning} selected={selected === VAULT_CARD} onSelect={() => setSelected(VAULT_CARD)} onInfo={setVaultInfo} busy={gtRunning} toast={setToast} />
+                    running={vaultRunning} selected={selected === VAULT_CARD} onSelect={() => setSelected(VAULT_CARD)} onInfo={setVaultInfo} />
                   <DebuggerCard tick={`${p.running ? 1 : 0}|${(data?.handoffs || []).length}|${((p as { tasks?: unknown[] }).tasks || []).length}`} toast={setToast} index={taskCards.length + i + 1} reduce={reduce}
                     running={debugRunning} selected={selected === DEBUG_CARD} onSelect={() => setSelected(DEBUG_CARD)} onInfo={setDebugInfo} busy={gtRunning} />
                 </Fragment>
@@ -252,5 +255,6 @@ export function Projects() {
       {confirmEl}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    </CardUsage.Provider>
   );
 }

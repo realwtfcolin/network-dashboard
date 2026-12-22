@@ -4,6 +4,7 @@
 // ("Parked item needs you (round)", hop n/2) that only Colin can finish. "Open" is HQueue.open (no second rule); a Colin line
 // is the same rule minus the addressed-to-a-role test. Identical rows collapse into one row with a count (HQueue.groupDupes).
 const HQ = require('./hqueue');
+const I = require('./installcmd');
 const one = (s) => String(s || '').replace(/[\r\n\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
 const isColinLine = (h) => !!(h && h.status === 'open' && !HQ.closedText(h) && one(h.summary || h.text) && (h.needsColin || /^colin$/i.test(one(h.to))) && (HQ.hopInfo(h) || /^debugger$/i.test(one(h.from))));
 const isDebugLine = (h) => HQ.open(h) && (/^debugger$/i.test(one(h.to)) || (/^debugger$/i.test(one(h.from)) && !!HQ.hopInfo(h)));   // V1.5.80: the Debugger's own hop 2/2 follow-ups are debugging tasks too
@@ -63,7 +64,7 @@ function taskFor(row, handoffs, tasksText) {
 function blockerTask(b, tasksText) {
   if (!b) return null;
   const key = HQ.keyOf({ from: 'blocker', to: 'Debugger', text: b.id });
-  const text = `Fix a blocker for ${b.project || 'a project'}${b.round ? ` (${b.round})` : ''}: ${b.why}.${b.file ? ` File: ${b.file}.` : ''} Context: ${one(b.reasonText).slice(0, 260) || 'none given'} [bk ${key}]`;
+  const text = `Fix a blocker for ${b.project || 'a project'}${b.round ? ` (${b.round})` : ''}: ${b.why}.${b.file ? ` File: ${b.file}.` : ''} Context: ${one(b.reasonText).slice(0, 260) || 'none given'}${b.needsInstall && !(b.installs || []).length ? ` ${I.ASK.replace('<round>', b.round || '')}` : ''} [bk ${key}]`;
   return { role: 'Debugger', key, text, queued: String(tasksText || '').includes(`[bk ${key}]`) };
 }
 

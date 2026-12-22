@@ -1,8 +1,8 @@
 // V1.3.20: the GitHub controls of a project card (same as the old dashboard's card row, src/renderer/ghrow.js):
-// "N commits not on GitHub", "N uncommitted files", Open on GitHub, Refresh, Push, Commit, Open in Claude Code.
+// "N commits not on GitHub", "N uncommitted files", Open on GitHub, Refresh, Push, Commit, Open in Claude Code, Open in terminal.
 // Local window only: nothing here exists in the web transport (git and opening apps never cross, see Browser Mode Plan).
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUp, Check, Code2, ExternalLink, GitBranch, GitCommitHorizontal, Link2, RefreshCw, X } from 'lucide-react';
+import { ArrowUp, Check, Code2, ExternalLink, GitBranch, GitCommitHorizontal, Link2, RefreshCw, SquareTerminal, X } from 'lucide-react';
 import { api, isRemote } from '../api';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
@@ -108,6 +108,10 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
     try { const r = (await api.openProjectClaude(dir)) as Res | null; if (!r || !r.ok) toast((r && r.error) || 'Could not open Claude Code'); } catch { toast('Could not open Claude Code'); }
   }
 
+  async function openTerminal() {
+    try { const r = (await api.openProjectTerminal(dir)) as Res | null; if (!r || !r.ok) toast((r && r.error) || 'Could not open a terminal'); } catch { toast('Could not open a terminal'); }
+  }
+
   const aheadLv = level(ahead, limits.aheadRed), chLv = level(changed, limits.changedRed);
   const icon = (label: string, el: ReactNode, onClick: () => void, disabled = false, title = label) => (
     <button type="button" className="gh-ic" aria-label={label} title={title} disabled={disabled} onClick={(e) => { stop(e); onClick(); }}>{el}</button>
@@ -140,6 +144,7 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
               busy ? 'A round is running. Wait for the run to finish' : !changed ? 'Nothing to commit' : `Commit ${plural(changed, 'file')} (local only, not pushed)`)}
             <i className="gh-div" />
             {icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude())}
+            {icon('Open in terminal', <SquareTerminal size={14} />, () => void openTerminal())}
           </div>
         </>
       ) : (
@@ -164,6 +169,7 @@ export function GitRow({ p, busy, limits, toast, reload, confirm }: Props) {
             {icon('Commit changes', <GitCommitHorizontal size={14} />, () => {}, true, why)}
             <i className="gh-div" />
             {icon('Open in Claude Code', <Code2 size={14} />, () => void openClaude())}
+            {icon('Open in terminal', <SquareTerminal size={14} />, () => void openTerminal())}
           </div>
         </>
       )}

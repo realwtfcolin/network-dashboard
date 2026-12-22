@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('api', {
   openFolder: (dir) => ipcRenderer.invoke('open:folder', dir),
   setupFix: (name) => ipcRenderer.invoke('setup:fix', name),
   openProjectClaude: (dir) => ipcRenderer.invoke('project:openClaude', dir),
+  openProjectTerminal: (dir) => ipcRenderer.invoke('project:openTerminal', dir),
   openClaude: (opts) => ipcRenderer.invoke('setup:openClaude', opts),
   copyPrompt: () => ipcRenderer.invoke('setup:copyPrompt'),
   cleanReports: (yes) => ipcRenderer.invoke('vault:cleanReports', yes === true),
@@ -51,10 +52,13 @@ contextBridge.exposeInMainWorld('api', {
   taskAdd: (text, role) => ipcRenderer.invoke('task:add', text, role),
   vaultCheckView: () => ipcRenderer.invoke('vaultcheck:view'),
   vaultCheckQueue: () => ipcRenderer.invoke('vaultcheck:queue'),
+  vaultCheckSetTime: (startMin) => ipcRenderer.invoke('vaultcheck:settime', Number(startMin)),
   debugCardList: () => ipcRenderer.invoke('debugcard:list'),
   debugCardStart: (id) => ipcRenderer.invoke('debugcard:start', id),
+  installRun: (project, round, command) => ipcRenderer.invoke('install:run', String(project), String(round), String(command)),
+  installStatus: (project, round) => ipcRenderer.invoke('install:status', String(project), String(round)),
   requeueCheck: (name) => ipcRenderer.invoke('requeue:check', String(name)),
-  requeueRound: (name, round) => ipcRenderer.invoke('requeue:round', String(name), String(round)),
+  requeueRound: (name, round, allow) => ipcRenderer.invoke('requeue:round', String(name), String(round), Array.isArray(allow) ? allow.map(String) : []),
   requeueTask: (id) => ipcRenderer.invoke('requeue:task', String(id)),
   blockersList: () => ipcRenderer.invoke('blockers:list'),   // V1.5.60
   blockersResolve: (id, confirmed) => ipcRenderer.invoke('blockers:resolve', id, confirmed),
@@ -77,7 +81,10 @@ contextBridge.exposeInMainWorld('api', {
   overviewUpdates: () => ipcRenderer.invoke('overview:updates'),                 // V1.3.5: finished-round notices
   clearUpdate: (key) => ipcRenderer.invoke('overview:clearUpdate', String(key)),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  hiveStatus: () => ipcRenderer.invoke('hive:status'),   // The Hive tile
+  hiveLaunch: () => ipcRenderer.invoke('hive:launch'),
   appStatus: () => ipcRenderer.invoke('app:status'),   // V1.5.76
+  restartApp: () => ipcRenderer.invoke('app:restart'),
   reloadWindow: () => ipcRenderer.invoke('window:reload'),
   onRefreshKey: (cb) => { ipcRenderer.on('window:refreshKey', () => cb()); },
   onFullscreenChanged: (cb) => { ipcRenderer.on('window:fullscreenChanged', (_e, on) => cb(!!on)); },

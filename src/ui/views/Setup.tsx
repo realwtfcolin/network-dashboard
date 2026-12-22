@@ -18,11 +18,16 @@ export function Setup() {
     );
   }
   return (
-    <div className="flex max-w-[760px] flex-col gap-4">
-      <SetupChecks />
-      <SoundSetup />
-      <RemotePanel />
-      <DeviceHelp />
+    // V1.5.97: two columns on a wide window, so Remote access sits beside the startup checks; one column when narrow.
+    <div className="grid max-w-[1400px] grid-cols-1 items-start gap-4 min-[1000px]:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-4">
+        <SetupChecks />
+        <SoundSetup />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <RemotePanel />
+        <DeviceHelp />
+      </div>
     </div>
   );
 }

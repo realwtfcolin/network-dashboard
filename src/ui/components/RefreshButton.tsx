@@ -28,7 +28,7 @@ export function RefreshButton() {
       <span className={`refresh-note ${s.phase === 'done' ? 'on' : ''} ${s.phase === 'error' ? 'err' : ''}`} role="status" aria-live="polite">
         {s.phase === 'done' ? s.note || 'Updated just now' : s.phase === 'error' ? s.error : ''}
       </span>
-      {restart && <span className="refresh-restart" role="status" title="The app's own code changed since it started. Close and open the Network Dashboard once to use it; Refresh cannot load that part.">Restart to update</span>}
+      {restart && <button type="button" className="refresh-restart" title="The app's own code changed since it started. Click to close and reopen the Network Dashboard." onClick={() => { void api.restartApp(); }}>Restart to update</button>}
       <button type="button" className={`nav-btn refresh-btn ${busy ? 'spin' : ''}`} style={{ width: 34, height: 34 }} data-tip={tip} title={tip} aria-label="Refresh" disabled={busy} aria-busy={busy}
         onClick={() => { void refreshAll(); }}>
         <span className="relative z-[1]"><RefreshCw size={17} strokeWidth={1.7} /></span>

@@ -73,7 +73,7 @@ export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onTogg
         <span className="flex-1" />
         {names.map((n) => (
           <Chip key={n} color={colorOf(n)} onClick={() => onToggle(n)} className={hidden.has(n) ? 'ov-off' : ''}
-            title={`${hidden.has(n) ? 'Show' : 'Hide'} ${n}${n === OTHER ? ' (tasks, chats and lines with no project; with the projects it adds up to the total)' : ''}`}>{n}</Chip>
+            title={`${hidden.has(n) ? 'Show' : 'Hide'} ${n}${n === OTHER ? ' (chats and lines with no project; with the other entries it adds up to the total)' : ''}`}>{n}</Chip>
         ))}
       </div>
       <div className="ov-stats">

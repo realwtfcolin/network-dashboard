@@ -122,6 +122,16 @@ function register(getWin, getVault) {
     return { ok: true };
   }));
 
+  // V1.5.95: a plain visible terminal in a project folder (no command is run). Same folder rules as project:openClaude.
+  ipcMain.handle('project:openTerminal', (_e, dir) => safe(() => {
+    const d = projectDir(dir).dir;
+    if (/["&|<>^%!\r\n]/.test(d)) throw new Error('The project folder name has a character that cannot be passed to a terminal safely.');
+    const child = spawn('cmd.exe', ['/c', 'start', 'Terminal', '/D', d, 'powershell', '-NoExit'], { shell: false, detached: true, stdio: 'ignore', windowsHide: false }); // visible-window: opens a terminal on purpose
+    child.on('error', () => {});
+    child.unref();
+    return { ok: true };
+  }));
+
   // V1.2.62-3: "Clean old reports" button. Runs the one allowed delete script from the vault root (dry run unless yes === true).
   ipcMain.handle('vault:cleanReports', (_e, yes) => new Promise((resolve) => {
     const vault = getVault();

@@ -43,6 +43,8 @@ button.dbc-n:hover { background: rgba(255,255,255,.18); }
 .pcard-st.st-running { color: var(--c); }
 .pcard dl { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; align-items: center; }
 .pcard dt { color: var(--faint); }
+.pcard-time { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+input.pcard-time { cursor: text; text-decoration: none; color-scheme: dark; }
 .pcard dd { text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px; margin: -8px; }
 .pcard-bar { position: relative; margin-top: 14px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: visible; }
 .pcard-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .6s ease; }
@@ -167,10 +169,10 @@ body.reduce .gh-spin { animation: none; }
 
 /* V1.5.23: Latest report row: round number, status icon and word, an Open button (filled when it needs you). Plain 1px and 2px rings only. */
 .pcard dd:has(.pcard-rep) { padding: 4px 8px; margin: -4px -8px; overflow: visible; }
-.pcard-rep { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; min-width: 0; }
+.pcard-rep { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px 8px; min-width: 0; }
 .pcard dt:has(+ dd .pcard-rep) { white-space: nowrap; }
 .pcard-rn { font-weight: 600; font-size: 12px; color: var(--text); white-space: nowrap; }
-.pcard-rw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pcard-rw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .pcard-open { flex: none; font: inherit; font-size: 12px; font-weight: 600; line-height: 1; padding: 6px 12px; border-radius: 999px; cursor: pointer;
   background: transparent; color: var(--text); border: var(--bw) solid rgba(255, 255, 255, .4); transition: background .15s, border-color .15s; }
 .pcard-open:hover { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .5); }
@@ -240,3 +242,9 @@ body.reduce .gh-spin { animation: none; }
 .pcard-aux .pcard-hd { padding-right: 0; }
 /* V1.5.77: owner role chips in the queue list */
 .pq-role, .qt-role { font-style: normal; font-size: 10px; padding: 0 6px; border-radius: 8px; border: var(--bw-hair) solid currentColor; opacity: .8; white-space: nowrap; margin-left: 4px; }
+
+/* The Hive app tile on its project card */
+.hive-ic { position: relative; padding: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.hive-ic:hover { background: rgba(255,255,255,.14); }
+.hive-dot { position: absolute; top: 0; left: 0; width: 11px; height: 11px; border-radius: 50%; background: #7d828c; border: 2px solid #0e1117; }
+.hive-dot.on { background: #3ecf5f; }

@@ -11,6 +11,7 @@ import type { ComponentType } from 'react';
 import { api, isRemote, type QueueInfo, type QueueParked, type QueueRow, type QueueStatus, type Requeue } from '../api';
 import { Modal } from '../components/Modal';
 import { goTo } from '../nav';
+import { InstallButton } from '../blockers/InstallButton';
 import { chipsOf, handedOn, handedTip } from './queueOwner';
 
 const STATUS: Record<QueueStatus, { label: string; Icon: ComponentType<LucideProps> }> = {
@@ -44,7 +45,7 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
     if (!dnd) return;
     setWorking(true);
     try {
-      const r = await api.requeueRound(name, id);
+      const r = await api.requeueRound(name, id, parkedInfo[id]?.allow);
       dnd.toast(r && r.ok ? `${id} is back in the queue` : `Nothing changed: ${(r && !r.ok && r.error) || 'not available here'}`);
       setAskQ(null); dnd.reload(); dnd.after?.();
     } catch (e) { dnd.toast(`Nothing changed: ${(e as Error).message}`); } finally { setWorking(false); }
@@ -52,7 +53,19 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
   const requeueButton = (id: string) => {
     const q = parkedInfo[id];
     if (!q || !dnd || isRemote) return null;
-    return <button type="button" className="btn pq-btn qt-requeue" disabled={working || !!q.why || dnd.busy} title={q.why || 'Take the parked mark off so the next run takes it again'} onClick={() => setAskQ(id)}><RotateCcw size={12} aria-hidden="true" />Re-queue</button>;
+    return <button type="button" className="btn pq-btn qt-requeue" disabled={working || !!q.why || dnd.busy} title={q.why || 'Put this round back in the queue'} onClick={() => setAskQ(id)}><RotateCcw size={12} aria-hidden="true" />{q.allow?.length ? 'Allow and re-queue' : 'Re-queue'}</button>;
+  };
+  const installButtons = (id: string) => {
+    const q = parkedInfo[id];
+    if (!q || !dnd || isRemote) return null;
+    return <>
+      {(q.installs || []).map((c) => <InstallButton key={c.command} project={name} round={id} cmd={c} className="btn pq-btn qt-requeue" onDone={() => { dnd.reload(); dnd.after?.(); }} />)}
+      {!!q.askInstall && <button type="button" className="btn pq-btn qt-requeue" disabled={working} title="The Debugger names the exact command, then an Install button appears here" onClick={() => void askDebugger(q.askInstall!)}>Ask Debugger for the command</button>}
+    </>;
+  };
+  const askDebugger = async (blocker: string) => {
+    const r = (await api.blockersDebug(blocker).catch((e: Error) => ({ ok: false, error: e.message }))) as { ok?: boolean; error?: string } | null;
+    dnd?.toast(r && r.ok ? 'Queued for the Debugger (General tasks)' : `Nothing changed: ${(r && r.error) || 'not available here'}`);
   };
   const list = useRef<HTMLOListElement>(null);
   const press = useRef<{ id: string; y: number; pid: number; on: boolean } | null>(null);
@@ -179,7 +192,7 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
                 <div className="qt-meta">
                   {r.priority && <span>Priority {r.priority}</span>}
                   <span>{r.open} open of {total} item{total === 1 ? '' : 's'}</span>
-                  {requeueButton(r.id)}
+                  {installButtons(r.id)}{requeueButton(r.id)}
                 </div>
                 {parkedInfo[r.id] && <div className="qt-why">Has parked items: {parkedInfo[r.id].why || parkedInfo[r.id].reason}</div>}
               </div>
@@ -191,7 +204,7 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
       {parked.length > 0 && (
         <section className="qt-parked" aria-label="Parked rounds">
           <h4>Parked <span>{parked.length}</span></h4>
-          <p className="qt-hint">Waiting on a blocker. Once it is gone, Re-queue puts the round at the bottom of the list above. Permissions are answered in the Inbox (Allow / Decline).</p>
+          <p className="qt-hint">Waiting on a blocker. Once it is gone, Re-queue puts the round at the bottom of the list above and clears its Inbox message. The X removes the round.</p>
           <ol className="qt-line">
             {parked.map((r) => (
               <li key={r.id} className="qt-item st-parked">
@@ -199,7 +212,7 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
                 <div className="qt-body">
                   <div className="qt-top"><b>{r.id}</b><span className="qt-title">{r.title || 'Untitled round'}</span><span className="qt-chip"><Pause size={12} aria-hidden />Parked</span>{removeButton(r.id, true)}</div>
                   {r.reason && <div className="qt-sum" title={r.reason}>{r.reason}</div>}
-                  <div className="qt-meta"><span>{r.parked} parked item{r.parked === 1 ? '' : 's'}</span>{requeueButton(r.id)}<button type="button" className="qt-link" onClick={() => goTo('Inbox')}>Open the Inbox</button></div>
+                  <div className="qt-meta"><span>{r.parked} parked item{r.parked === 1 ? '' : 's'}</span>{installButtons(r.id)}{requeueButton(r.id)}{parkedInfo[r.id]?.inbox && <button type="button" className="qt-link" onClick={() => goTo('Inbox')}>Open the Inbox</button>}</div>
                   {parkedInfo[r.id]?.why && <div className="qt-why" role="status">{parkedInfo[r.id].why}</div>}
                 </div>
               </li>
@@ -210,10 +223,11 @@ export function QueueTimeline({ name, color, info, rows, parked = [], dnd }: { n
       <Modal open={!!askQ} onClose={() => setAskQ(null)} title={`Re-queue ${askQ || ''}?`} width={460}>
         {askQ && <>
           <p className="g-muted">It was parked because: {parkedInfo[askQ]?.reason || 'no reason was written'}</p>
-          <p className="g-muted">Re-queue it only if that is fixed. Its parked marks come off in TWEAKS.md; nothing runs now.</p>
+          {!!parkedInfo[askQ]?.allow?.length && <p className="g-muted">This adds only these exact commands to what the Builder may run for {name}: <code>{parkedInfo[askQ]!.allow!.join(', ')}</code></p>}
+          <p className="g-muted">Re-queue it only if the reason is fixed. It goes back in the queue at the bottom of the active list (and takes the next free version if later rounds have passed it); nothing runs now.</p>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => setAskQ(null)}>Cancel</button>
-            <button type="button" className="btn pq-btn" disabled={working} onClick={() => void requeue(askQ)}>Re-queue</button>
+            <button type="button" className="btn pq-btn" disabled={working} onClick={() => void requeue(askQ)}>{parkedInfo[askQ]?.allow?.length ? 'Allow and re-queue' : 'Re-queue'}</button>
           </div>
         </>}
       </Modal>

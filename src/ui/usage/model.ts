@@ -3,6 +3,7 @@
 // project of the round named on that log line (lines without a known round go to "Other").
 import type { UsageOverview, UsagePoint } from '../api';
 import { NOT_ASSIGNED, UNCLEAR, windowIds } from './windows';
+import { TASK_IDS } from './categories';
 
 /** Rises with no known project (V1.5.17: was "Other"). */
 export const OTHER = NOT_ASSIGNED;
@@ -73,10 +74,11 @@ export function roundBars(points: UsagePoint[], projOf: (label: string, p?: Usag
   const by = new Map<string, RoundBar>();
   const ids = windowIds(points, reset);
   points.forEach((p, i) => {
-    if (!p.label) return;
+    const id = p.label || TASK_IDS[p.project || ''];
+    if (!id) return;
     const d = Math.max(0, i === 0 || ids[i] !== ids[i - 1] ? p.five : p.five - points[i - 1].five);
-    const proj = projOf(p.label, p), key = `${p.label}|${proj}`;
-    const r = by.get(key) || { id: p.label, project: proj, pct: 0, t: p.t };
+    const proj = projOf(p.label, p), key = `${id}|${proj}`;
+    const r = by.get(key) || { id, project: proj, pct: 0, t: p.t };
     r.pct += d; r.t = p.t;
     by.set(key, r);
   });
@@ -100,7 +102,7 @@ export function buildView(res: UsageOverview, now: number, liveProject: string |
   const week = range(all, 'weekly', WEEK, lv?.weekResets ?? res.resets.week, now);
   const used = new Set<string>([...five.pts, ...week.pts].flatMap((p) => Object.keys(p.parts)));
   const rest = (res.projects || []).filter((n) => !FIRST.includes(n)).sort();
-  const names = [...FIRST.filter((n) => (res.projects || []).includes(n) || used.has(n)), ...rest, ...(used.has(UNCLEAR) ? [UNCLEAR] : []), ...(used.has(OTHER) ? [OTHER] : [])];
+  const names = [...FIRST.filter((n) => (res.projects || []).includes(n) || used.has(n)), ...rest, ...Object.keys(TASK_IDS).filter((n) => used.has(n)), ...(used.has(UNCLEAR) ? [UNCLEAR] : []), ...(used.has(OTHER) ? [OTHER] : [])];
   const { rounds, avg } = roundBars(log, projOf, 8, lv?.fiveResets ?? res.resets.five);
   const l = all.length ? all[all.length - 1] : null;
   return { empty: !all.length, names, five, week, rounds, avg, last: l ? { at: l.t, est: l.est, live: l.live } : null };

@@ -38,6 +38,8 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
   const copy = () => { if (!it?.command) return; void navigator.clipboard.writeText(it.command).then(() => setMsg({ text: `Copied: ${it.command}`, err: false }), () => setMsg({ text: 'Could not copy.', err: true })); };
   const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
   const blk = blockerForItem(blockers, it);
+  // a parked or permission item is answered only by its own buttons above: Approve, Decline or Mark done would hide it and leave the round parked
+  const byBlocker = blk?.kind === 'parked' || blk?.kind === 'permission';
   const when = row.snap.time ? new Date(row.snap.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
   return (
@@ -60,7 +62,7 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
           <p className="ib-p">{it.happened}</p>
           <h3 className="ib-h3">What I need from you</h3>
           <p className="ib-p">{it.need}</p>
-          {x && <textarea className="ib-note" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the Project Manager (max 200 characters)" />}
+          {x && !byBlocker && <textarea className="ib-note" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the Project Manager (max 200 characters)" />}
           {msg && <div className={`ib-msg${msg.err ? ' err' : ''}`} role="status">{msg.text}</div>}
           <details className="ib-details">
             <summary>Details</summary>
@@ -72,10 +74,10 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
       </div>
       {it && (
         <div className="ib-actions">
-          {x && blk?.kind !== 'parked' && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
-          {x && blk?.kind !== 'parked' && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
+          {x && !byBlocker && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
+          {x && !byBlocker && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
           <button type="button" className="btn" disabled={!it.command} title={it.command ? `Copy: ${it.command}` : 'No command to copy'} onClick={copy}><ClipboardCopy size={15} />Do it</button>
-          <button type="button" className="btn" onClick={() => onDone(row.key)}><Archive size={15} />Mark done</button>
+          {!byBlocker && <button type="button" className="btn" onClick={() => onDone(row.key)}><Archive size={15} />Mark done</button>}
           {it.project && <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}
         </div>
       )}

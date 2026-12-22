@@ -33,7 +33,7 @@ export function RoundBars({ rounds, avg, colorOf, reduce }: Props) {
               );
             })}
           </div>
-          <div className="ov-blab">{rounds.map((r) => <span key={r.id} title={r.id}>{short(r.id)}</span>)}</div>
+          <div className="ov-blab">{rounds.map((r) => <span key={`${r.id}|${r.project}`} title={r.id}>{short(r.id)}</span>)}</div>
         </>
       )}
     </div>

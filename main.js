@@ -258,10 +258,11 @@ function currentVault() {
 require('./src/main-run').register(() => win, currentVault);
 require('./src/main-reattach').register(() => win, currentVault);
 require('./src/main-setup').register(() => win, currentVault);
-require('./src/main-tasks').register(() => win, currentVault, readSettings);
+require('./src/main-tasks').register(() => win, currentVault, readSettings, (fn) => settings().update(fn));
 require('./src/main-runlog').register(() => win, currentVault);
 require('./src/main-usage').register(() => win, currentVault);
 mainWindow.register(() => win);   // V1.3.4
+require('./src/main-hive').register(currentVault);   // The Hive tile: heartbeat and launch button (local window only)
 require('./src/main-appstatus').register(() => win, __dirname);   // V1.5.76: newest UI build id, "restart to update", whole-window reload
 require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);
@@ -275,6 +276,7 @@ require('./src/main-brain').register(currentVault, notifyChanged);   // V1.3.14:
 require('./src/main-overview').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.5: Overview Updates
 require('./src/main-blockers').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) }, notifyChanged);   // V1.5.60: needs-Colin actions (local window only)
 require('./src/main-safecmd').register(currentVault);   // V1.5.76: Allow runs the one safe command (five exact shapes; local window only)
+require('./src/main-install').register(currentVault);   // the Install button (two install shapes; local window only)
 require('./src/main-handled').register({ read: readSettings, update: (fn) => settings().update(fn) }, notifyChanged);   // V1.5.67: the one handled/read state (local window only)
 remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
 if (!UI_CHECK) require('./src/main-uichecknightly').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.17: nightly UI check

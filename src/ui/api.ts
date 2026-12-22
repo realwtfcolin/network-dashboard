@@ -33,7 +33,10 @@ export interface RunLogEntry { date: string; stamp: string; version: string; res
 export type QueueStatus = 'queued' | 'next' | 'later' | 'parked' | 'needs-colin';
 /** V1.5.12-6: with `full`, each row also carries summary, priority, itemsTotal and status (src/core/queuedetail.js). */
 export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus; builder?: number; owners?: string[]; otherIds?: string[] }
-export interface Requeue { why: string; reason: string }
+export interface InstallCmd { command: string; show: string; kind: 'npm' | 'winget' }
+export interface InstallRun { status: 'idle' | 'running' | 'done' | 'failed'; command: string; lines: string[]; note: string }
+export type InstallReply = ({ ok: true } & InstallRun) | { ok: false; error: string } | null;
+export interface Requeue { why: string; reason: string; allow?: string[]; inbox?: boolean; installs?: InstallCmd[]; askInstall?: string }
 export type RequeueInfo = { ok: true; rounds: Record<string, Requeue>; tasks: Record<string, Requeue> } | { ok: false; error: string };
 export interface QueueParked { id: string; title: string; parked: number; reason: string }
 export interface QueueTaskRow { id: string; title: string; role: string; state: 'waiting' | 'stuck' | 'done'; handoffOnly?: boolean }
@@ -117,6 +120,7 @@ export interface DashboardApi {
   openFolder(dir: string): Promise<unknown>;
   setupFix(name: string): Promise<unknown>;
   openProjectClaude(dir: string): Promise<unknown>;
+  openProjectTerminal(dir: string): Promise<unknown>;
   openClaude(opts?: { interview?: { name: string; idea?: string } }): Promise<unknown>;
   copyPrompt(): Promise<unknown>;
   openVault(): Promise<unknown>;
@@ -131,10 +135,13 @@ export interface DashboardApi {
   taskAdd(text: string, role: string): Promise<unknown>;
   vaultCheckView(): Promise<unknown>;
   vaultCheckQueue(): Promise<unknown>;
+  vaultCheckSetTime(startMin: number): Promise<unknown>;
   debugCardList(): Promise<unknown>;
   debugCardStart(id: string): Promise<unknown>;
+  installRun(project: string, round: string, command: string): Promise<InstallReply>;   // the Install button
+  installStatus(project: string, round: string): Promise<InstallReply>;
   requeueCheck(name: string): Promise<RequeueInfo | null>;   // parked rounds and tasks that the queue pop-ups can re-queue
-  requeueRound(name: string, round: string): Promise<{ ok: true } | { ok: false; error: string } | null>;
+  requeueRound(name: string, round: string, allow?: string[]): Promise<{ ok: true } | { ok: false; error: string } | null>;
   requeueTask(id: string): Promise<{ ok: true } | { ok: false; error: string } | null>;
   blockersList(): Promise<unknown>;   // V1.5.60: needs-Colin blockers (local window only)
   blockersResolve(id: string, confirmed: boolean): Promise<unknown>;
@@ -154,7 +161,10 @@ export interface DashboardApi {
   onFullscreenChanged(cb: (on: boolean) => void): void;
   onRefreshKey(cb: () => void): void;
   appStatus(): Promise<{ ok: boolean; uiBuild: string; mainChanged: boolean } | null>;   // V1.5.76
+  restartApp(): Promise<{ ok: boolean } | null>;
   reloadWindow(): Promise<{ ok: boolean } | null>;
+  hiveStatus(): Promise<{ ok: boolean; seen: boolean; running: boolean; version: string; lastChangeAt: string | null; health: { orphans: number; duplicates: number; warnings: number } | null } | null>;
+  hiveLaunch(): Promise<{ ok: boolean; error?: string } | null>;
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
   queueRemove(name: string, id: string, restore?: boolean): Promise<{ ok: true } | { ok: false; error: string } | null>;   // V1.5.91
   queueTasks(): Promise<{ ok: true; general: QueueTaskRow[]; debug: QueueTaskRow[]; vault: QueueTaskRow[] } | { ok: false; error: string } | null>;

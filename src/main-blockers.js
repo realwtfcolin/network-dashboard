@@ -19,6 +19,9 @@ const H = require('./core/handled');
 const { addMark } = require('./main-handled');
 
 const S = require('./core/safecmd');
+const I = require('./core/installcmd');
+// filled in by register(); used by src/main-install.js
+const api = { installsFor: () => [], requeueAfterInstall: () => ({ ok: false, error: 'Not ready.' }) };
 
 const KEEP = 300, LOG_KEEP = 100;
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
@@ -99,7 +102,7 @@ function register(getVault, settings, notify) {
       let n = 0;
       // V1.5.83: a round that is resolved re-joins the queue at the bottom of the active list (its number stays)
       let tags = []; try { tags = require('child_process').execFileSync('git', ['tag'], { cwd: p.dir, stdio: 'pipe', windowsHide: true }).toString().split(/\r?\n/).filter(Boolean); } catch { /* no git tags */ }
-      const r = rewrite(tweaksFile, (raw) => { const q = B.requeueText(raw, plan.requeue.round, !(p && p.running)); n = q.ids.length; if (!n) return null; const QO = require('./core/queueorder'); return QO.moveToBottom(q.text, plan.requeue.round, QO.openIdsOf(q.text, tags)); });
+      const r = rewrite(tweaksFile, (raw) => { const q = B.requeueText(raw, plan.requeue.round, !(p && p.running)); n = q.ids.length; if (!n) return null; const QO = require('./core/queueorder'); const rn = B.renameIfPassed(q.text, plan.requeue.round, new Date().toLocaleDateString('en-CA')); return QO.moveToBottom(rn.text, rn.round, QO.openIdsOf(rn.text, tags)); });   // V1.5.93-2: a round the project has moved past takes the next free version
       if (!r.ok || !n) return { ok: false, error: (r && r.error) || `Nothing is parked in ${plan.requeue.round} any more.` };
       if (plan.requeue.sig) settings.update((s) => { s.requeuedSigs = (Array.isArray(s.requeuedSigs) ? s.requeuedSigs : []).filter((x) => x !== plan.requeue.sig).concat([plan.requeue.sig]).slice(-200); });   // V1.5.77: this reason was re-queued once
     }
@@ -138,14 +141,22 @@ function register(getVault, settings, notify) {
   // (never for a missing permission, never twice for the same reason, never while that project runs).
   const QE = require('./core/queuedit');
   const tweaksOf = (p) => (p && p.dir ? path.join(p.dir, 'TWEAKS.md') : '');
+  const permits = (project) => {
+    const P = permitMod(), have = new Set(P ? P.readAllowed(A(), project).map((x) => x.entry) : []);
+    return { allowed: (e) => have.has(e), canAllow: (e) => !!P && P.check(e).ok && !P.isDeclined(A(), e) };
+  };
+  const marked = () => { try { return new Set(((settings.read() || {}).handledItems || []).filter((m) => m && m.how === 'handled').map((m) => m.key)); } catch { return new Set(); } };
+  const markKey = (r) => 'h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|');
   const roundCheck = (c, p, round, reason) => {
     const mine = c.all.filter((r) => r.project === p.name && r.round === round && (r.kind === 'parked' || r.kind === 'permission'));
-    const sigs = [B.sigOf(p.name, round, reason), ...mine.map((r) => r.sig)];
-    return { mine, sigs: sigs.filter(Boolean), why: B.requeueWhy({ reason, permission: mine.some((r) => r.kind === 'permission'), sigs, done: requeuedSigs(), running: !!p.running }) };
+    const sigs = [B.sigOf(p.name, round, reason), ...mine.map((r) => r.sig)].filter(Boolean);
+    const gone = marked(), inbox = mine.some((r) => r.ref && !gone.has(markKey(r)));   // is there still a message in the Inbox for it
+    return { mine, sigs, inbox, ...B.requeueCheck({ reason, permission: mine.some((r) => r.kind === 'permission'), sigs, done: requeuedSigs(), running: !!p.running, ...permits(p.name) }) };
   };
   const taskCheck = (v, t) => {
     const sig = B.sigOf('Tasks', t.title, t.reason), running = (v.projects || []).some((x) => x.general && x.running);
-    return { sigs: [sig], why: B.requeueWhy({ reason: t.reason, sigs: [sig], done: requeuedSigs(), running }) };
+    // a task has no project to scope a new permission to, so nothing is added from here
+    return { sigs: [sig], ...B.requeueCheck({ reason: t.reason, sigs: [sig], done: requeuedSigs(), running, allowed: permits('').allowed }) };
   };
   const remember = (s, sigs) => { s.requeuedSigs = (Array.isArray(s.requeuedSigs) ? s.requeuedSigs : []).filter((x) => !sigs.includes(x)).concat(sigs).slice(-200); };
   const logged = (s, project, what) => { s.blockerLog = (Array.isArray(s.blockerLog) ? s.blockerLog : []).concat([{ at: new Date().toLocaleString('sv-SE').slice(0, 16), action: 'resolve', kind: 'parked', project, file: '', text: what }]).slice(-LOG_KEEP); };
@@ -153,38 +164,60 @@ function register(getVault, settings, notify) {
     try {
       const c = current(), rounds = {}, tasks = {};
       const p = (c.v.projects || []).find((x) => x.name === name);
-      if (p) for (const [round, reason] of Object.entries(B.parkedReasons(readText(tweaksOf(p))))) rounds[round] = { why: roundCheck(c, p, round, reason).why, reason };
+      if (p) for (const [round, reason] of Object.entries(B.parkedReasons(readText(tweaksOf(p))))) { const k = roundCheck(c, p, round, reason); const text = [reason, ...k.mine.map((r) => (r.ref && r.ref.text) || '')].join(' '), installs = installsOf(c, p, round, reason); rounds[round] = { why: k.why, allow: k.allow, inbox: k.inbox, reason, installs, askInstall: !installs.length && I.needsInstall(text) ? (k.mine[0] ? k.mine[0].id : '') : undefined }; }
       const text = readText(tasksFile());
       for (const list of Object.values(QE.view(text, []))) for (const x of list) { const t = x.state === 'stuck' && QE.parkedTask(text, x.id); if (t) tasks[x.id] = { why: taskCheck(c.v, t).why, reason: t.reason }; }
       return { ok: true, rounds, tasks };
     } catch (e) { return fail(e); }
   });
-  ipcMain.handle('requeue:round', (_e, name, round) => {
+  // the install commands written for one parked round: its TWEAKS reason plus its Inbox lines
+  const installsOf = (c, p, round, reason) => I.findIn([reason, ...c.all.filter((r) => r.project === p.name && r.round === round).map((r) => `${r.reasonText} ${(r.ref && r.ref.text) || ''}`)].join(' '));
+  api.installsFor = (name, round) => {
+    const c = current(), p = (c.v.projects || []).find((x) => x.name === name);
+    const reason = B.parkedReasons(readText(tweaksOf(p)))[round];
+    return reason === undefined ? [] : installsOf(c, p, round, reason);
+  };
+  // installed = something changed, so the "same reason as last time" rule does not apply; every other rule still does
+  const requeueRound = (name, round, agreed, installed) => {
     try {
       const c = current(), p = (c.v.projects || []).find((x) => x.name === name), file = tweaksOf(p);
       const reason = file ? B.parkedReasons(readText(file))[round] : undefined;
       if (reason === undefined) throw new Error(`Nothing is parked in ${round} any more.`);
       const chk = roundCheck(c, p, round, reason);
-      if (chk.why) throw new Error(chk.why);
+      const why0 = installed ? B.requeueCheck({ reason, done: [], ...permits(name) }).why : chk.why;
+      if (why0) throw new Error(why0);
+      if (chk.allow.length) {   // "Allow and re-queue": only the exact commands the confirm showed, added by the one permit rule and logged
+        if (!Array.isArray(agreed) || chk.allow.some((e) => !agreed.includes(e))) throw new Error('Confirm the commands first: nothing was changed.');
+        const P = permitMod(), why = String(reason).slice(0, 160);
+        for (const e of chk.allow) {
+          const r0 = P.add(A(), e, why, null, name);
+          if (!r0.ok) throw new Error(r0.error);
+          if (!r0.already) try { rewrite(permFile(), (raw) => raw + (raw.endsWith('\n') ? '' : '\n') + P.logLine('Allowed', e, `${why} (${name} only)`) + '\n'); } catch {}
+        }
+      }
       const QO = require('./core/queueorder');
-      let n = 0;
+      let n = 0, now = round;
       const w = rewrite(file, (raw) => {
         const q = B.requeueText(raw, round, !QO.openIdsOf(raw, []).length); n = q.ids.length;   // CURRENT ROUND moves to it only when nothing else is open
         if (!n) return null;
-        const open = QO.openIdsOf(q.text, []);
-        return QO.openIdsOf(raw, []).includes(round) ? q.text : QO.moveToBottom(q.text, round, open);   // a fully parked round re-joins at the bottom
+        if (QO.openIdsOf(raw, []).includes(round)) return q.text;
+        const rn = B.renameIfPassed(q.text, round, new Date().toLocaleDateString('en-CA'));   // a round the project has moved past takes the next free version
+        now = rn.round;
+        return QO.moveToBottom(rn.text, rn.round, QO.openIdsOf(rn.text, []));   // a fully parked round re-joins at the bottom
       });
       if (!w.ok || !n) throw new Error((w && w.error) || `Nothing is parked in ${round} any more.`);
       try { rewrite(path.join(paths(getVault()).AGENTS, 'Handoffs.md'), (raw) => closeLines(raw, (l) => l.includes(`Parked item needs you (${round})`), new Date().toLocaleDateString('en-CA'), 're-queued by Colin').text); } catch { /* the settings mark below still hides it */ }
       settings.update((s) => {
         remember(s, chk.sigs);
-        for (const r of chk.mine) if (r.ref) addMark(s, 'h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'), 'handled', 'resolve');
+        for (const r of chk.mine) if (r.ref) addMark(s, markKey(r), 'handled', 'resolve');
         logged(s, name, `Re-queued ${round} from the queue`);
       });
       store.invalidate(); if (notify) notify();
-      return { ok: true };
+      return { ok: true, round: now };
     } catch (e) { return fail(e); }
-  });
+  };
+  api.requeueAfterInstall = (name, round) => requeueRound(name, round, [], true);
+  ipcMain.handle('requeue:round', (_e, name, round, agreed) => requeueRound(name, round, agreed, false));
   ipcMain.handle('requeue:task', (_e, id) => {
     try {
       const v = store.loadVault(getVault()), t = QE.parkedTask(readText(tasksFile()), id);
@@ -212,4 +245,4 @@ function register(getVault, settings, notify) {
   });
 }
 
-module.exports = { register, takeAllowed };
+module.exports = { register, takeAllowed, installsFor: (name, round) => api.installsFor(name, round), requeueAfterInstall: (name, round) => api.requeueAfterInstall(name, round) };

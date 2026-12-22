@@ -10,7 +10,7 @@ const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git'
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
   'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status',
   'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list',
-  'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
+  'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks', 'hive:status']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
 const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run(?!log:)|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
 
@@ -310,7 +310,7 @@ function selfTest() {
     const att = rd('projects', 'attention.ts'), pj = rd('views', 'Projects.tsx'), ibx = rd('inbox', 'useInbox.ts'), view = rd('inbox', 'InboxView.tsx');
     if (!/core\/handled\.js/.test(att) || !/api\.handledMark/.test(att) || !/api\.handledList/.test(att)) f.push('attention.ts: marks must come from core/handled.js and be saved through handled:mark / handled:list');
     if (!/seen = useSeen\(\)[\s\S]*attentionOf\(list, seen\)/.test(pj) || !/\{attn && <i className=\{`pcard-dot/.test(pj)) f.push('Projects: the blinking dot must follow attentionOf (marked items never blink)');
-    if (!/pcard-done \$\{mk\.how\}/.test(pj) || !/markLabel\(mk\)/.test(pj) || !/mk \? 'done' : rep\.kind/.test(pj)) f.push('Projects: a handled or read report must show a check mark, its word and time, and a calm Open button');
+    if (!/pcard-done \$\{mk\.how\}/.test(pj) || !/markLabel\(mk\)/.test(pj) || !/mk \? 'done' : rep\.kind/.test(pj)) f.push('Projects: a handled or read report must show a check mark (word and time in its tooltip) and a calm Open button');
     if (!/itemMarkKey/.test(ibx) || !/how !== 'handled'/.test(ibx)) f.push('useInbox: a handled item must leave the list');
     if (!/markKey\(itemMarkKey\(it\), how\)/.test(view) || !/mark\(keys, 'handled'\)/.test(view) || !/mark\(\[k\], 'read'\)/.test(view)) f.push('InboxView: open must mark read; Mark done must mark handled');
     const mb = fs.readFileSync(path.join(__dirname, '..', 'main-blockers.js'), 'utf8');
@@ -493,6 +493,12 @@ function selfTest() {
     if (!/disabledWhy/.test(row) || !/ents\.length/.test(row)) f.push('BlockerRow: Re-queue off with its reason, Allow lists every exact command');
     if (!/cleared\.has/.test(mt)) f.push('main-tasks.js: the Debugger card must not list items cleared in the Inbox');
   } catch (e) { f.push('permission rules check failed: ' + e.message); }
+  try { // V1.5.94-1: the Open queue pop-up (parked rounds) offers "Allow and re-queue" with a confirm that lists the exact commands, only when requeueCheck gives entries
+    const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
+    const tl = rd('ui', 'projects', 'QueueTimeline.tsx'), bl = rd('core', 'blockers.js');
+    if (!/Allow and re-queue/.test(tl) || !/parkedInfo\[askQ\]\?\.allow/.test(tl) || !/requeueRound\(name, id, parkedInfo\[id\]\?\.allow\)/.test(tl)) f.push('V1.5.94-1: QueueTimeline: "Allow and re-queue" with a confirm listing the exact commands');
+    if (!/allow: why \? \[\] : missing/.test(bl)) f.push('V1.5.94-1: blockers.js requeueCheck must return the exact entries to allow, none when blocked');
+  } catch (e) { f.push('V1.5.94-1 check failed: ' + e.message); }
   try { // V1.5.78: an action on an item that is already gone is a quiet success that drops it; the list re-reads itself; the two task cards have Colin's names
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const row = rd('ui', 'blockers', 'BlockerRow.tsx'), ub = rd('ui', 'blockers', 'useBlockers.ts'), mb = rd('main-blockers.js'), tr = rd('ui', 'projects', 'taskRole.ts'), vc = rd('ui', 'projects', 'VaultCheckLine.tsx'), dc = rd('ui', 'projects', 'DebuggerCard.tsx');

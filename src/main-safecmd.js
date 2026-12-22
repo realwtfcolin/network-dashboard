@@ -83,4 +83,4 @@ function register(getVault) {
   });
 }
 
-module.exports = { register, TIME_LIMIT_MS };
+module.exports = { register, launcher, TIME_LIMIT_MS };

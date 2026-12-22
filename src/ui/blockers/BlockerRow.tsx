@@ -17,6 +17,7 @@ const CHIP: Record<BlockerKind, { word: string; Icon: LucideIcon }> = {
   parked: { word: 'Parked', Icon: Hourglass }, permission: { word: 'Permission', Icon: ShieldAlert },
 };
 const NO_RESOLVE = 'Nothing to remove here: send it to the Debugger or open Details';
+import { InstallButton } from './InstallButton';
 const isRequeue = (b: { resolve?: { action?: string } | null }) => !!b.resolve && b.resolve.action === 'requeue';   // V1.5.71: Resolve on a parked item
 const RUNNING = 'The round is still running; wait for it to end';
 
@@ -134,6 +135,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     const wide = inPop || lay === 'wide';
     return (
       <div className={`bk-acts${wide ? '' : ' stack'}`}>
+        {b.round && (b.installs || []).map((c) => <InstallButton key={c.command} project={b.project} round={b.round} cmd={c} className="btn btn-primary bk-btn" onDone={() => { void reloadBlockers(); void reloadMarks(); onDone?.(); }} />)}
         <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
           onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>
         {parkedItem ? <>
@@ -197,13 +199,14 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
       {!compact && <div className="bk-l2">{[b.file && <code key="f">{b.file}</code>, b.round, b.project].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</div>}
       {perm && ents.length > 0 && <div className="bk-l2"><code>{(safeCmds.length ? safeCmds : ents).join(' · ')}</code> · <span className={safeOk ? '' : 'bk-faint'}>{safeOk ? 'Allow also runs it' : NOT_ALLOWED}</span></div>}
       {actions(false)}
+      {b.needsInstall && !(b.installs || []).length && <div className="bk-faint">Something needs installing but no command is named: Send to Debugger, and an Install button appears.</div>}
       {err && <div className="bk-errline" role="alert">{err}</div>}
 
       <Modal open={pop === 'resolve'} onClose={() => setPop('')} title={b.kind === 'permission' ? (b.allow ? 'Allow this command?' : 'A permission is needed') : isRequeue(b) ? `Re-queue ${b.round} of ${b.project}` : `Resolve: ${word.toLowerCase()} ${b.project}`} width={460}>
         {b.kind === 'permission' && b.allow ? <>
           <p className="bk-p">A run was stopped because it may not run:</p>
           <pre className="bk-pre">{ents.join('\n')}</pre>
-          <p className="bk-p">Allow adds <b>only {ents.length === 1 ? 'this one exact command' : `these ${ents.length} exact commands`}</b>{b.project ? <> (for <b>{b.project}</b> only)</> : null} to the commands the Builder may run (<code>Claude/Automation/allowed-tools.json</code>), logs it in <code>Claude/Permissions.md</code>{b.round ? <>, and takes the parked marks off <b>{b.round}</b> so it can run again</> : null}. Nothing is deleted. {runNote}</p>
+          <p className="bk-p">Allow adds <b>only {ents.length === 1 ? 'this one exact command' : `these ${ents.length} exact commands`}</b>{b.project ? <> (for <b>{b.project}</b> only)</> : null} to the commands the Builder may run (<code>Claude/Automation/allowed-tools.json</code>), logs it in <code>Claude/Permissions.md</code>{b.round ? <>, and puts <b>{b.round}</b> back in the queue</> : null}. Nothing is deleted. {runNote}</p>
           <div className="bk-foot"><Button onClick={() => setPop('')}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void resolve()}>{ents.length === 1 ? `Allow ${ents[0]}` : `Allow ${ents.length} commands`}</Button></div>
         </> : b.kind === 'permission' ? <>
@@ -214,7 +217,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
         </> : isRequeue(b) ? <>
           <p className="bk-p">It was parked because:</p>
           <pre className="bk-pre">{b.reasonText}</pre>
-          <p className="bk-p">Re-queue takes the parked mark off every item of <b>{b.round}</b> in <code>TWEAKS.md</code> so <b>{b.project}</b> can run it again, and makes it CURRENT ROUND if none is queued. <b>Nothing runs and nothing is deleted</b>; start it from the run bar. Only do this once the reason above is gone.</p>
+          <p className="bk-p">Re-queue puts <b>{b.round}</b> back in the queue of <b>{b.project}</b> (at the bottom of the active list, under the next free version if later rounds have passed it). <b>Nothing runs and nothing is deleted</b>; start it from the run bar. Only do this once the reason above is gone.</p>
           <div className="bk-foot"><Button onClick={() => setPop('')}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => void resolve()}>Re-queue {b.round}</Button></div>
         </> : <>

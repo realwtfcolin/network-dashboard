@@ -11,6 +11,8 @@ export interface Blocker {
   entry?: string; entries?: string[]; allow?: { entry: string; entries?: string[] } | null; allowWhy?: string; sig?: string;   // V1.5.73: a permission item: the one exact entry Allow would add, or why it can not be added here
   safe?: { ok: boolean; commands: string[]; reason: string };   // V1.5.76: Allow also runs these exact commands (five exact shapes only)
   summary?: string; risk?: string; safer?: string;   // V1.5.75: the permission pop-up text
+  installs?: import('../api').InstallCmd[];   // exact install commands written for it: each gets an Install button
+  needsInstall?: boolean;
   ref?: { date: string; from: string; to: string; type: string; text: string };
 }
 export interface BlockerLogEntry { at: string; action: 'resolve' | 'debug' | 'dismiss' | 'done' | 'remove'; kind: BlockerKind; project: string; file: string; text: string }

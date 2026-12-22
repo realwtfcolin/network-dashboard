@@ -19,15 +19,25 @@ function syncHandoffs(vault, data) {
   return (closed.ok && closed.moved) || (vc.ok && vc.added) ? { ...q, ok: true, changed: true } : q;
 }
 
-function register(getWin, getVault, readSettings) {
+function register(getWin, getVault, readSettings, updateSettings) {
+  // V1.5.98: the one start time of the nightly check (settings.nightly.startMin), read by the card, the app check and the old renderer.
+  ipcMain.handle('vaultcheck:settime', (_e, startMin) => {
+    try {
+      if (!Number.isInteger(startMin) || startMin < 0 || startMin > 1439) return { ok: false, error: 'Bad time' };
+      updateSettings((s) => ({ ...s, nightly: { ...(s.nightly || {}), startMin } }));
+      return { ok: true };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  });
   // V1.5.53-2: read-only nightly settings for the Nightly vault check line; and Run now (queues today's one task, never a second).
   ipcMain.handle('vaultcheck:view', () => {
     try {
       const gt = (loadVault(getVault()).projects || []).find((p) => p.general) || {};
-      const settings = require('./core/nightly').clean(((readSettings && readSettings()) || {}).nightly);
+      const raw = ((readSettings && readSettings()) || {}).nightly || {};
+      const settings = require('./core/nightly').clean(raw);
+      const storedStartMin = Number.isInteger(raw.startMin) ? settings.startMin : null;
       let qa = null;   // V1.5.59-4: the last nightly app check result, written by Claude/Automation/ui-check.mjs
       try { qa = JSON.parse(require('fs').readFileSync(path.join(paths(getVault()).BRAIN, 'notes', 'Reports', 'ui-check', 'last.json'), 'utf8')); } catch { /* none yet */ }
-      return { ok: true, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa }) };
+      return { ok: true, startMin: settings.startMin, storedStartMin, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa }) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('vaultcheck:queue', () => {

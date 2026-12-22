@@ -71,7 +71,7 @@ export function TaskQueue({ title, kind, role, fallback, busy, toast, pick }: { 
       <span title={t.title}>{short(t.title, 160)}</span>
       {t.state !== 'waiting' && <em>{t.state === 'done' ? 'Already done' : 'Tried, stuck'}</em>}
       {t.role && <i className="pq-role">{t.role}</i>}
-      {!isRemote && t.state === 'stuck' && parked[t.id] && <button type="button" className="btn pq-btn qt-requeue" disabled={locked || !!parked[t.id].why} title={parked[t.id].why || lockWhy || 'Take the parked mark off so the next run takes it again'} onClick={() => setAskQ(t)}><RotateCcw size={12} aria-hidden="true" />Re-queue</button>}
+      {!isRemote && t.state === 'stuck' && parked[t.id] && <button type="button" className="btn pq-btn qt-requeue" disabled={locked || !!parked[t.id].why} title={parked[t.id].why || lockWhy || 'Put this task back in the queue'} onClick={() => setAskQ(t)}><RotateCcw size={12} aria-hidden="true" />Re-queue</button>}
       {!isRemote && t.state === 'waiting' && !t.handoffOnly && <>
         <button type="button" className="qt-x" aria-label="Move up" title={lockWhy || (k === 0 ? 'Already first' : 'Move up')} disabled={locked || k === 0} onClick={() => void change('up', [t.id])}><ArrowUp size={14} aria-hidden="true" /></button>
         <button type="button" className="qt-x" aria-label="Move down" title={lockWhy || 'Move down'} disabled={locked || k === waiting.filter((x) => !x.handoffOnly).length - 1} onClick={() => void change('down', [t.id])}><ArrowDown size={14} aria-hidden="true" /></button>
@@ -109,7 +109,7 @@ export function TaskQueue({ title, kind, role, fallback, busy, toast, pick }: { 
         {askQ && <>
           <p className="g-muted">{short(askQ.title, 200)}</p>
           <p className="g-muted">It was parked because: {parked[askQ.id]?.reason || 'no reason was written'}</p>
-          <p className="g-muted">Re-queue it only if that is fixed. Its parked mark comes off in Tasks.md; nothing runs now.</p>
+          <p className="g-muted">Re-queue it only if that is fixed. It goes back in the task queue; nothing runs now.</p>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => setAskQ(null)}>Cancel</button>
             <button type="button" className="btn pq-btn" disabled={working} title={lockWhy || 'Re-queue'} onClick={() => void requeue(askQ)}>Re-queue</button>

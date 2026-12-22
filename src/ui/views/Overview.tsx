@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMotionPrefs } from '../motionPrefs';
 import { api, type UsageOverview } from '../api';
-import { projectColor } from '../tokens';
+import { categoryColor } from '../usage/categories';
 import type { LiveStep, VaultData } from '../graph/model';
 import { useLive } from '../graph/useLive';
 import { useUsageCtx } from '../usage/UsageProvider';
@@ -27,7 +27,7 @@ import '../usage/usage.css';
 
 const OTHER_COLOR = '#B8BEC9';
 const EMPTY: UsageOverview = { ok: true, points: [], live: null, resets: { five: null, week: null }, roundProject: {}, projects: [] };
-const colorOf = (n: string) => (n === OTHER || n === UNCLEAR ? OTHER_COLOR : projectColor(n).base);
+const colorOf = (n: string) => (n === OTHER || n === UNCLEAR ? OTHER_COLOR : categoryColor(n));
 
 /** The current step, as the Right now panel words it (only while something runs). */
 function useStepText(data: VaultData | null, steps: LiveStep[]): string | null {

@@ -1,6 +1,6 @@
 // V1.5.26: the sound switches. SoundMute = quick mute in the top bar; SoundSetup = Setup card (switches, volumes, play all).
 import { useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { Glass } from './components/Glass';
 import { playAll, setSoundSettings, useSoundSettings } from './sound';
 
@@ -24,27 +24,38 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   );
 }
 
+// V1.5.97: volume in steps of 10 (0 to 100): drag the slider, or press the arrow on either side. A value saved between steps moves to the next step.
+function VolumeControl({ text, name, value, onChange }: { text: string; name: string; value: number; onChange: (v: number) => void }) {
+  const pct = Math.round(value * 100);
+  const set = (p: number) => onChange(Math.min(100, Math.max(0, p)) / 100);
+  const arrow = (label: string, icon: React.ReactNode, to: number, off: boolean) => (
+    <button type="button" className="btn" style={{ padding: 6, lineHeight: 0 }} aria-label={label} title={label} disabled={off} onClick={() => set(to)}>{icon}</button>
+  );
+  return (
+    <div className="flex items-center gap-2 text-[13px]">
+      <span>{text}</span>
+      {arrow(`Lower ${name} by 10%`, <ChevronLeft size={14} />, Math.ceil(pct / 10) * 10 - 10, pct <= 0)}
+      <input type="range" min={0} max={100} step={10} value={pct} aria-label={name} onChange={(e) => set(Number(e.target.value))} />
+      {arrow(`Raise ${name} by 10%`, <ChevronRight size={14} />, Math.floor(pct / 10) * 10 + 10, pct >= 100)}
+      <span className="w-9 text-muted">{pct}%</span>
+    </div>
+  );
+}
+
 export function SoundSetup() {
   const s = useSoundSettings();
   const [now, setNow] = useState<string | null>(null);
-  const pct = (v: number) => Math.round(v * 100);
   return (
     <Glass className="p-6">
       <h2 className="text-[17px] font-semibold">Sounds</h2>
       <p className="mt-2 text-[13px] text-muted">Soft sounds for clicks, hovers, pop-ups and finished runs. Reduce motion does not mute them.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Switch on={s.on} label="Sounds" onChange={(on) => setSoundSettings({ on })} />
-        <label className="flex items-center gap-2 text-[13px]">Volume
-          <input type="range" min={0} max={100} value={pct(s.volume)} aria-label="Sound volume" onChange={(e) => setSoundSettings({ volume: Number(e.target.value) / 100 })} />
-          <span className="w-9 text-muted">{pct(s.volume)}%</span>
-        </label>
+        <VolumeControl text="Volume" name="sound volume" value={s.volume} onChange={(volume) => setSoundSettings({ volume })} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Switch on={s.hover} label="Hover sounds" onChange={(hover) => setSoundSettings({ hover })} />
-        <label className="flex items-center gap-2 text-[13px]">Hover volume
-          <input type="range" min={0} max={100} value={pct(s.hoverVolume)} aria-label="Hover sound volume" onChange={(e) => setSoundSettings({ hoverVolume: Number(e.target.value) / 100 })} />
-          <span className="w-9 text-muted">{pct(s.hoverVolume)}%</span>
-        </label>
+        <VolumeControl text="Hover volume" name="hover sound volume" value={s.hoverVolume} onChange={(hoverVolume) => setSoundSettings({ hoverVolume })} />
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button type="button" className="btn" data-sound="none" disabled={now !== null} onClick={() => playAll(setNow)}>Play all sounds</button>

@@ -6,7 +6,17 @@ const NightlyUI = (() => {
   let data = null, timer = null, wrap = null;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} };
-  const settings = () => Nightly.clean(load());
+  // V1.5.98: the start time lives in the app settings (same value as the new UI's Vault check card); localStorage keeps the rest.
+  let startMin = null;
+  const settings = () => Nightly.clean({ ...load(), ...(startMin == null ? {} : { startMin }) });
+  async function syncTime() {
+    try {
+      const r = await window.api.vaultCheckView();
+      if (!r || !r.ok) return;
+      if (r.storedStartMin == null) { if (Number.isInteger(load().startMin)) await window.api.vaultCheckSetTime(settings().startMin); return; }
+      if (r.storedStartMin !== startMin) { startMin = r.storedStartMin; fill(); refreshNow(); }
+    } catch { /* keep the local time */ }
+  }
   const el = (tag, cls, text, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; for (const k of kids) e.append(k); return e; };
   const anyRunning = () => !!(data && data.projects.some((p) => p.running));
   const five = () => (data && data.usage && typeof data.usage.fiveHour === 'number' ? data.usage.fiveHour : null);
@@ -25,8 +35,9 @@ const NightlyUI = (() => {
     fill();
   }
 
-  function tick() {
+  async function tick() {
     if (!data) return;
+    await syncTime();
     const st = load();
     const d = Nightly.dueNow({ now: Date.now(), settings: settings(), lastRun: st.lastRun, running: anyRunning(), fiveHour: five() });
     if (d.run) start(false);
@@ -81,7 +92,7 @@ const NightlyUI = (() => {
     ind = el('span', 'statusIco'); ind.setAttribute('role', 'img'); row1.append(ind);
     applyState();
     const win = el('label', 'chip'); win.append(document.createTextNode('Starts at '),
-      timeInput(s.startMin, (v) => { const o = { ...load(), startMin: v }; delete o.startHour; delete o.endHour; save(o); fill(); refreshNow(); }));
+      timeInput(s.startMin, (v) => { const o = { ...load(), startMin: v }; delete o.startHour; delete o.endHour; save(o); startMin = v; void window.api.vaultCheckSetTime(v); fill(); refreshNow(); }));
     const run = el('button', null, 'Run now'); run.type = 'button';
     runBtn = run; applyRun();
     run.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
