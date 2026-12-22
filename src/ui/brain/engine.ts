@@ -1,7 +1,6 @@
 // V1.3.14: canvas engine of the Roles & Skills brain (port of the mockup's drawing, interaction and thinking loop).
 // Orbit by drag, pan with shift / right / middle drag, wheel zoom at the pointer, double-click reset, slow idle spin.
 import type { BrainRole, BrainSkill } from '../api';
-import { ROLE_ACCENT } from '../tokens';
 import { Avatars } from '../core';
 
 // Role icon for the canvas: the real avatar SVG drawn as an image (cached); null until loaded or for an unknown role, then the initials show.
@@ -217,7 +216,7 @@ export class BrainEngine {
       g.addColorStop(0, 'rgba(217,119,87,.6)'); g.addColorStop(1, 'rgba(217,119,87,0)');
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r * 3, 0, 7); cx.fill();
     }
-    const hot = n.act || n.type === 'core', C = hot ? [217, 119, 87] : n.type === 'role' ? (ROLE_ACCENT[n.name] ? ROLE_ACCENT[n.name].rgb : [196, 208, 240]) : [178, 190, 222];   // V1.5.58: the two task roles keep their card colours
+    const hot = n.act || n.type === 'core', C = hot ? [217, 119, 87] : n.type === 'role' ? [196, 208, 240] : [178, 190, 222];   // V1.5.102: all roles share one neutral gray in the brain
     const ph = (n.name.length * 1.7) % 6.28, br = 1 + (this.o.active() ? 0.06 * Math.sin(now / 700 + ph) : 0), rc = (a: number) => `rgba(${C.join(',')},${a})`;
     cx.save(); cx.globalCompositeOperation = 'lighter';
     const hr = r * (n.type === 'role' ? 3.6 : 3.1) * br, hg = cx.createRadialGradient(x, y, r * 0.3, x, y, hr);

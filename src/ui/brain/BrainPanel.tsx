@@ -81,6 +81,11 @@ export function BrainPanel(p: Props) {
 
   return (
     <div className="br-panel glass">
+      <div className="br-side">
+      <div className={`br-leg glass ${legOpen ? '' : 'shut'}`}>
+        <button type="button" className="lh" aria-expanded={legOpen} onClick={() => setLegOpen(!legOpen)}>What you are seeing<i>⌃</i></button>
+        {legOpen && legendRows(p.mode, ringBg).map(([g, t]) => <div className="li" key={t}><div className="gl">{g}</div><span>{t}</span></div>)}
+      </div>
       <div className="br-steps" aria-live="polite">
         <div className="br-src">{play ? (cards.live ? <><b>Live</b> · the step running right now</> : (p.active ? 'A run is active · waiting for its next step' : 'Idle · the brain animates while a run is active')) : 'Thinking paused'}</div>
         {CARDS.map(([label, cls], i) => {
@@ -94,6 +99,7 @@ export function BrainPanel(p: Props) {
           );
         })}
       </div>
+      </div>
       <div className="br-3d" ref={host}>
         <canvas ref={cv} aria-label="The Assistant's brain: roles and skills in 3D" />
         <div className="br-mode">
@@ -103,10 +109,6 @@ export function BrainPanel(p: Props) {
         <div className="br-ctl glass">
           <button type="button" className="btn" onClick={togglePlay}>{play ? 'Pause thinking' : 'Resume thinking'}</button>
           <button type="button" data-qa="safe" className="btn" title="Reset view" aria-label="Reset view" onClick={() => eng.current?.resetView()}><Maximize2 size={14} strokeWidth={1.8} /></button>
-        </div>
-        <div className={`br-leg glass ${legOpen ? '' : 'shut'}`}>
-          <button type="button" className="lh" aria-expanded={legOpen} onClick={() => setLegOpen(!legOpen)}>What you are seeing<i>⌃</i></button>
-          {legOpen && legendRows(p.mode, ringBg).map(([g, t]) => <div className="li" key={t}><div className="gl">{g}</div><span>{t}</span></div>)}
         </div>
         <div className="br-hint">Drag to rotate · shift-drag to pan · scroll to zoom · double-click to reset · click a node</div>
         {tipBody}

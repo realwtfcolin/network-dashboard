@@ -4,7 +4,9 @@
 .br-panel { flex: 1 1 0; min-width: 0; min-height: 270px; position: relative; overflow: hidden; padding: 0; display: flex;
   background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 62%), var(--glass); }
 
-.br-steps { flex: none; width: 270px; padding: 16px 8px 16px 16px; display: flex; flex-direction: column; justify-content: center; gap: 11px; z-index: 2; }
+/* V1.5.102: left column, legend directly above the thinking cards */
+.br-side { flex: none; width: 270px; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; z-index: 2; }
+.br-steps { flex: none; padding: 12px 8px 16px 16px; display: flex; flex-direction: column; gap: 11px; }
 .br-steps .br-src { font-size: 11px; color: var(--faint); margin: -2px 0 2px 2px; }
 .br-steps .br-src b { color: #F2A98F; font-weight: 600; }
 .br-card { padding: 11px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: var(--bw) solid var(--line); opacity: .32; transform: translateX(-10px);
@@ -33,7 +35,7 @@
 /* V1.5.13: no hover tip on touch screens (it would stay stuck over the brain after a tap) */
 @media (hover: none) { .br-tip { display: none; } }
 
-.br-leg { position: absolute; right: 12px; bottom: 12px; z-index: 3; padding: 10px 12px; font-size: 12px; color: var(--muted); width: 262px; }
+.br-leg { flex: none; margin: 12px 8px 0 16px; padding: 10px 12px; font-size: 12px; color: var(--muted); }
 .br-leg .lh { display: flex; align-items: center; width: 100%; color: var(--text); font-weight: 600; font-size: 12px; }
 .br-leg .lh i { margin-left: auto; font-style: normal; color: var(--faint); transition: transform .25s; }
 .br-leg.shut .lh i { transform: rotate(180deg); }
@@ -99,15 +101,16 @@
 /* narrow windows (1000x700): the step cards sit in a row above the brain so the brain keeps its width */
 @media (max-width: 1100px) {
   .br-panel { flex-direction: column; }
+  .br-side { width: auto; overflow: visible; }
+  .br-leg { align-self: flex-start; width: min(262px, 100%); margin: 10px 10px 0; }
   .br-steps { width: auto; flex-direction: row; justify-content: flex-start; overflow-x: auto; padding: 8px 10px 4px; gap: 8px; }
   .br-steps .br-src { flex: none; align-self: center; margin: 0; max-width: 110px; }
   .br-card { flex: 0 0 150px; transform: none; padding: 8px 10px; }
   .br-card + .br-card::before { display: none; }
   .br-hint { display: none; }
 }
-/* V1.5.13: tablet, the legend takes at most 40% of the brain; phone, one scrolling column (steps scroll sideways,
-   brain at a fixed height, legend and search in the flow so nothing covers the graph) */
-@media (max-width: 1100px) { .br-leg { width: min(262px, 40%); } }
+/* V1.5.13: phone, one scrolling column (steps scroll sideways, brain at a fixed height, legend and search in the
+   flow so nothing covers the graph) */
 @media (max-width: 759px) {
   .br-wrap { overflow-y: auto; flex-direction: column; }
   .br-panel { flex: none; flex-direction: column; min-height: 0; }
@@ -116,7 +119,8 @@
   .br-card { flex: 0 0 180px; transform: none; }
   .br-card + .br-card::before { display: none; }
   .br-3d { flex: none; height: 320px; }
-  .br-leg { position: static; width: auto; margin: 0 10px 10px; }
+  .br-side { flex: none; }
+  .br-leg { align-self: stretch; width: auto; }
   .br-table { order: 0; width: auto; flex: none; min-height: 420px; }
   .br-row .btn { min-height: 44px; }
 }
