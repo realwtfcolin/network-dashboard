@@ -1,10 +1,11 @@
 'use strict';
-// IPC for Approve / Decline of a "needs Colin" handoff (Electron side). Only Agents/Handoffs.md is written.
+// IPC for Approve / Decline of a "needs Colin" handoff (Electron side). Writes Agents/Handoffs.md (and TWEAKS.md for the brain model card).
 const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { paths, loadVault } = require('./core/vault');
 const edit = require('./core/handoffsEdit');
+const brain = require('./core/brainapprove');
 
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
@@ -18,8 +19,18 @@ function apply(vault, raw, note, fn) {
   const before = fs.statSync(file).mtimeMs;
   const next = fn(fs.readFileSync(file, 'utf8'), line, today(), note);
   if (fs.statSync(file).mtimeMs !== before) throw new Error('Handoffs.md changed while saving. Nothing was written; try again.');
+  // V1.5.103-2: approving the brain model card queues its round. TWEAKS.md is written first: a retry never adds it twice.
+  if (fn === edit.approveLine && brain.isBrainCard(line)) {
+    const tweaks = path.join(paths(vault).PROJECTS, 'Network Dashboard', 'TWEAKS.md');
+    const text = fs.readFileSync(tweaks, 'utf8');
+    write(tweaks, brain.addRound(text, line, today()));
+  }
+  write(file, next);
+}
+
+function write(file, text) {
   const tmp = file + '.tmp-dashboard';
-  fs.writeFileSync(tmp, next, 'utf8');
+  fs.writeFileSync(tmp, text, 'utf8');
   fs.renameSync(tmp, file);
 }
 

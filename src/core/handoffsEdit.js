@@ -1,5 +1,6 @@
 'use strict';
 // Rewrites one Open line of Agents/Handoffs.md (Approve / Decline). Plain Node; keeps line endings and every other byte.
+const { isBrainCard } = require('./brainapprove');
 
 const cleanNote = (n) => String(n || '').replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 
@@ -33,7 +34,8 @@ function approveLine(fileText, line, dateStr, note) {
   const mark = (t) => t.replace(/needs Colin\.?/i, `APPROVED by Colin ${dateStr}.`) + (n ? ` Colin says: ${n}` : '');
   // V1.2.58-2: a `to Colin` finding or note (parked items, run summaries) is information for Colin: Approve keeps it
   // `to Colin` and moves it to Done, so it is never re-addressed and never queued as a Project Manager task.
-  if (hits.every((i) => colinInfo(rows[i].text))) return moveToDone(rows, hits, hits.map((i) => mark(rows[i].text.replace(/\s+$/, ''))), fileText);
+  // V1.5.103-2: the brain model card queues its own round on Approve (brainapprove.js), so it never becomes a PM task.
+  if (hits.every((i) => colinInfo(rows[i].text) || isBrainCard(rows[i].text))) return moveToDone(rows, hits, hits.map((i) => mark(rows[i].text.replace(/\s+$/, ''))), fileText);
   for (const i of hits) rows[i].text = mark(rows[i].text.replace(/\|\s*to\s+[^|]+?\s*\|/, '| to Project Manager |'));
   return join(rows);
 }
