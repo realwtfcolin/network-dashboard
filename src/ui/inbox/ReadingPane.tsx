@@ -8,6 +8,7 @@ import { jumpToReport } from '../admin/jump';
 import { LABEL_CLASS } from './InboxList';
 import type { Row } from './inboxModel';
 import { BlockerRow } from '../blockers/BlockerRow';
+import { AnswerBox } from './AnswerBox';
 import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 
 // Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
@@ -62,6 +63,7 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
           <p className="ib-p">{it.happened}</p>
           <h3 className="ib-h3">What I need from you</h3>
           <p className="ib-p">{it.need}</p>
+          {x && /^colin$/i.test(x.to.trim()) && x.needsColin && <AnswerBox key={row.key} x={x} subject={row.snap.subject} onDone={() => onDone(row.key)} />}
           {x && !byBlocker && <textarea className="ib-note" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the Project Manager (max 200 characters)" />}
           {msg && <div className={`ib-msg${msg.err ? ' err' : ''}`} role="status">{msg.text}</div>}
           <details className="ib-details">

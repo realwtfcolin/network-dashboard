@@ -23,6 +23,8 @@ function roleImg(role: string): HTMLImageElement | null {
   }
   return im && im.complete && im.naturalWidth > 0 ? im : null;
 }
+import { BrainGL } from './brainGL';
+import type { BrainStyle } from './brainStyle';
 import { buildExternal, buildInternal, hitNode, primaryRoles, project, related, unitPx, type BEdge, type BNode, type Cam, type Scene, type V3 } from './scene';
 
 export type Mode = 'internal' | 'external';
@@ -53,6 +55,9 @@ export class BrainEngine {
   sel: string | null = null;
   hov: string | null = null;
   play = true;
+  /** V1.5.108: how the 3D brain under the nodes is drawn. */
+  style: BrainStyle = 'wire';
+  private gl: BrainGL;
   private roles: BrainRole[] = [];
   private loaded = false;
   private cx: CanvasRenderingContext2D;
@@ -68,6 +73,7 @@ export class BrainEngine {
   constructor(private cv: HTMLCanvasElement, private host: HTMLElement, private o: EngineOpts) {
     this.cx = cv.getContext('2d')!;
     this.sc = { internal: buildInternal([], []), external: buildExternal([], []) };
+    this.gl = new BrainGL(host);
     this.ro = new ResizeObserver(() => this.size());
     this.ro.observe(host);
     this.size();
@@ -106,7 +112,7 @@ export class BrainEngine {
 
   destroy() {
     cancelAnimationFrame(this.raf); clearTimeout(this.timer); this.gen++;
-    this.ro.disconnect(); this.off.forEach((f) => f());
+    this.ro.disconnect(); this.off.forEach((f) => f()); this.gl.destroy();
   }
 
   private size() {
@@ -114,6 +120,7 @@ export class BrainEngine {
     this.cam.W = r.width; this.cam.H = r.height;
     this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
     this.cx.setTransform(d, 0, 0, d, 0, 0);
+    this.gl.resize(r.width, r.height);
   }
 
   private on<K extends keyof HTMLElementEventMap>(t: K, f: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions) {
@@ -171,7 +178,9 @@ export class BrainEngine {
     const gl = cx.createRadialGradient(c.W / 2 + c.px, c.H / 2 + c.py, 10, c.W / 2 + c.px, c.H / 2 + c.py, unitPx(c) * 1.7 * c.S);
     gl.addColorStop(0, 'rgba(255,255,255,.07)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
     cx.fillStyle = gl; cx.fillRect(0, 0, c.W, c.H);
-    this.drawLines(sc.lines, this.mode === 'internal' ? 0.12 : 0.2);
+    const inside = this.mode === 'internal';
+    this.gl.draw(c, 1 / (sc.fit || 1), this.style, inside, this.o.active(), this.o.reduce(), t);
+    if (!inside || !this.gl.ok) this.drawLines(sc.lines, inside ? 0.12 : 0.2);   // the old outline only without WebGL
     const rel = related(sc, this.sel);
     for (const n of sc.nodes) n.q = project(c, n.p);
     for (const e of sc.edges) this.drawEdge(e, rel);

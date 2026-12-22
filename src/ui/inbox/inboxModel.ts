@@ -43,10 +43,13 @@ export const commandIn = (text: string) => (/`([^`\n]{2,200})`/.exec(String(text
 /** Every item that needs Colin now, newest first. `names` are the known project names. */
 export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProject[] | undefined, names: string[]): InboxItem[] {
   const out: InboxItem[] = [];
+  const seen = new Set<string>();   // V1.5.107-3: one card per parked item, even with two lines about it
   for (const it of OwnerInbox.ownerItems<HandoffLine>(handoffs || []).items) {
     const x = it.handoff, a: NonNullable<HandoffLine['ask']> = x.ask || {};
     const decide = !!(a.ask || a.title);
     const project = projectIn(`${x.text} ${x.from} ${x.to}`, names);
+    const parked = (/parked/i.test(x.text) && /V\d+\.\d+\.\d+-\d+/.exec(x.text)?.[0]) || '';
+    if (parked) { if (seen.has(parked)) continue; seen.add(parked); }
     const text = String(it.summary || x.text || '');
     out.push({
       key: 'h|' + OwnerInbox.keyOf(x), label: decide ? 'Decision' : 'Blocked', sender: x.from || 'Unknown', project, color: colorOf(project),

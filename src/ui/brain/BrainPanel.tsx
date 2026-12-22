@@ -1,10 +1,11 @@
 // V1.3.14: the brain panel of Roles & Skills: four thinking cards, the canvas (BrainCanvas engine), the Internal /
 // External tabs, Pause and Reset, the collapsible legend and the hover tip. Same look and behaviour as the mockup.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Maximize2 } from 'lucide-react';
+import { Globe, Maximize2, Network } from 'lucide-react';
 import type { BrainRole, BrainSkill } from '../api';
 import { Segmented } from '../components/Segmented';
 import { BrainEngine, type CardText, type Mode, type RingInfo, type ThinkStep } from './engine';
+import { readStyle, saveStyle, type BrainStyle } from './brainStyle';
 import type { BNode } from './scene';
 
 interface Props {
@@ -43,6 +44,7 @@ export function BrainPanel(p: Props) {
   const [tip, setTip] = useState<{ n: BNode; x: number; y: number; w: number; h: number } | null>(null);
   const [play, setPlay] = useState(true);
   const [legOpen, setLegOpen] = useState(true);
+  const [style, setStyle] = useState<BrainStyle>(() => readStyle());
 
   useEffect(() => {
     const e = new BrainEngine(cv.current!, host.current!, {
@@ -59,6 +61,7 @@ export function BrainPanel(p: Props) {
   }, []);
   useEffect(() => { eng.current?.setData(p.roles, p.skills); }, [p.roles, p.skills]);
   useEffect(() => { eng.current?.setMode(p.mode); }, [p.mode]);
+  useEffect(() => { if (eng.current) eng.current.style = style; }, [style]);
   useEffect(() => { eng.current?.setSel(p.sel); }, [p.sel]);
   useEffect(() => { eng.current?.setHov(p.hov); }, [p.hov]);
   useEffect(() => { if (p.liveKey) eng.current?.restart(200); }, [p.liveKey]);
@@ -110,6 +113,13 @@ export function BrainPanel(p: Props) {
           <button type="button" className="btn" onClick={togglePlay}>{play ? 'Pause thinking' : 'Resume thinking'}</button>
           <button type="button" data-qa="safe" className="btn" title="Reset view" aria-label="Reset view" onClick={() => eng.current?.resetView()}><Maximize2 size={14} strokeWidth={1.8} /></button>
         </div>
+        {p.mode === 'internal' && (
+          <div className="br-style">
+            <Segmented<BrainStyle> ariaLabel="Brain style" value={style} onChange={(v) => { setStyle(v); saveStyle(v); }}
+              options={[{ value: 'wire', label: <><Globe size={14} /><span>Wireframe</span></>, title: 'Wireframe: fold lines', ariaLabel: 'Wireframe' },
+                { value: 'neural', label: <><Network size={14} /><span>Neural</span></>, title: 'Neural: points and links', ariaLabel: 'Neural' }]} />
+          </div>
+        )}
         <div className="br-hint">Drag to rotate · shift-drag to pan · scroll to zoom · double-click to reset · click a node</div>
         {tipBody}
       </div>

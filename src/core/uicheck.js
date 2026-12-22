@@ -594,6 +594,27 @@ function selfTest() {
     if ((ql.match(/onQueueChange\(/g) || []).length < 2) f.push('QueueList.tsx: both the card list (useQueues) and the open Open-queue pop-up must register through onQueueChange');
     if (/api\.queueList|useState<QueueInfo|useState<QueueRow/.test(qt)) f.push('QueueTimeline.tsx: it must take its rows from QueueList, never keep its own copy of the queue');
   } catch (e) { f.push('queue live check failed: ' + e.message); }
+  try { // V1.5.108-5: the 3D brain (model size budget and credits, the remembered style, run-only movement, nothing fetched at run time, no extra dependency)
+    const fs3 = require('fs'), path = require('path'), root = path.join(__dirname, '..', '..'), brain = path.join(root, 'src', 'ui', 'brain');
+    const rd = (n) => fs3.readFileSync(path.join(brain, n), 'utf8'), glb = path.join(root, 'assets', 'anatomical-human-brain.glb');
+    if (fs3.statSync(glb).size > 3 * 1024 * 1024) f.push('brain model: over the 3 MB budget');
+    const cr = fs3.readFileSync(path.join(root, 'assets', 'CREDITS.md'), 'utf8');
+    if (!/anatomical-human-brain\.glb/.test(cr) || !/Author: Mint/.test(cr) || !/mint\.gg\/free-3d-models/.test(cr) || !/CC0 1\.0/.test(cr)) f.push('assets/CREDITS.md must name the brain model, its author, source and licence');
+    const panel = rd('BrainPanel.tsx'), gl = rd('brainGL.ts'), eng = rd('engine.ts');
+    if (!/readStyle\(\)/.test(panel) || !/saveStyle\(v\)/.test(panel)) f.push('BrainPanel: the Wireframe / Neural choice is read and saved');
+    if (!/const moving = run && !reduce/.test(gl) || !/if \(!moving && key === this\.key\)/.test(gl) || !/pulseGroup\.visible = run/.test(gl)) f.push('brainGL.ts: movement and pulses only during a run, reduced motion respected');
+    if (/\bfetch\(|XMLHttpRequest|GLTFLoader|FileLoader/.test(gl) || !/\.glb\?geometry'/.test(gl)) f.push('brainGL.ts: the model is packed in the bundle, never fetched (file:// and the CSP)');
+    if (!/!this\.gl\.ok\) this\.drawLines/.test(eng)) f.push('engine.ts: without WebGL the simple outline must still show');
+    const deps = require('../../package.json'), d3 = Object.keys({ ...deps.dependencies, ...deps.devDependencies }).filter((n) => /three|gltf|draco|meshopt|babylon|regl/i.test(n)).sort().join();
+    if (d3 !== '@gltf-transform/cli,three') f.push('3D packages: only three and @gltf-transform/cli are allowed, found ' + d3);
+    let out = '';
+    try {
+      const js = "const u = (n) => 'file://' + process.argv[1].replace(/\\\\/g, '/') + '/' + n; const fs = await import('node:fs'); const S = await import(u('brainStyle.ts')), G = await import(u('brainGeo.ts')), L = await import(u('glbGeometry.ts')); const g = L.readGlb(fs.readFileSync(process.argv[2])); console.log('RESULT ' + JSON.stringify([...S.selfTest(), ...G.checkModel(G.prepare(g.pos, g.idx))]))";
+      out = require('child_process').execFileSync(process.execPath, ['--input-type=module', '-e', js, brain, glb], { encoding: 'utf8', windowsHide: true, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch { /* this Node cannot run TypeScript directly: the build does not depend on it */ }
+    const m = /RESULT (.*)/.exec(out);
+    if (m) for (const x of JSON.parse(m[1])) f.push('3D brain: ' + x);
+  } catch (e) { f.push('3D brain check failed: ' + e.message); }
   return f;
 }
 

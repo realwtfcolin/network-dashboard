@@ -266,6 +266,7 @@ require('./src/main-hive').register(currentVault);   // The Hive tile: heartbeat
 require('./src/main-appstatus').register(() => win, __dirname);   // V1.5.76: newest UI build id, "restart to update", whole-window reload
 require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);
+require('./src/main-answer').register(currentVault, notifyChanged);   // V1.5.107: answer an Inbox ask (local window only)
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
 require('./src/main-inbox').register(currentVault, notifyChanged);   // V1.5.84: Inbox Delete forever (confirmed, report files only)

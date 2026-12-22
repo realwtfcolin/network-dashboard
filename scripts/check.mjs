@@ -17,6 +17,13 @@ const walk = (dir) => (existsSync(dir) ? readdirSync(dir).flatMap((n) => {
 
 const files = [...['main.js', 'preload.js'].map((f) => join(ROOT, f)).filter(existsSync), ...walk(join(ROOT, 'src'))];
 const failures = [];
+// A src/core module the window imports must not require() at top level: the page has no require and opens blank.
+const UI = join(ROOT, 'src', 'ui');
+for (const f of readdirSync(UI, { recursive: true }).filter((n) => /\.tsx?$/.test(n) && !/\.d\.ts$/.test(n))) {
+  for (const [, m] of readFileSync(join(UI, f), 'utf8').matchAll(/from '(?:\.\.\/)+core\/([\w-]+)(?:\.js)?'/g)) {
+    if (/^(?:const|let|var)\b.*\brequire\(/m.test(readFileSync(join(ROOT, 'src', 'core', m + '.js'), 'utf8'))) failures.push(`ui/${f} imports core/${m}.js, which calls require() at top level: the window would be blank`);
+  }
+}
 for (const f of files) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { failures.push(`syntax: ${f}\n${String(e.stderr || e.message).split('\n').slice(0, 6).join('\n')}`); }

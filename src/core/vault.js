@@ -74,8 +74,8 @@ function splitSummary(text) {
 // V1.0.1: "Asking you to: ..." / "Suggested decision: Approve|Decline: reason" lines; missing parts give nulls.
 function askParts(text) {
   const t = String(text || '');
-  const a = t.match(/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Suggested decision:|Title:|What this is|In short:|Details:)|$)/i);
-  const d = t.match(/Suggested decision:\s*(Approve|Decline)\b[:.,\s-]*([\s\S]*?)(?=\s*(?:Title:|What this is|In short:|Details:)|$)/i);
+  const a = t.match(/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Suggested decision:|Title:|What this is|In short:|Details:|Choices:|Needs file:|Open: https|Hand step:)|$)/i);
+  const d =t.match(/Suggested decision:\s*(Approve|Decline)\b[:.,\s-]*([\s\S]*?)(?=\s*(?:Title:|What this is|In short:|Details:)|$)/i);
   const ti = t.match(/Title:\s*([\s\S]*?)(?=\s*(?:Asking you to|Suggested decision:|What this is|In short:|Details:)|$)/i);
   // V1.0.10: a suggestion always exists; a missing one becomes Decline and is marked incomplete.
   return { ask: a && a[1].trim() ? a[1].trim() : null, title: ti && ti[1].trim() ? ti[1].trim() : null,

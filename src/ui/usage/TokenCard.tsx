@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { onVaultChange } from '../graph/useLive';
+import { TokenLegend } from './TokenLegend';
 
 interface Bucket { input: number; output: number; cacheRead: number; cacheWrite: number; total: number; requests: number }
 interface Session extends Bucket { id: string; project: string; start: number; end: number }
@@ -41,8 +42,9 @@ export function TokenCard({ colorOf }: { colorOf: (project: string) => string })
       <div className="ov-blab">{days.map((d) => <span key={d.k}>{d.label}</span>)}</div>
       {(projects.length > 0 || recent.length > 0) && (
         <div className="ov-tkx">
-          {projects.length > 0 && <p>{projects.map(([n, b]) => <span key={n} title={tip(b)} style={{ marginRight: 12, color: colorOf(n) }}>{n} <b>{fmt(b.total)}</b></span>)}</p>}
-          {recent.length > 0 && <p style={{ opacity: 0.8 }}>Latest runs: {recent.map((s) => <span key={s.id} title={tip(s)} style={{ marginRight: 12 }}>{s.project} {fmt(s.total)}</span>)}</p>}
+          {projects.length > 0 && <p className="ov-tkrow">{projects.map(([n, b]) => <span key={n} className="ov-tkbox" title={`${n}: ${tip(b)}`} style={{ borderColor: colorOf(n) }}><b>{fmt(b.total)}</b></span>)}</p>}
+          {recent.length > 0 && <p className="ov-tkrow">Latest runs: {recent.map((s) => <span key={s.id} className="ov-tkbox" title={`${s.project}: ${tip(s)}`} style={{ borderColor: colorOf(s.project) }}>{fmt(s.total)}</span>)}</p>}
+          <p><TokenLegend names={[...new Set([...projects.map(([n]) => n), ...recent.map((s) => s.project)])]} colorOf={colorOf} /></p>
         </div>
       )}
     </div>

@@ -104,6 +104,9 @@ contextBridge.exposeInMainWorld('api', {
   brainSuggest:(target, kind, text) => ipcRenderer.invoke('brain:suggest', String(target), kind === 'skill' ? 'skill' : 'role', String(text)),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
+  answerHandoff: (x, answer) => ipcRenderer.invoke('handoff:answer', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, String(answer)),   // V1.5.107
+  handoffFile: (x, name, bytes) => ipcRenderer.invoke('handoff:needFile', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, String(name), bytes),
+  handoffOpenLink: (x) => ipcRenderer.invoke('handoff:openLink', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }),
   autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35
   agentsList: () => ipcRenderer.invoke('agents:list'),                      // Subagents tab: roles + what each is doing
   providersStatus: (force) => ipcRenderer.invoke('providers:status', !!force), // agent providers (Claude Code, Codex)

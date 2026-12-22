@@ -101,7 +101,7 @@ const CHANNELS = {
   'window:reload': { kind: 'invoke', owner: 'src/main-appstatus.js', does: 'Reload the whole window from the built UI. Local window only.' },
   'inbox:purge': { kind: 'invoke', owner: 'src/main-inbox.js', does: 'Inbox Delete forever: deletes ONLY a Round Report and its (raw) twin in the project\'s notes/Reports, after the window\'s confirm pop-up (confirmed must be true); one line per file in Claude/notes/Deleted Log.md. Local window only.' },
   'queue:reorder': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Drag to reorder the open queue: the open rounds are put in the given order and renumbered to match (src/core/queueorder.js); Handoffs, Tasks and Inbox lines that name them follow. Never while the project runs. Local window only.' },
-  'install:run': { kind: 'invoke', owner: 'src/main-install.js', does: 'The Install button: runs one npm package or winget install that is written for a parked round, then re-queues it. Local window only.' },
+  'install:run': { kind: 'invoke', owner: 'src/main-install.js', does: 'The Install and Download buttons: runs one npm or winget install, or saves one named https file, written for a parked round, then re-queues it. Local window only.' },
   'install:status': { kind: 'invoke', owner: 'src/main-install.js', does: 'Progress and last lines of the Install button run (read only).' },
   'requeue:check': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Which parked rounds and tasks the queue pop-ups can re-queue, and why not (read only).' },
   'requeue:round': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Re-queue a parked round from the queue pop-up: its parked marks come off in TWEAKS.md. A missing command is allowed first only after a confirm that names it; refused for an unchanged reason or a command the app cannot allow. Local window only.' },
@@ -123,6 +123,9 @@ const CHANNELS = {
   'fanout:status': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Workers, merge step and times of the current or last fan-out.' },
   'handoff:approve': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Approve a needs-Colin handoff.' },
   'handoff:decline': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Decline a needs-Colin handoff.' },
+  'handoff:answer': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Write Colin\'s answer on a needs-Colin line and hand it to the role that asked.' },
+  'handoff:needFile': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Copy the file Colin picked into that project\'s notes/Attachments and write its path on the line.' },
+  'handoff:openLink': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Open the https link named on a needs-Colin line in the browser.' },
   // V1.3.6 remote access: local window only (never remote: true; src/core/remote.js refuses the whole remote: area)
   'remote:status': { kind: 'invoke', owner: 'src/main-remote.js', does: 'Remote access state: on/off, address, link with token (this session only), Tailscale state, QR.' },
   'remote:set': { kind: 'invoke', owner: 'src/main-remote.js', does: 'Switch remote access on or off (starts or stops the 127.0.0.1 server).' },

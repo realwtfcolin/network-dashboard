@@ -136,8 +136,8 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     return (
       <div className={`bk-acts${wide ? '' : ' stack'}`}>
         {b.round && (b.installs || []).map((c) => <InstallButton key={c.command} project={b.project} round={b.round} cmd={c} className="btn btn-primary bk-btn" onDone={() => { void reloadBlockers(); void reloadMarks(); onDone?.(); }} />)}
-        <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
-          onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>
+        {!(perm && !b.allow) && <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
+          onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>}
         {parkedItem ? <>
           <Button className="bk-btn" disabled={busy} title="It is finished: mark its parked items done; nothing runs" onClick={() => { setErr(''); setPop('done'); }}><Check size={14} aria-hidden="true" />Mark done</Button>
           <Button className="bk-btn" disabled={busy} title="Not wanted: take its parked items out of the queue; nothing is deleted" onClick={() => { setErr(''); setPop('remove'); }}><X size={14} aria-hidden="true" />Remove</Button>
@@ -164,7 +164,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
       {b.entry && <><h3 className="bk-h3">Command</h3><pre className="bk-pre">{ents.join('\n') || b.entry}</pre><p className="bk-p bk-faint">{safeOk ? 'Allow also runs it once, now.' : NOT_ALLOWED}</p></>}
       {err && <div className="bk-errline" role="alert">{err}</div>}
       <div className="bk-foot">
-        <button type="button" className="bk-ico bk-ico-ok" aria-label="Allow" title={resolveOff || 'Allow'} disabled={busy || !!resolveOff} onClick={() => { setErr(''); setPop('resolve'); }}><Check size={16} aria-hidden="true" /></button>
+        {!!b.allow && <button type="button" className="bk-ico bk-ico-ok" aria-label="Allow" title={resolveOff || 'Allow'} disabled={busy || !!resolveOff} onClick={() => { setErr(''); setPop('resolve'); }}><Check size={16} aria-hidden="true" /></button>}
         <button type="button" className="bk-ico bk-ico-no" aria-label="Deny" title="Deny" disabled={busy} onClick={() => { setNote(''); setPop('dismiss'); }}><X size={16} aria-hidden="true" /></button>
         <Button className="bk-btn" disabled={busy || sent} onClick={() => void debug()}><Bug size={14} aria-hidden="true" />{sent ? 'Sent' : 'Debugger'}</Button>
       </div>

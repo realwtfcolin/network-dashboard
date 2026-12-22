@@ -96,7 +96,14 @@ function list(input) {
       risk: perm ? (cands.length ? 'Low: only the exact command named above is added; it can be removed from the allowlist later.' : 'Unknown: no command was named, so nothing can be added from here.') : '',
       safer: perm ? 'Send it to the Debugger to find another way, or Deny and the entry is not asked about again.' : '' });
   }
-  return out;
+  // V1.5.107-3: one card per parked item: two handoff lines naming the same item make one row (the permission one wins).
+  const itemOf = (b) => ((b.kind === 'parked' || b.kind === 'permission') && b.round ? (/V\d+\.\d+\.\d+-\d+/.exec(`${b.reasonText || ''} ${(b.ref && b.ref.text) || ''}`) || [''])[0] : '');
+  const one1 = new Map();
+  for (const b of out) {
+    const id = itemOf(b), had = one1.get(`${b.project}|${id}`);
+    if (id && (!had || (had.kind === 'parked' && b.kind === 'permission'))) one1.set(`${b.project}|${id}`, b);
+  }
+  return out.filter((b) => !itemOf(b) || one1.get(`${b.project}|${itemOf(b)}`) === b);
 }
 
 // The open blocker that stops this run, or null. Run and Auto use this. A pause or stop file stops the whole project; anything else only its own

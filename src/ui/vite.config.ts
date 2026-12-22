@@ -3,7 +3,9 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readGlb } from './brain/glbGeometry';
 
 const uiRoot = fileURLToPath(new URL('.', import.meta.url));
 const outDir = fileURLToPath(new URL('../../dist-ui', import.meta.url));
@@ -31,10 +33,24 @@ const classicAsEsm = (): Plugin => ({
   },
 });
 
+// V1.5.108: `import ... from 'x.glb?geometry'` packs a model's shape into the bundle as plain data. The built app runs from file://
+// under the strict CSP above, so nothing is fetched at run time (and the textures, which would need blob: images, stay out).
+const glbGeometry = (): Plugin => ({
+  name: 'nd-glb-geometry',
+  enforce: 'pre',
+  load(id) {
+    if (!id.endsWith('.glb?geometry')) return null;
+    const file = id.slice(0, -'?geometry'.length);
+    this.addWatchFile(file);
+    const g = readGlb(readFileSync(file)), b64 = (a: Float32Array | Uint32Array) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+    return { code: `export const pos = "${b64(g.pos)}";\nexport const idx = "${b64(g.idx)}";\n`, map: null };
+  },
+});
+
 export default defineConfig({
   root: uiRoot,
   base: './',
-  plugins: [classicAsEsm(), react(), tailwindcss(), cspOnBuild()],
+  plugins: [glbGeometry(), classicAsEsm(), react(), tailwindcss(), cspOnBuild()],
   server: { port: 5173, strictPort: true },
   build: { outDir, emptyOutDir: true, target: 'chrome120' },
 });

@@ -8,6 +8,7 @@ import { area, line, curveMonotoneX } from 'd3-shape';
 import { bisector } from 'd3-array';
 import { Segmented } from '../components/Segmented';
 import { Chip } from '../components/Chip';
+import { ChipScroller } from './ChipScroller';
 import { useCountUp, useSize } from './hooks';
 import { OTHER, STALE_MS, fmtAgo, fmtDur, visible, type Range, type StackPoint } from './model';
 
@@ -70,11 +71,12 @@ export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onTogg
       <div className="ov-chead">
         <h2 className="ov-h2">Usage over time</h2>
         <Segmented options={RANGES} value={rangeKey} onChange={(k) => { setHov(null); onRange(k); }} ariaLabel="Chart range" />
-        <span className="flex-1" />
-        {names.map((n) => (
-          <Chip key={n} color={colorOf(n)} onClick={() => onToggle(n)} className={hidden.has(n) ? 'ov-off' : ''}
-            title={`${hidden.has(n) ? 'Show' : 'Hide'} ${n}${n === OTHER ? ' (chats and lines with no project; with the other entries it adds up to the total)' : ''}`}>{n}</Chip>
-        ))}
+        <ChipScroller>
+          {names.map((n) => (
+            <Chip key={n} color={colorOf(n)} onClick={() => onToggle(n)} className={hidden.has(n) ? 'ov-off' : ''}
+              title={`${hidden.has(n) ? 'Show' : 'Hide'} ${n}${n === OTHER ? ' (chats and lines with no project; with the other entries it adds up to the total)' : ''}`}>{n}</Chip>
+          ))}
+        </ChipScroller>
       </div>
       <div className="ov-stats">
         <div className="ov-stat">Used now<b>{cur ? used.toFixed(1) : '—'}<small>%</small></b></div>

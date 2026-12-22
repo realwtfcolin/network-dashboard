@@ -33,7 +33,7 @@ export interface RunLogEntry { date: string; stamp: string; version: string; res
 export type QueueStatus = 'queued' | 'next' | 'later' | 'parked' | 'needs-colin';
 /** V1.5.12-6: with `full`, each row also carries summary, priority, itemsTotal and status (src/core/queuedetail.js). */
 export interface QueueRow { id: string; title: string; open: number; summary?: string; priority?: string; itemsTotal?: number; status?: QueueStatus; builder?: number; owners?: string[]; otherIds?: string[] }
-export interface InstallCmd { command: string; show: string; kind: 'npm' | 'winget' }
+export interface InstallCmd { command: string; show: string; kind: 'npm' | 'winget' | 'download'; packages?: string[]; url?: string; size?: string; folder?: string }
 export interface InstallRun { status: 'idle' | 'running' | 'done' | 'failed'; command: string; lines: string[]; note: string }
 export type InstallReply = ({ ok: true } & InstallRun) | { ok: false; error: string } | null;
 export interface Requeue { why: string; reason: string; allow?: string[]; inbox?: boolean; installs?: InstallCmd[]; askInstall?: string }
@@ -179,6 +179,10 @@ export interface DashboardApi {
   brainSuggest(target: string, kind: 'role' | 'skill', text: string): Promise<ApiResult>;
   approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   declineHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
+  // V1.5.107: answer an Inbox ask (PC only; null on the phone)
+  answerHandoff(x: HandoffRef, answer: string): Promise<ApiResult | null>;
+  handoffFile(x: HandoffRef, name: string, bytes: Uint8Array): Promise<ApiResult | null>;
+  handoffOpenLink(x: HandoffRef): Promise<ApiResult | null>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;
   providersStatus(force?: boolean): Promise<unknown>;
