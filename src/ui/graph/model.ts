@@ -8,6 +8,8 @@ export interface Project {
   id: string; name: string; general?: boolean; running?: boolean; paused?: boolean; hasWork?: boolean;
   currentRound?: string; nextRound?: string; roundNum?: string; roundTitle?: string; inboxNew?: number;
   suggested?: { level?: string } | null;
+  queue?: string;   // V1.5.128-1: the General tasks lane: the running task's queue, from its lock file
+  laneQueues?: string[];   // V1.5.130-1: the queue of each live own-lane run
 }
 export interface VaultNode { id: string; type: string; label: string; data?: Record<string, unknown> | null; mode?: boolean; specialist?: boolean }
 export interface VaultEdge { id: string; from: string; to: string; kind: string; label?: string; count?: number }
@@ -28,7 +30,7 @@ export interface GNode {
 export interface GEdge { id: string; from: string; to: string; kind: string; label: string }
 
 /** One live step of a run: the edge it travels and who it is for. */
-export interface LiveStep { project: string; step: string; round: string; since: number; from: string; to: string; level: string }
+export interface LiveStep { project: string; step: string; round: string; since: number; from: string; to: string; level: string; text?: string }
 
 const R = { colin: 30, assistant: 36, agent: 26, tool: 24, mode: 34, project: 26 };   // V1.5.69-2: the three mode roles are the biggest roles
 const STEP_WORD: Record<string, string> = { 'pm-plan': 'Plan', builder: 'Build', 'pm-review': 'Review', task: 'Task', deploy: 'Deploy' };

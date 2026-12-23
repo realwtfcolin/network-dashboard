@@ -8,7 +8,7 @@ function readLock(text) {
   if (!m) return null;
   const pid = Number(m[1]);
   if (!(pid > 0)) return null;
-  const d = m[2] ? new Date(m[2].trim()) : null;
+  const d = m[2] ? new Date(m[2].trim().split(/\s+/)[0]) : null;   // a queue name may follow the time
   return { pid, started: d && !isNaN(d) ? d : null };
 }
 

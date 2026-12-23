@@ -56,6 +56,7 @@ export class BrainGL {
   private pulses: { l: number; fw: boolean; t: number; sp: number }[] = [];
   private level = 0;
   private W = 0; private H = 0;
+  private sized = false; private due = 0;
   private key = '';
   private last = 0; private slow = 0; private frames = 0;
   private lost = (e: Event) => { e.preventDefault(); this.ok = false; this.el.style.display = 'none'; };
@@ -145,11 +146,24 @@ export class BrainGL {
     trail.needsUpdate = true; head.needsUpdate = true;
   }
 
+  /** V1.5.129-1: a new buffer costs ~8 ms, so while the size keeps changing the old one is stretched by CSS (the
+   *  projection follows W and H, so nodes and brain stay aligned) and settle() makes the new one once it rests. */
   resize(W: number, H: number) {
     this.W = W; this.H = H; this.key = '';
     if (!this.ok || !W || !H) return;
+    if (!this.sized) this.alloc(); else this.due = performance.now() + 150;
+  }
+
+  /** True when the delayed buffer was just made (it is blank: draw in the same frame). */
+  settle(now: number) {
+    if (!this.ok || !this.due || now < this.due || !this.W || !this.H) return false;
+    this.alloc(); return true;
+  }
+
+  private alloc() {
+    this.due = 0; this.sized = true; this.key = '';
     this.r.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVELS[this.level].dpr));
-    this.r.setSize(W, H, false);
+    this.r.setSize(this.W, this.H, false);
   }
 
   /** Draw one frame if anything changed. `k` is the scene's growth factor (more roles, bigger brain). */
@@ -179,7 +193,7 @@ export class BrainGL {
     // measure only steady movement; a long gap is a hidden window, not a slow one
     if (moving && ms > 0 && ms < 250) {
       this.slow += ms; this.frames++;
-      if (this.frames >= 60) { const lv = nextLevel(this.level, this.slow / this.frames); this.slow = 0; this.frames = 0; if (lv !== this.level) { this.level = lv; this.resize(this.W, this.H); } }
+      if (this.frames >= 60) { const lv = nextLevel(this.level, this.slow / this.frames); this.slow = 0; this.frames = 0; if (lv !== this.level) { this.level = lv; this.due = 1; } }
     }
   }
 

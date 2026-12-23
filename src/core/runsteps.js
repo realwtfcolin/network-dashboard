@@ -24,7 +24,12 @@ function laneOfTask(role, text, tag) {
 const fileLane = (role, text) => (/\[vault-check /.test(text) || isDebugger(role) || laneTag(text) ? text : `${text} [lane general]`);
 
 /** 'vault' | 'debug' | 'task' for a running task, from its role and stored markers only (never its wording). */
-const typeOfRole = (role, text) => ROLE_TYPE[String(role || '').trim()] || (/\[vault-check /.test(String(text || '')) ? 'vault' : laneTag(text) === 'debug' ? 'debug' : 'task');
+const RUN_LANE = /^\s*\[lane (general|debug|vault)\]/i;   // V1.5.128-1: a run line starts with its queue, which beats the role
+const typeOfRole = (role, text) => {
+  const q = ((RUN_LANE.exec(String(text || '')) || [])[1] || '').toLowerCase();
+  if (q) return q === 'general' ? 'task' : q;
+  return ROLE_TYPE[String(role || '').trim()] || (/\[vault-check /.test(String(text || '')) ? 'vault' : laneTag(text) === 'debug' ? 'debug' : 'task');
+};
 
 /** The one step of a task run, named for what it is: "Vault check", "Debugging", or "Task · <Role>". */
 function taskLabel(role, text) {
@@ -42,8 +47,17 @@ const TYPES = {
 const typeOfRun = (stages, role, text) => ((stages || [])[0] && stages[0].id === 'task' ? typeOfRole(role, text) : 'round');
 const showsAhead = (type) => !!(TYPES[type] || TYPES.round).ahead;
 
+/** V1.5.128-1: the ONE rule for which card a run belongs to: 'general' | 'debug' | 'vault'. The run's queue (--queue) decides: from its
+ *  `> Task for` line (`[lane x]` prefix) first, then from its lock file, then from the role of the card the run bar started it from. */
+function cardOfRun({ role, text, queue, picked } = {}) {
+  const of = (r, t) => { const k = typeOfRole(r, t); return k === 'task' ? 'general' : k; };
+  return RUN_LANE.test(String(text || '')) ? of(role, text) : queue || of(role || picked, text);
+}
+
 function selfTest() {
   const f = [];
+  if (cardOfRun({ role: 'Builder', text: '[lane debug] x' }) !== 'debug' || cardOfRun({ queue: 'debug', picked: 'Builder' }) !== 'debug') f.push('a debug-queue run by a non-Debugger role must light only Debugging');
+  if (cardOfRun({ role: 'Vault Librarian', text: '[lane general] tidy' }) !== 'general' || cardOfRun({ role: 'Debugger', text: 'x', queue: 'general' }) !== 'general' || cardOfRun({ role: 'Builder', text: 'x', queue: 'debug' }) !== 'debug' || cardOfRun({ role: 'Debugger' }) !== 'debug' || cardOfRun({}) !== 'general') f.push('cardOfRun');
   if (typeOfRole('Vault Librarian') !== 'vault' || typeOfRole('Debugger') !== 'debug' || typeOfRole('Project Manager') !== 'task' || typeOfRole('') !== 'task') f.push('typeOfRole');
   if (taskLabel('Vault Librarian') !== 'Vault check' || taskLabel('Debugger') !== 'Debugging' || taskLabel('Art Director') !== 'Task · Art Director' || taskLabel('') !== 'Task') f.push('taskLabel');
   for (const t of ['task', 'vault', 'debug']) if (TYPES[t].steps.length !== 1 || showsAhead(t)) f.push(t + ' must be one step with no road ahead (no Check, no Review)');
@@ -55,4 +69,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { ROLE_TYPE, DEBUG_TEXT, TYPES, laneTag, stripLane, laneOfTask, fileLane, typeOfRole, taskLabel, typeOfRun, showsAhead, selfTest };
+module.exports = { ROLE_TYPE, DEBUG_TEXT, TYPES, laneTag, stripLane, laneOfTask, fileLane, typeOfRole, taskLabel, typeOfRun, showsAhead, cardOfRun, selfTest };

@@ -62,7 +62,7 @@ export function Stage(p: StageProps) {
       if (e) lit.set(e.id, c.base); else tmp.push({ key: 'tmp:' + st.project, from: st.from, to: st.to, color: c.base });
       work.set(st.to, c);
       // V1.5.69-3: a General-tasks-lane step lights ONLY its own task node (General tasks, Vault check or Debugging tasks), never the others
-      const tid = st.project === 'General tasks' ? taskNodeId(st.round) : null;
+      const tid = st.project === 'General tasks' ? taskNodeId(st.round, st.text) : null;
       const pn = tid ? p.nodes.find((n) => n.id === tid) : p.nodes.find((n) => n.project && n.project.name === st.project);
       if (pn) work.set(pn.id, c);
       if (tid) { const ae = edgeAt.get(pairKey('Assistant', tid)); if (ae) lit.set(ae.id, c.base); }

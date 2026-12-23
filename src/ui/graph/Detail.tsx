@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { Avatars } from '../core';
 import { springs, type ProjectColor } from '../tokens';
 import type { HandoffLine } from '../api';
+import type { InboxItem } from '../inbox/inboxModel';
 import { isDone, useMarks } from '../projects/attention';
 import { SplitButton } from '../fanout/SplitButton';
 import { stepWord, taskNodeId, type GNode, type LiveStep, type VaultData } from './model';
@@ -15,13 +16,16 @@ export interface Spot { x: number; y: number; w: number; h: number }
 
 const PANEL_W = 300;
 
-function statusOf(n: GNode, steps: LiveStep[], work: ProjectColor | null): string {
+// V1.5.126: `needs` = what the Inbox lists (useNeeds); same order as the Projects card: running, paused, needs you.
+function statusOf(n: GNode, steps: LiveStep[], work: ProjectColor | null, needs: InboxItem[]): string {
   // V1.5.69-3: a General-tasks-lane step belongs only to its own task node (General tasks, Vault check or Debugging tasks)
-  const mine = (s: LiveStep) => (s.project === 'General tasks' ? taskNodeId(s.round) === n.id : !!n.project && s.project === n.project.name);
+  const mine = (s: LiveStep) => (s.project === 'General tasks' ? taskNodeId(s.round, s.text) === n.id : !!n.project && s.project === n.project.name);
   const st = steps.find((s) => s.to === n.id || mine(s));
   if (st) return `${stepWord(st.step)} step${st.round ? ' · ' + st.round : ''} (${st.project})`;
-  if (n.project && n.project.running) return 'Running a round';
+  const otherLane = !!n.project?.general && (steps.some((s) => s.project === 'General tasks') || n.project.queue === 'debug' || n.project.queue === 'vault');   // a Vault check or Debugging run is theirs
+  if (n.project && n.project.running && !otherLane) return 'Running a round';
   if (n.project && n.project.paused) return 'Paused';
+  if (n.project && needs.some((i) => i.project === n.project!.name)) return 'Needs you';
   return work ? 'Working' : 'Idle';
 }
 
@@ -40,7 +44,7 @@ function tipPos(spot: Spot, stageW: number, stageH: number) {
   return { left, top };
 }
 
-export function HoverCard({ n, spot, steps, work, stageW = 1e5, stageH = 1e5 }: { n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null; stageW?: number; stageH?: number }) {
+export function HoverCard({ needs, n, spot, steps, work, stageW = 1e5, stageH = 1e5 }: { needs: InboxItem[]; n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null; stageW?: number; stageH?: number }) {
   return (
     <motion.div
       className="glass g-tip"
@@ -52,17 +56,18 @@ export function HoverCard({ n, spot, steps, work, stageW = 1e5, stageH = 1e5 }: 
     >
       <b>{n.label}</b>
       {n.sub && <span className="g-tip-sub">{n.sub}</span>}
-      <span>{statusOf(n, steps, work)}</span>
+      <span>{statusOf(n, steps, work, needs)}</span>
     </motion.div>
   );
 }
 
 interface DetailProps {
+  needs: InboxItem[];
   n: GNode; spot: Spot | null; stageW: number; data: VaultData | null; steps: LiveStep[]; work: ProjectColor | null;
   focus: string | null; onFocus: (p: string | null) => void; onClose: () => void;
 }
 
-export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onClose }: DetailProps) {
+export function Detail({ needs, n, spot, stageW, data, steps, work, focus, onFocus, onClose }: DetailProps) {
   const big = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = big.current;
@@ -94,7 +99,7 @@ export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onC
       <h3>{n.label}</h3>
       {n.sub && <p className="g-role">{n.sub}</p>}
       <dl>
-        <dt>Status</dt><dd>{statusOf(n, steps, work)}</dd>
+        <dt>Status</dt><dd>{statusOf(n, steps, work, needs)}</dd>
         {p && !p.general && <><dt>Round</dt><dd>{p.currentRound || 'none'}</dd></>}
         {p && !p.general && <><dt>Priority</dt><dd>{level ? level[0].toUpperCase() + level.slice(1) : 'Auto'}</dd></>}
         {p && p.inboxNew != null && <><dt>Pending notes</dt><dd>{p.inboxNew}</dd></>}
@@ -102,7 +107,7 @@ export function Detail({ n, spot, stageW, data, steps, work, focus, onFocus, onC
       </dl>
       {hs.length > 0 && (
         <ul className="g-hlist">
-          {hs.slice(0, 6).map((h, i) => <li key={i} title={h.text}>{h.from} → {h.to}: {h.type}{h.needsColin ? ' (needs you)' : ''}</li>)}
+          {hs.slice(0, 6).map((h, i) => <li key={i} title={h.text}>{h.from} → {h.to}: {h.type}{needs.some((i) => i.handoff === (h as HandoffLine)) ? ' (needs you)' : ''}</li>)}
         </ul>
       )}
       {p && p.general && ((p as { tasks?: { text: string; role: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 3).map((t, i) => (

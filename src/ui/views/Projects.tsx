@@ -30,9 +30,7 @@ import { useTaskAuto } from '../components/taskAuto';
 import { VaultCheckLine, type RoleInfo } from '../projects/VaultCheckLine';
 import { TaskQueue } from '../projects/TaskQueue';
 import { GeneralCurrentTask } from '../projects/CurrentTask';
-import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useActiveRole, type RoleTarget } from '../projects/taskRole';
-import { useActivity } from '../runprogress';
-import stepsMod from '../../core/runsteps.js';
+import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useRunCard, type RoleTarget } from '../projects/taskRole';
 import { HiveAvatar } from '../projects/HiveTile';
 import { LiveSiteAvatar } from '../projects/LiveSiteTile';
 import { SiteToggle } from '../projects/SiteToggle';
@@ -94,18 +92,16 @@ export function Projects() {
   const { confirm, el: confirmEl } = useConfirm();
   const { rows: blockers } = useBlockers(data);   // V1.5.60: a paused or blocked card shows the shared action row
   // V1.5.64: the Nightly vault check and the Debugger are run-dock targets: the General tasks project plus a label and a role.
-  const activeRole = useActiveRole();
   const [vaultInfo, setVaultInfo] = useState<RoleInfo>({ canRun: false, why: 'Not loaded yet' });
   const [debugInfo, setDebugInfo] = useState<RoleInfo>({ canRun: false, why: 'Not loaded yet', waiting: 0 });
   const gtProject = list.find((p) => p.general);
   const gtRunning = !!gtProject && (!!gtProject.running || live.mine.has(gtProject.name));
-  // V1.5.80 (Colin): a Debugging tasks run or a Vault check run lights ONLY its own card; General tasks never lights for them. What is running comes from the run itself
-  // (the role and the task text of its "> Task for <Role>:" line, so a run started by the schedule counts too), or from the card the run bar started it from.
+  // V1.5.80 (Colin): a Debugging tasks run or a Vault check run lights ONLY its own card; General tasks never lights for them. V1.5.128-1: the run's queue decides (useRunCard).
   useFoldTick();   // V1.5.81: redraw the cards when one is folded or unfolded
   const taskAuto = useTaskAuto().active;   // V1.5.104: Auto run on the task cards (projects: data.autoRuns)
-  const act = useActivity(), gtRun = act.progress.get('General tasks');
-  const runType: string = gtRunning ? (activeRole ? stepsMod.typeOfRole(activeRole) : gtRun && gtRun.role ? stepsMod.typeOfRole(gtRun.role, gtRun.task) : 'unknown') : 'none';
-  const generalRunning = gtRunning && (runType === 'task' || runType === 'unknown'), vaultRunning = gtRunning && runType === 'vault', debugRunning = gtRunning && runType === 'debug';
+  const runCard = useRunCard(gtProject?.queue);
+  const lanes = gtProject?.laneQueues || [];   // V1.5.130-1: own-lane runs light their card too
+  const generalRunning = (gtRunning && runCard === 'general') || lanes.includes('general'), vaultRunning = (gtRunning && runCard === 'vault') || lanes.includes('vault'), debugRunning = (gtRunning && runCard === 'debug') || lanes.includes('debug');
   const roleTarget = (label: string): RoleTarget | undefined => {
     if (!gtProject) return undefined;
     const isV = label === VAULT_CARD, info = isV ? vaultInfo : debugInfo;
@@ -134,7 +130,7 @@ export function Projects() {
     const on = selected === p.name;
     const attn = att.projects.get(p.name);   // V1.5.23: needs you or failed, not opened yet
     const mk = rep && rep.file && (rep.kind === 'needs' || rep.kind === 'fail') ? markOf(marks, p.name, rep.file) : null;   // V1.5.67-5: handled or read: check mark, no blinking
-    const st = statusOf(notMine ? { ...p, running: false } : p, live.mine.has(p.name) && !notMine, !!mk);
+    const st = statusOf(p.general && (notMine || generalRunning) ? { ...p, running: generalRunning } : p, live.mine.has(p.name) && !notMine, !!mk);
     const bk = p.general ? null : blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '');
     const site = p as { publish?: { can?: boolean } | null; deploy?: unknown; deploying?: boolean; siteState?: string };
     return (

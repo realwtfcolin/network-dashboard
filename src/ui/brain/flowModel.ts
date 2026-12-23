@@ -31,7 +31,7 @@ export function flowRuns(steps: Map<string, LiveStep>, progress: Map<string, Run
     });
     // A run seen only through its step events (no stage list): show just the step that is happening.
     if (!rows.length && step) rows = [{ id: step.step, label: stepWord(step.step), kind: 'current', role: think?.role || '', skill: think?.skill || '' }];
-    const sub = general ? prog?.task || '' : step?.round || prog?.round || '';
+    const sub = general ? prog?.task?.replace(/^\[lane \w+\]\s*/, '') || '' : step?.round || prog?.round || '';
     return { key, name, sub, color, rows, since: step?.since || prog?.startedAt || 0 };
   }).sort((a, b) => b.since - a.since);
 }

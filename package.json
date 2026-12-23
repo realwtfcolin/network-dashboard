@@ -10,7 +10,8 @@
     "build": "node scripts/check.mjs",
     "package": "electron-builder --win portable",
     "ui:dev": "vite --config src/ui/vite.config.ts",
-    "ui:build": "vite build --config src/ui/vite.config.ts"
+    "ui:build": "vite build --config src/ui/vite.config.ts",
+    "ui:perf": "node scripts/ui-perf.mjs"
   },
   "build": {
     "appId": "local.colinsdome.networkdashboard",

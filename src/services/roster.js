@@ -36,7 +36,7 @@ function lastActivity(logText) {
     const line = raw.trim();
     if (!line) continue;
     const gt = line.match(/^=== General task: (.+?) ===$/);
-    if (gt) { out.task = gt[1]; continue; }
+    if (gt) { out.task = gt[1].replace(/^\[lane \w+\]\s*/, ''); continue; }
     const e = parseLine(line);
     if (!e) continue;
     if (e.type === 'round') out.round = e.round;

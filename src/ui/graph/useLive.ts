@@ -75,7 +75,7 @@ export function applyRunEvent(ev: RunEvent | null | undefined, name: string, d: 
     const r = (n: string) => (n === '{project}' ? p.id : n);
     const lv = levels.get(name) || (d?.priorities && d.priorities[p.name]) || 'medium';
     const next = new Map(shared.steps), old = next.get(name);
-    next.set(name, { project: name, step: ev.step || '', round: ev.round || old?.round || p.currentRound || '', since: Date.now(), from: r(ev.edge.from), to: r(ev.edge.to), level: lv === 'auto' ? 'medium' : lv });
+    next.set(name, { project: name, step: ev.step || '', round: ev.round || old?.round || p.currentRound || '', since: Date.now(), from: r(ev.edge.from), to: r(ev.edge.to), level: lv === 'auto' ? 'medium' : lv, text: (ev as { text?: string }).text });
     patch({ steps: next });
     sharedNote(name, `${stepWord(ev.step || '')} step started${ev.round ? ' · ' + ev.round : ''}`);
   } else if (ev.type === 'round') {

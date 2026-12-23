@@ -21,6 +21,11 @@ export function liveIn(s: OrgState | undefined, folder: string, now: number): bo
   if (folder === 'Starred') return !!s && !!s.star;
   return !snoozed && !(s && s.folder);   // Inbox
 }
+/** V1.5.126: the one rule for "still needs Colin", the same as what the Inbox folder lists: not handled (done, archived, allowed, declined,
+ *  sent to the Debugger ...), not deleted, filed or snoozed, and not a usage report. `state` is by item key, `marks` by mark key. */
+export function stillNeeds<T extends { key: string; label?: string }>(items: T[], markKey: (i: T) => string, marks: ReadonlyMap<string, { how: string }>, state: Record<string, OrgState>, now: number): T[] {
+  return items.filter((i) => i.label !== 'Report' && marks.get(markKey(i))?.how !== 'handled' && liveIn(state[i.key], 'Inbox', now));
+}
 /** Folders with their own list of snapshots (the item may be gone from the vault): Archive, Deleted and every custom folder. */
 export const snapFolder = (f: string) => f === 'Archive' || f === TRASH || isCustom(f);
 /** The time a snapshot entry is sorted by (newest first). */
@@ -67,6 +72,12 @@ export function selfTest(): string[] {
   if (m.arch !== undefined || m.folder !== undefined) f.push('moving back to the Inbox leaves Archive and the folder');
   if (clearFolderPatch({ folder: 'a1', star: true }, 'a1').folder !== undefined || clearFolderPatch({ folder: 'b2' }, 'a1').folder !== 'b2') f.push('removing a folder sends only its items back to the Inbox');
   if (cleanName('  Work  stuff ', []) !== 'Work stuff' || cleanName('', []) || cleanName('inbox', []) || cleanName('Deleted', []) || cleanName('Work', ['work']) || cleanName('x'.repeat(50), []).length !== 30) f.push('folder names');
+  const it = ['open', 'done', 'allowed', 'debug', 'arch', 'trash', 'gone', 'filed', 'snoozed', 'read'].map((key) => ({ key, label: 'Blocked' }));
+  const how = new Map([['done', { how: 'handled' }], ['allowed', { how: 'handled' }], ['debug', { how: 'handled' }], ['read', { how: 'read' }]]);
+  const org: Record<string, OrgState> = { arch: { arch: 5 }, trash: { trash: 5 }, gone: { gone: 5 }, filed: { folder: 'a1' }, snoozed: { snooze: now + 5 }, read: { read: true } };
+  const left = (t: number) => stillNeeds([...it, { key: 'usage', label: 'Report' }], (i) => i.key, how, org, t).map((i) => i.key).join();
+  if (left(now) !== 'open,read') f.push('stillNeeds: marked done, allowed, sent-to-Debugger, archived, deleted, filed, snoozed and usage items must not show as waiting on Colin, got ' + left(now));
+  if (left(now + 10) !== 'open,snoozed,read') f.push('stillNeeds: a snoozed item comes back');
   if (!snapFolder('Archive') || !snapFolder(TRASH) || !snapFolder('f:a1') || snapFolder('Inbox') || snapFolder('Starred')) f.push('snapFolder');
   return f;
 }

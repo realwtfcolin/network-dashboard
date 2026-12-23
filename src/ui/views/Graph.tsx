@@ -1,5 +1,5 @@
 // V1.3.1 (R7b): the Graph view. Full-canvas animated glass graph with floating panels: Right now (top left),
-// Focus legend (bottom left), run dock (bottom centre), hover preview and the click-to-expand detail panel.
+// Focus legend (top right), run dock (bottom centre), hover preview and the click-to-expand detail panel.
 // Live by events only: vault:changed (debounced), run:line, run:exit and live; no timers that re-fetch.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
@@ -11,6 +11,7 @@ import { useGate, useLive } from '../graph/useLive';
 import { Stage } from '../graph/Stage';
 import { Legend, RightNow } from '../graph/Panels';
 import { newestStep, roleRing } from '../graph/statusModel';
+import { useNeeds } from '../inbox/useInbox';
 import { RunDock } from '../components/RunDock';
 import { WorkerList } from '../fanout/WorkerList';
 import { WorkerChips } from '../fanout/WorkerChips';
@@ -33,6 +34,8 @@ export function Graph() {
   });
   const gate = useGate();
   const { data, steps: stepMap } = live;
+  const needs = useNeeds(data);   // V1.5.126: the one source for "needs Colin" (what the Inbox lists): status box, nodes and legend
+  const needNames = useMemo(() => new Set(needs.map((i) => i.project).filter(Boolean)), [needs]);
   const graph = useMemo(() => (data ? buildGraph(data) : { nodes: [] as GNode[], edges: [], areas: [] }), [data]);
   // V1.3.10: a running fan-out adds orange split/merge pulses and per-role progress rings (look only).
   const fo = useFanout();
@@ -102,19 +105,19 @@ export function Graph() {
           selected={sel ? sel.id : null} rings={look.rings} hl={hl} reduce={reduce} onSelect={onSelect} onHover={onHover} />
       )}
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
-      <RightNow data={data} steps={steps} feed={live.feed} nodes={graph.nodes} colorFor={colorFor} reduce={reduce} />
-      <Legend projects={projects} focus={focus} onFocus={setFocus} />
+      <RightNow needs={needs} data={data} steps={steps} feed={live.feed} nodes={graph.nodes} colorFor={colorFor} reduce={reduce} />
+      <Legend needs={needNames} projects={projects} focus={focus} onFocus={setFocus} />
       <WorkerList />
       <WorkerChips project={target && !target.general ? target.name : undefined} />
       <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
         toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} />
       <AnimatePresence>
-        {hovNode && hover && <HoverCard key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)}
+        {hovNode && hover && <HoverCard needs={needs} key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)}
           stageW={box.current ? box.current.clientWidth : undefined} stageH={box.current ? box.current.clientHeight : undefined} />}
       </AnimatePresence>
       <AnimatePresence>
         {selNode && sel && (
-          <Detail key={'detail-' + selNode.id} n={selNode} spot={sel.spot} stageW={box.current ? box.current.clientWidth : 1000} data={data}
+          <Detail needs={needs} key={'detail-' + selNode.id} n={selNode} spot={sel.spot} stageW={box.current ? box.current.clientWidth : 1000} data={data}
             steps={steps} work={workOf(selNode.id)} focus={focus} onFocus={setFocus} onClose={() => setSel(null)} />
         )}
       </AnimatePresence>

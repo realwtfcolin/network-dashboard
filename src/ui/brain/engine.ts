@@ -69,13 +69,18 @@ export class BrainEngine {
   private pulses: Pulse[] = [];
   private drag: { x: number; y: number; pan: boolean; moved: number } | null = null;
   private ro: ResizeObserver;
+  /** V1.5.127-1: the host changed size; the next frame resizes and redraws together (never a cleared, blank canvas). */
+  private resized = false;
+  /** What was last drawn, and when: an unchanged still scene is not drawn again. */
+  private key = '';
+  private drawn = 0;
   private off: (() => void)[] = [];
 
   constructor(private cv: HTMLCanvasElement, private host: HTMLElement, private o: EngineOpts) {
     this.cx = cv.getContext('2d')!;
     this.sc = { internal: buildInternal([], []), external: buildExternal([], []) };
     this.gl = new BrainGL(host);
-    this.ro = new ResizeObserver(() => this.size());
+    this.ro = new ResizeObserver(() => { this.resized = true; });
     this.ro.observe(host);
     this.size();
     this.bind();
@@ -87,7 +92,7 @@ export class BrainEngine {
   setData(roles: BrainRole[], skills: BrainSkill[]) {
     this.roles = roles;
     this.sc = { internal: buildInternal(roles, skills), external: buildExternal(roles, skills) };
-    this.pulses = [];
+    this.pulses = []; this.key = '';
     if (!this.loaded) { this.loaded = true; this.resetView(); }   // later reloads keep the view where Colin left it
     this.restart(300);
   }
@@ -171,10 +176,17 @@ export class BrainEngine {
   // ---- drawing ----
   private frame = (t: number) => {
     this.raf = requestAnimationFrame(this.frame);
+    if (this.resized) { this.resized = false; this.size(); this.key = ''; }
+    if (this.gl.settle(t)) this.key = '';
     const c = this.cam, cx = this.cx;
     if (!c.W || !c.H) return;
     if (this.o.active() && !this.o.reduce() && !this.drag && performance.now() - this.last > 2200) c.yaw += 0.0016;
     const sc = this.sc[this.mode];
+    // Nothing moving and nothing changed: keep the picture. The half-second redraw picks up late avatars and usage rings.
+    const moving = this.pulses.length > 0 || (!this.o.reduce() && (this.o.active() || sc.nodes.some((n) => n.act)));
+    const key = [c.yaw, c.pitch, c.S, c.px, c.py, c.yo, c.W, c.H, this.mode, this.style, this.sel, this.hov, this.hi, this.o.reduce(), this.o.active()].join();
+    if (!moving && key === this.key && t - this.drawn < 500) return;
+    this.key = key; this.drawn = t;
     cx.clearRect(0, 0, c.W, c.H);
     const gl = cx.createRadialGradient(c.W / 2 + c.px, c.H / 2 + c.py, 10, c.W / 2 + c.px, c.H / 2 + c.py, unitPx(c) * 1.7 * c.S);
     gl.addColorStop(0, 'rgba(255,255,255,.07)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
@@ -320,7 +332,7 @@ export class BrainEngine {
     const E1 = sc.edges.find((e) => e.a.id === 'core' && e.b.id === mid.id), E2 = S ? sc.edges.find((e) => e.a.id === mid.id && e.b.id === S.id) : undefined;
     core.act = true;
     // The highlights stay as long as the step does; only the pulse repeats.
-    const light = () => { mid.act = true; if (E1) E1.act = true; if (S) S.act = true; if (E2) E2.act = true; };
+    const light = () => { this.key = ''; mid.act = true; if (E1) E1.act = true; if (S) S.act = true; if (E2) E2.act = true; };
     if (rm) { light(); return; }
     const travel = () => {
       if (gen !== this.gen) return;

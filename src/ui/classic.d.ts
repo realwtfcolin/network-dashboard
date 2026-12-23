@@ -19,7 +19,7 @@ declare module '*/core/livelevel.js' {
   export default m;
 }
 declare module '*/core/runsteps.js' {
-  const m: { typeOfRole(role: string, text?: string): 'vault' | 'debug' | 'task'; taskLabel(role: string, text?: string): string; typeOfRun(stages: { id: string }[], role?: string, text?: string): 'round' | 'vault' | 'debug' | 'task'; showsAhead(type: string): boolean };
+  const m: { typeOfRole(role: string, text?: string): 'vault' | 'debug' | 'task'; taskLabel(role: string, text?: string): string; typeOfRun(stages: { id: string }[], role?: string, text?: string): 'round' | 'vault' | 'debug' | 'task'; showsAhead(type: string): boolean; cardOfRun(o: { role?: string; text?: string; queue?: string; picked?: string }): 'general' | 'debug' | 'vault' };
   export default m;
 }
 declare module '*/core/stages.js' {

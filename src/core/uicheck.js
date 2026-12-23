@@ -521,7 +521,7 @@ function selfTest() {
   try { // V1.5.80: a Debugging tasks / Vault check run lights only its own card; bugs are filed for the Debugger, never General tasks
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const pj = rd('ui', 'views', 'Projects.tsx'), HQ = require('./hqueue'), RS = require('./runsteps'), T = require('./tasks');
-    if (!/generalRunning/.test(pj) || !/notMine/.test(pj) || !/runType === 'debug'/.test(pj) || /waiting > 0\)/.test(pj)) f.push('Projects: General tasks must not light up for a Debugging tasks or Vault check run (generalRunning / notMine), and no guessing by waiting count');
+    if (!/generalRunning/.test(pj) || !/notMine/.test(pj) || !/runCard === 'debug'/.test(pj) || /waiting > 0\)/.test(pj)) f.push('Projects: General tasks must not light up for a Debugging tasks or Vault check run (generalRunning / notMine), and no guessing by waiting count');
     const h = (o) => ({ status: 'open', tag: 'change', needsColin: false, date: '2026-12-21', ...o });
     if (HQ.roleFor(h({ from: 'Debugger', to: 'Project Manager', text: 'V0.5.0-1 failed and was parked; hop 2/2' })) !== 'Debugger' || HQ.roleFor(h({ from: 'Builder', to: 'Project Manager', text: 'The build failed with an error in x.ts' })) !== 'Debugger') f.push('hqueue.roleFor: a failure, bug or parked item is a Debugger task, never a General task');
     if (HQ.roleFor(h({ from: 'Builder', to: 'Art Director', text: 'Sketch the new list' })) !== 'Project Manager') f.push('hqueue.roleFor: ordinary changes still go to the Project Manager');
@@ -581,6 +581,8 @@ function selfTest() {
     const sbCss = css.slice(css.indexOf('V1.5.57-4'));
     if (!/\.g-now\.sb \{[^}]*max-width: calc\(100vw - 32px\)/.test(sbCss) || /\n\.sb-(?!dot)[\w-]* \{[^}]*[^-]width: \d+px/.test(sbCss) || !/prefers-reduced-motion: reduce\) \{ \.sb-spin/.test(sbCss) || /#FF9F43/i.test(sbCss)) f.push('graph.css: the status box may not clip (max-width, no fixed widths outside the size steps), stops spinning under Reduce motion and never uses the orange working border');
     if (!/roleRing\(/.test(gv) || !/hl=\{hl\}/.test(gv) || !/nd:dock-run/.test(dock)) f.push('Graph: the working role ring (roleRing, hl) and the box Run through the dock (nd:dock-run) must stay wired');
+    // V1.5.126: "needs Colin" in the graph is what the Inbox lists (useNeeds; its rule stillNeeds is tested in inboxorg.ts), never Handoffs.md read again
+    if (!/useNeeds\(data\)/.test(gv) || !/stillNeeds\(/.test(rd('inbox', 'useInbox.ts')) || /ownerItems/.test(sm + sb + gv) || /needsColin \?/.test(rd('graph', 'Detail.tsx'))) f.push('Graph: the status box, nodes and legend must take "needs Colin" from useNeeds (the Inbox list) only');
   } catch (e) { f.push('status box check failed: ' + e.message); }
   try { // V1.5.89-2: the queue model follows TWEAKS.md (a round added or finished changes the list) and every queue view re-reads through onVaultChange
     const { planRounds } = require('./roundplan');

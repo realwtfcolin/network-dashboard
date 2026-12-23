@@ -22,7 +22,7 @@ import liveMod from '../../core/livelevel.js';
 import { blockFor, openBlocker, useBlockers } from '../blockers/useBlockers';
 import '../blockers/blockers.css';
 import { goTo } from '../nav';
-import { isRoleTarget, queueRole, setActiveRole, DEBUG_ROLE, VAULT_ROLE } from '../projects/taskRole';
+import { isRoleTarget, queueRole, setActiveRole, useRunCard, cardKind, DEBUG_ROLE, VAULT_ROLE } from '../projects/taskRole';
 
 const BLOCKED_TIP = 'Blocked: resolve, dismiss or send to the Debugger first';
 import type { ProjectColor } from '../tokens';
@@ -264,6 +264,9 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const taskAuto = useTaskAuto();
   // V1.5.118-1: General tasks and Debugging tasks share the lane, so only the card whose loop it is shows Auto.
   const tAuto = target ? (target.general ? taskAuto.active && taskAuto.role === (isRoleTarget(target) ? target.taskRole : '') : autoOn(target)) : false;
+  // V1.5.128-1: the run bar shows a General tasks lane run only on the card it belongs to (the buttons stay off while the lane is busy).
+  const runCard = useRunCard((target?.general && target.queue) || '');
+  const shown = tRun && (!target?.general || cardKind(isRoleTarget(target) ? target.label : target.name) === runCard);
   // V1.5.16-5: while a run is on, the level its current step really uses is marked (a manual pick marks the chosen one).
   const act = useActivity();
   const prog = target ? act.progress.get(target.name) : undefined;
@@ -302,7 +305,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   return (
     <>
     <div className="g-dockstack" ref={stackRef}>
-    {tRun && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} caption={caption} />}
+    {shown && <RunMeter project={target?.name} accent={accent} reduce={reduce} auto={tAuto} stopping={!!target && stopping.has(target.name)} caption={caption} />}
     <div ref={dockRef} className={`glass g-dock${tinted ? ' tinted' : ''}${reduce ? ' instant' : ''}`} style={accent} role="toolbar" aria-label="Run controls">
       <span className="g-dock-target" title={target ? `The buttons act on ${isRoleTarget(target) ? target.label : target.name} (${hint || 'click a project node or a Focus button to change'})` : 'No project'}>
         <i />{target ? (isRoleTarget(target) ? target.label : target.name) : 'No project'}
@@ -321,7 +324,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
       {paused ? (
         <Button variant="primary" disabled={noTarget || !gate.unlocked} title={gateTip || `Clear the pause of ${target!.name}; then ${next.label} is available`} onClick={() => void resume()}>Resume</Button>
       ) : (
-        <HoldRun className={tRun && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || (tRun && !queueMore) || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many && !queueMore}
+        <HoldRun className={shown && !tAuto ? 'g-running' : ''} disabled={tAuto ? false : noTarget || (tRun && !queueMore) || !gate.unlocked || !next.can || blocked} auto={tAuto} reduce={reduce} holdAuto={rule.many && !queueMore}
           title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (queueMore ? 'Queue one more Vault check to start after this run' : tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : queueMore ? 'Queue one more Vault check' : rule.aria}
           onRun={() => void run()} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>

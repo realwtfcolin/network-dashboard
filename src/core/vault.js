@@ -159,7 +159,11 @@ function generalProject(P) {
   const g = require('./tasks').loadGeneral(P.BRAIN), slug = slugOf('General tasks');
   const pauseText = read(path.join(P.AUTOMATION, `PAUSED-${slug}.txt`));
   const running = lockRunning(path.join(P.AUTOMATION, `.lock-${slug}`), CONFIG.LOCK_MAX_MS);
-  return { id: 'p:General tasks', name: 'General tasks', slug, dir: P.BRAIN, general: true, currentRound: null, suggested: null, inboxNew: 0, queuedNew: 0, paused: pauseText != null, pauseText, running,
+  const queue = running ? (/ (general|debug|vault)\s*$/.exec(read(path.join(P.AUTOMATION, `.lock-${slug}`)) || '') || [])[1] || '' : '';
+  // V1.5.130-1: a run in its own lane has its own lock; its queue lights the matching card too
+  const laneQueues = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => path.join(P.AUTOMATION, `.lock-${slug}_lane${n}`)).filter((l) => lockRunning(l, CONFIG.LOCK_MAX_MS))
+    .map((l) => (/ (general|debug|vault)\s*$/.exec(read(l) || '') || [])[1] || 'general');
+  return { id: 'p:General tasks', queue, laneQueues, name: 'General tasks',slug, dir: P.BRAIN, general: true, currentRound: null, suggested: null, inboxNew: 0, queuedNew: 0, paused: pauseText != null, pauseText, running,
     lastReport: null, lastReportInfo: null, hasWork: g.waiting > 0, color: '#29B6F6', waiting: g.waiting, ownWaiting: g.ownWaiting, allWaiting: g.allWaiting,vaultWaiting: g.vaultWaiting, kinds: g.kinds, tasks: g.tasks, taskLog: g.log, lastTask: g.last,
     vaultCheck: require('./vaultcheck').summarize(read(path.join(P.BRAIN, 'notes', 'Tasks.md')), read(path.join(P.BRAIN, 'notes', 'History', 'Project Timeline.md')), read(path.join(P.AGENTS, 'Handoffs.md'))) };   // V1.5.4-4: read only
 }

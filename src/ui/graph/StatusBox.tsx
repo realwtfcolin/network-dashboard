@@ -2,7 +2,7 @@
 // (V1.5.35 stage model), Now (item, role in its node colour, skill), Next, Needs you, and a muted time/model/effort row.
 // Idle: the next queued round and a Run button that follows runRule() and runs through the run dock's own path.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CircleCheck, Hand, Loader, Moon, XCircle, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Hand, Loader, Moon, Pause, XCircle, type LucideIcon } from 'lucide-react';
 import { api } from '../api';
 import { Bolts } from '../components/Bolts';
 import { HoldRun } from '../components/HoldRun';
@@ -11,7 +11,8 @@ import { RunRing } from '../projects/RunRing';
 import { queuedCount, runRule } from '../components/runRule';
 import { isFanoutProject } from '../fanout/look';
 import { goTo } from '../nav';
-import { isDone, useMarks } from '../projects/attention';
+import type { InboxItem } from '../inbox/inboxModel';
+import { useMarks } from '../projects/attention';
 import { clock, useActivity } from '../runprogress';
 import { useSelection } from '../selection';
 import type { ProjectColor } from '../tokens';
@@ -22,12 +23,13 @@ import { barLabel, newestStep, roleColor, statusOf, type BoxState } from './stat
 const BADGE: Record<BoxState, { word: string; Icon: LucideIcon }> = {
   idle: { word: 'Idle', Icon: Moon }, running: { word: 'Running', Icon: Loader }, waiting: { word: 'Waiting on Colin', Icon: Hand },
   failed: { word: 'Failed', Icon: XCircle }, done: { word: 'Done', Icon: CircleCheck },
+  paused: { word: 'Paused', Icon: Pause },
 };
 const SEG_WORD = { done: 'done', current: 'current', wait: 'waiting on Colin', failed: 'failed', next: 'next', later: 'later' } as const;
 
-interface Props { data: VaultData | null; steps: LiveStep[]; feed: FeedItem[]; nodes: GNode[]; colorFor: (p: string) => ProjectColor; reduce: boolean }
+interface Props { needs: InboxItem[]; data: VaultData | null; steps: LiveStep[]; feed: FeedItem[]; nodes: GNode[]; colorFor: (p: string) => ProjectColor; reduce: boolean }
 
-export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props) {
+export function StatusBox({ needs, data, steps, feed, nodes, colorFor, reduce }: Props) {
   const act = useActivity();
   const { setSelected } = useSelection();
   const [open, setOpen] = useState(false);   // phone: one line until tapped (V1.3.7-3); also wraps the round title
@@ -39,7 +41,8 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
   const name = step?.project || act.running[0] || lastFeed;
   const prog = (name && (act.progress.get(name) || last.current.get(name))) || null;
   const marks = useMarks();
-  const b = useMemo(() => statusOf({ data, step, prog, feed, done: (x) => isDone(marks, x) }), [data, step, prog, feed, marks]);
+  const clearedAt = useMemo(() => Math.max(0, ...[...marks.values()].filter((m) => name && m.key.startsWith(`${name}|`)).map((m) => m.at)), [marks, name]);
+  const b = useMemo(() => statusOf({ data, step, prog, feed, needs, clearedAt }), [data, step, prog, feed, needs, clearedAt]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {   // the running clock only (display), no data polling
     if (b.state !== 'running' && b.state !== 'waiting') return;
@@ -124,6 +127,7 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
           )}
           {b.state === 'done' && <div><div className="sb-lbl">Result</div><div className="sb-line">{b.total} of {b.total} steps done</div></div>}
           {b.next && <div><div className="sb-lbl">Next</div><div className="sb-line sb-muted" title={b.next}>{b.next}</div></div>}
+          {b.state === 'paused' && <div className="sb-muted">Resume it from the run bar.</div>}
           {b.needsYou && (
             <div className={`sb-ny${b.state === 'failed' ? ' err' : ''}`}>
               <div className="sb-nytxt"><b>{b.state === 'failed' ? 'Failed' : 'Needs you'}</b><span title={b.needsYou}>{b.needsYou}</span></div>

@@ -5,6 +5,8 @@ import { useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { onRunExitEvent } from '../graph/useLive';
 import type { Project } from '../graph/model';
+import { useActivity } from '../runprogress';
+import stepsMod from '../../core/runsteps.js';
 
 // V1.5.78 (Colin): the cards are named "Vault check" and "Debugging tasks" (display names only: the role is still the Debugger, the skill is still Nightly Vault Check)
 export const VAULT_CARD = 'Vault check', DEBUG_CARD = 'Debugging tasks', GT = 'General tasks';
@@ -22,6 +24,13 @@ onRunExitEvent((r) => { if (String(r.project || '') === GT) set(''); });
 export const setActiveRole = set;
 /** The role of the run the dock started from a task card ('' = none, or a run started elsewhere, e.g. by the nightly schedule). */
 export const useActiveRole = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => active);
+
+/** V1.5.128-1: which card the General tasks lane's run belongs to (runsteps.cardOfRun), for the card borders and the run bar alike. */
+export function useRunCard(queue?: string): 'general' | 'debug' | 'vault' {
+  const picked = useActiveRole(), run = useActivity().progress.get(GT);
+  return stepsMod.cardOfRun({ role: run?.role, text: run?.task, queue, picked });
+}
+export const cardKind = (label: string): 'general' | 'debug' | 'vault' => (label === DEBUG_CARD ? 'debug' : label === VAULT_CARD ? 'vault' : 'general');
 
 interface DebugRow { id: string; state: string; title: string }
 export const debugRows = async (): Promise<{ rows: DebugRow[]; running: boolean } | null> => {
