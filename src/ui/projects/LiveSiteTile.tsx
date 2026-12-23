@@ -5,7 +5,7 @@ import { DotAvatar } from './HiveTile';
 
 type Site = NonNullable<Awaited<ReturnType<typeof api.liveStatus>>>;
 
-export function LiveSiteAvatar({ name, icon, toast }: { name: string; icon: ReactNode; toast: (m: string) => void }) {
+export function LiveSiteAvatar({ name, offline, icon, toast }: { name: string; offline?: boolean; icon: ReactNode; toast: (m: string) => void }) {
   const [s, setS] = useState<Site | null>(null);
   useEffect(() => {
     let on = true;
@@ -16,7 +16,7 @@ export function LiveSiteAvatar({ name, icon, toast }: { name: string; icon: Reac
   }, [name]);
   if (!s) return <div className="pcard-ic">{icon}</div>;   // not available here (web view) or still checking
   const url = s.url;
-  const tip = url ? `Open the ${name} site (${s.live ? 'live' : 'not answering'})` : `No site address recorded for ${name} (add a "Website URL:" netlify.app line to its hub note)`;
+  const tip = url ? `Open the ${name} site (${offline ? 'offline' : s.live ? 'live' : 'not answering'})` : `No site address recorded for ${name} (add a "Website URL:" netlify.app line to its hub note)`;
   const open = url ? () => void api.openLive(url).catch(() => toast('The site could not be opened')) : undefined;
-  return <DotAvatar icon={icon} on={s.live} tip={tip} onOpen={open} />;
+  return <DotAvatar icon={icon} on={s.live && !offline} tip={tip} onOpen={open} />;
 }

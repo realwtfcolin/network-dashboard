@@ -35,6 +35,7 @@ import { useActivity } from '../runprogress';
 import stepsMod from '../../core/runsteps.js';
 import { HiveAvatar } from '../projects/HiveTile';
 import { LiveSiteAvatar } from '../projects/LiveSiteTile';
+import { SiteToggle } from '../projects/SiteToggle';
 import { DebuggerCard } from '../projects/DebuggerCard';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { blockFor, useBlockers } from '../blockers/useBlockers';
@@ -135,13 +136,14 @@ export function Projects() {
     const mk = rep && rep.file && (rep.kind === 'needs' || rep.kind === 'fail') ? markOf(marks, p.name, rep.file) : null;   // V1.5.67-5: handled or read: check mark, no blinking
     const st = statusOf(notMine ? { ...p, running: false } : p, live.mine.has(p.name) && !notMine, !!mk);
     const bk = p.general ? null : blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '');
+    const site = p as { publish?: { can?: boolean } | null; deploy?: unknown; deploying?: boolean; siteState?: string };
     return (
       <div key={p.name} className={`glass pcard${folded ? ' folded' : ''}${bk ? ' pcard-blocked' : ''}${on ? ' sel' : ''}${reduce ? ' still' : ''}${attn ? ` attn ${attn}` : ''}${st === 'Running' ? ' is-working' : ''}`} style={style} role="button" tabIndex={0} aria-pressed={on}
         title={`Pick ${p.name} as the run dock's target`}
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
         <div className="pcard-hd">
-          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : p.name === 'Clip N Farm' ? <LiveSiteAvatar name={p.name} icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
+          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : p.name === 'Clip N Farm' ? <LiveSiteAvatar name={p.name} offline={site.siteState === 'offline'} icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
           <div className="min-w-0 pcard-tt">
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>
@@ -171,6 +173,8 @@ export function Projects() {
           <dt>Avg per 5-hour window</dt><dd title={usageTip(u)}>{pct(u?.avgFive)}</dd>
         </dl>
         {bk && <BlockerRow b={bk} layout="stack" slim running={!!p.running} />}
+        {p.name === 'Clip N Farm' && site.publish?.can && !site.deploy && <SiteToggle name={p.name} siteState={site.siteState} busy={st === 'Running' || !!site.deploying} confirm={confirm}
+          onStart={() => live.markStarted(p.name, 'publish')} onRefused={() => live.markEnded(p.name)} />}
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
