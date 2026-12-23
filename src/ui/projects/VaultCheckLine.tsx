@@ -1,6 +1,6 @@
 // V1.5.53-2 / V1.5.58 / V1.5.64: the "Nightly vault check" card (its own card next to General tasks). Same layout as every project card:
 // the status line under the title is Idle or Running, one Next run row (click to change the start time, V1.5.98), no usage
-// rows (V1.5.104). No Run now button: click the card to pick it, then Run now in the run bar. Text comes from main (vaultcheck.js view()).
+// rows (V1.5.104). No run button on the card: click the card to pick it, then Run check in the run bar. Text comes from main (vaultcheck.js view()).
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { CardShell } from './CardShell';

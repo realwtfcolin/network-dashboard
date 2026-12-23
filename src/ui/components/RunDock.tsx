@@ -16,7 +16,7 @@ import { Modal, originOf, type Origin } from './Modal';
 import { Segmented } from './Segmented';
 import { priorityOptions } from './priorityOptions';
 import { runRule, queuedCount } from './runRule';
-import { startTaskAuto, haltTaskAuto, useTaskAuto } from './taskAuto';
+import { startTaskAuto, haltTaskAuto, useTaskAuto, GtAuto } from './taskAuto';
 import { useActivity } from '../runprogress';
 import liveMod from '../../core/livelevel.js';
 import { blockFor, openBlocker, useBlockers } from '../blockers/useBlockers';
@@ -56,7 +56,7 @@ export function useConfirm() {
 export function nextRun(p: Project | undefined): { label: string; can: boolean; why: string } {
   if (!p) return { label: 'Run round', can: false, why: 'No project' };
   // V1.5.64: the Nightly vault check and the Debugger cards are targets too (General tasks lane, one role).
-  if (isRoleTarget(p)) return { label: p.taskRole === DEBUG_ROLE ? 'Run task' : 'Run now', can: p.canRun, why: p.runWhy || (p.taskRole === DEBUG_ROLE ? 'No debugging task waiting' : 'Nothing to run') };
+  if (isRoleTarget(p)) return { label: p.taskRole === DEBUG_ROLE ? 'Run task' : 'Run check', can: p.canRun, why: p.runWhy || (p.taskRole === DEBUG_ROLE ? 'No debugging task waiting' : 'Nothing to run') };
   if (p.general) return ((p as PProject & { ownWaiting?: number }).ownWaiting ?? (p as PProject).waiting) ? { label: 'Run task', can: true, why: '' } : { label: 'Run task', can: false, why: 'No task waiting' };
   const r = p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : p.nextRound || '';
   return r ? { label: `Run ${r}`, can: true, why: '' } : { label: 'Run round', can: false, why: 'No round queued' };
@@ -192,7 +192,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
 
   // V1.5.15: Auto run for the General tasks: one confirm (same wording as the classic card), then the taskAuto loop.
   async function taskAutoStart(p: Project, role = '') {
-    const waiting = (p as PProject).waiting ?? 0;
+    const waiting = GtAuto.queuedFor(p);
     const what = role ? (isRoleTarget(p) ? p.label : role) : 'the General tasks';
     const max = Number((data?.config as { GT_AUTO_MAX_TASKS?: number } | undefined)?.GT_AUTO_MAX_TASKS) || 25;
     const ok = await confirm(`Auto run ${what}?`, <>
@@ -262,7 +262,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
 
   const tRun = target ? isRunning(target) : false;
   const taskAuto = useTaskAuto();
-  const tAuto = target ? (target.general ? taskAuto.active : autoOn(target)) : false;
+  // V1.5.118-1: General tasks and Debugging tasks share the lane, so only the card whose loop it is shows Auto.
+  const tAuto = target ? (target.general ? taskAuto.active && taskAuto.role === (isRoleTarget(target) ? target.taskRole : '') : autoOn(target)) : false;
   // V1.5.16-5: while a run is on, the level its current step really uses is marked (a manual pick marks the chosen one).
   const act = useActivity();
   const prog = target ? act.progress.get(target.name) : undefined;
@@ -271,7 +272,8 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   const paused = !!target && !!target.paused && !tRun;
   const queueMore = !!target && tRun && !tAuto && isRoleTarget(target) && target.taskRole === VAULT_ROLE;
   const next = nextRun(target);
-  const qn = target?.general ? ((target as PProject & { ownWaiting?: number }).ownWaiting ?? (target as PProject).waiting ?? 0) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
+  const vaultCard = !!target && isRoleTarget(target) && target.taskRole === VAULT_ROLE;   // V1.5.118-2: always reads Run check
+  const qn = target?.general ? GtAuto.queuedFor(target) : qRows && qRows.name === target?.name ? queuedCount(qRows.rows, qRows.current) : null;
   const rule = runRule(qn, !!target?.general);
   const lv = target ? levelOf(target) : 'auto';
   const gateTip = gate.unlocked ? '' : gate.line;
@@ -323,7 +325,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
           title={tAuto ? 'Auto run is on. Click to turn it off (the step in progress finishes).' : gateTip || (blocked ? BLOCKED_TIP : '') || (queueMore ? 'Queue one more Vault check to start after this run' : tRun ? `A round is running${target?.currentRound && !/^none$/i.test(target.currentRound) ? ` (${target.currentRound})` : ''}. Add rounds to the queue now; the next one starts after it, or press Stop.` : next.can ? rule.title : next.why)}
           ariaLabel={tAuto ? `Auto run is on for ${target!.name}. Click to turn it off.` : queueMore ? 'Queue one more Vault check' : rule.aria}
           onRun={() => void run()} onAutoOn={() => void autoStart()} onAutoOff={() => void autoStop()}>
-          {tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : queueMore ? 'Run again after' : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
+          {vaultCard ? 'Run check' : tAuto ? (target!.general ? 'Running…' : target!.currentRound && !/^none$/i.test(target!.currentRound) ? target!.currentRound : 'Running…') : tRun ? 'Running…' : next.can || noTarget ? <>{next.label}{next.can && !noTarget && rule.hint && <small className="hr-hint">{rule.hint}</small>}</> : next.why}
         </HoldRun>
       )}
       <Button className="g-dock-ic" aria-label={stopping.size ? 'Stop now' : 'Stop'} disabled={!runningNames.length} title={stopping.size ? 'Stop now: end the runs right away (forced stop)' : 'Stop: stop every run after its current step'} onClick={() => void stopAll()}>

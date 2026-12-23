@@ -27,7 +27,7 @@ function syncDaily(file, date = todayOf()) {
   } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
 }
 
-// V1.5.113-1: Run now works any number of times a day: add a line unless one is already waiting (parked ones do not count).
+// V1.5.113-1: Run check works any number of times a day: add a line unless one is already waiting (parked ones do not count).
 function ensureWaiting(tasksText, date) {
   const t = String(tasksText || ''), sec = (/^## New[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(t) || [, ''])[1];
   if (sec.split('\n').some((l) => l.includes('[vault-check ') && !/\*\*needs Colin \(parked/i.test(l))) return { text: t, added: false };

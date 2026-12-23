@@ -11,6 +11,12 @@
   const DEFAULT_MAX = 25, MAX_FAILS = 1;
   const cap = (c) => Math.max(1, Number(c) || DEFAULT_MAX);
 
+  // V1.5.118-1: how many tasks a run-bar target has queued. A task card (taskRole) counts its own `waiting`; General tasks only its
+  // own (`ownWaiting`). The card target is a copy of the General project, so it carries that field too and must not use it.
+  const queuedFor = (t) => Number(t && (t.taskRole ? t.waiting : (t.ownWaiting ?? t.waiting))) || 0;
+  // The Debugging loop: only rows still waiting; parked, running and done rows are never taken again.
+  const debugWaiting = (rows) => (rows || []).filter((r) => r.state === 'waiting').length;
+
   function buttonView(waiting, o) {
     const x = o || {};
     if (x.active) return { disabled: false, running: true, tip: 'Auto run is working through the waiting tasks' };
@@ -48,6 +54,8 @@
 
   function selfTest() {
     const f = [];
+    if (queuedFor({ taskRole: 'Debugger', waiting: 3, ownWaiting: 0 }) !== 3 || queuedFor({ waiting: 5, ownWaiting: 1 }) !== 1 || queuedFor({ waiting: 2 }) !== 2 || queuedFor(undefined) !== 0) f.push('queued count per card');
+    if (debugWaiting([{ state: 'waiting' }, { state: 'parked' }, { state: 'running' }, { state: 'waiting' }]) !== 2 || debugWaiting(undefined) !== 0) f.push('debugging count');
     if (!buttonView(0, {}).disabled || buttonView(0, {}).tip !== 'No tasks are waiting') f.push('disabled when empty');
     if (buttonView(3, {}).disabled || !buttonView(3, { busy: true }).disabled || buttonView(3, { active: true }).disabled || !buttonView(3, { gate: 'x' }).disabled) f.push('button states');
     // Runs until nothing is left, then ends clean.
@@ -86,7 +94,7 @@
     return f;
   }
 
-  const T = { MAX_FAILS, DEFAULT_MAX, buttonView, start, next, after, progress, needsYou, endLine, capLine, summaryState, selfTest };
+  const T = { MAX_FAILS, DEFAULT_MAX, queuedFor, debugWaiting, buttonView, start, next, after, progress, needsYou, endLine, capLine, summaryState, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = T;
   else window.GtAuto = T;
 })();

@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { onRunExitEvent, onRunLineEvent } from '../graph/useLive';
 import gtAutoMod from '../../core/gtauto.js';
-import { queueRole } from '../projects/taskRole';
+import { queueRole, setActiveRole } from '../projects/taskRole';
 
 export const GT_NAME = 'General tasks';
 // The run script prints one of these when the 5-hour usage rule stops it (the limit itself, MAX_FIVE, lives in the run script).
@@ -18,6 +18,8 @@ const USAGE = /Run until done (stopped: 5-hour usage|ask: needs you: log a usage
 interface GtState { total: number; cap: number; runs: number; fails: number; done: number; parked: string[]; failed: string[]; halt: string }
 export interface GtAutoApi {
   DEFAULT_MAX: number;
+  queuedFor(t: unknown): number;
+  debugWaiting(rows: { state: string }[] | undefined): number;
   start(waiting: number, max?: number): GtState;
   next(st: GtState, live: number): boolean;
   after(st: GtState, r: Record<string, unknown>): GtState;
@@ -29,11 +31,11 @@ export interface GtAutoApi {
 }
 export const GtAuto = gtAutoMod as unknown as GtAutoApi;
 
-interface Snap { active: boolean; progress: string }
-let st: GtState | null = null, halted = false, usageHit = '';
-let snap: Snap = { active: false, progress: '' };
+interface Snap { active: boolean; progress: string; role: string }   // role: whose loop it is ('' = General tasks)
+let st: GtState | null = null, halted = false, usageHit = '', loopRole = '';
+let snap: Snap = { active: false, progress: '', role: '' };
 const subs = new Set<() => void>();
-const publish = () => { snap = { active: !!st, progress: st ? GtAuto.progress(st) : '' }; subs.forEach((f) => f()); };
+const publish = () => { snap = { active: !!st, progress: st ? GtAuto.progress(st) : '', role: st ? loopRole : '' }; subs.forEach((f) => f()); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const taskAutoActive = () => !!st;
 export const useTaskAuto = (): Snap => useSyncExternalStore(subscribe, () => snap);
@@ -43,7 +45,8 @@ async function waitingNow(role = ''): Promise<{ waiting: number; max: number }> 
   try {
     if (role === 'Debugger') {   // V1.5.64: the Debugger card's own loop counts only the debugging items
       const d = (await api.debugCardList()) as { ok?: boolean; rows?: { state: string }[] } | null, max0 = Number(((await api.loadVault()) as { config?: { GT_AUTO_MAX_TASKS?: number } } | null)?.config?.GT_AUTO_MAX_TASKS) || GtAuto.DEFAULT_MAX;
-      return { waiting: d && d.ok ? (d.rows || []).filter((r) => r.state === 'waiting').length : 0, max: max0 };
+      const paused = ((await api.loadVault()) as { projects?: { general?: boolean; paused?: boolean }[] } | null)?.projects?.find((p) => p.general)?.paused;
+      return { waiting: d && d.ok && !paused ? GtAuto.debugWaiting(d.rows) : 0, max: max0 };
     }
     const d = (await api.loadVault()) as { projects?: { general?: boolean; paused?: boolean; waiting?: number }[]; config?: { GT_AUTO_MAX_TASKS?: number } } | null;
     const gt = d && d.projects ? d.projects.find((p) => p.general) : null;
@@ -69,6 +72,7 @@ export async function startTaskAuto(o: TaskAutoOpts): Promise<void> {
   if (st) return;
   const role = o.role || '';
   const first = await waitingNow(role);
+  loopRole = role;
   st = GtAuto.start(first.waiting, first.max); halted = false; usageHit = '';
   const me = st;
   publish();
@@ -80,6 +84,7 @@ export async function startTaskAuto(o: TaskAutoOpts): Promise<void> {
       usageHit = '';
       publish();
       if (role) { const q = await queueRole(role); if (!q.ok) { me.halt = q.error || 'could not queue the next task'; break; } }
+      if (role) setActiveRole(role);   // each run's exit clears it; set again so only this card reads Running
       const res = await runOne(o.level, role);
       await o.reload();
       GtAuto.after(me, { ...res, stopped: halted, usage: !!usageHit, usageText: usageHit });
@@ -88,7 +93,7 @@ export async function startTaskAuto(o: TaskAutoOpts): Promise<void> {
     if (cap) me.halt = cap;
     try { const w = (await api.autoAllSummary(GtAuto.summaryState(me))) as { ok?: boolean; error?: string } | null; if (!w || !w.ok) o.toast(`Owner Inbox summary not written: ${(w && w.error) || 'unknown error'}`); }
     catch (e) { o.toast(`Owner Inbox summary not written: ${(e as Error).message}`); }
-    o.toast(`Auto run (General tasks): ${GtAuto.endLine(me)}${me.halt ? `: ${me.halt}` : ''}`);
+    o.toast(`Auto run (${role === 'Debugger' ? 'Debugging tasks' : 'General tasks'}): ${GtAuto.endLine(me)}${me.halt ? `: ${me.halt}` : ''}`);
   } finally { offLine(); st = null; publish(); void o.reload(); }
 }
 
