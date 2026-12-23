@@ -6,6 +6,8 @@ import { CircleCheck, Hand, Loader, Moon, XCircle, type LucideIcon } from 'lucid
 import { api } from '../api';
 import { Bolts } from '../components/Bolts';
 import { HoldRun } from '../components/HoldRun';
+import { useTaskAuto } from '../components/taskAuto';
+import { RunRing } from '../projects/RunRing';
 import { queuedCount, runRule } from '../components/runRule';
 import { isFanoutProject } from '../fanout/look';
 import { goTo } from '../nav';
@@ -61,13 +63,18 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
     setTimeout(() => window.dispatchEvent(new CustomEvent('nd:dock-run', { detail: { project: b.idleProject, auto } })), 60);
   };
 
+  // V1.5.120: the running border of the Projects cards (RunRing), also while a live run waits on Colin.
+  const taskAuto = useTaskAuto().active;
+  const running = b.state === 'running' || (b.state === 'waiting' && act.running.includes(b.project));
+  const auto = data?.projects.find((p) => p.name === b.project)?.general ? taskAuto : !!data?.autoRuns?.includes(b.project);
   const { word, Icon } = BADGE[b.state];
   const proj = b.project ? colorFor(b.project).base : 'var(--p-cyan)';
   const rc = b.now ? roleColor(nodes, b.now.role, proj) : proj;
   const full = `${b.round}${b.title ? ': ' + b.title : ''}`;
   const many = b.total > 40;
   return (
-    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}`} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}${running ? ' is-running' : ''}${reduce ? ' still' : ''}`} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <div className="sb-body">
       <div className="sb-hdr">
         {b.state === 'idle' || !(b.round || b.project)
           ? <div className="sb-round sb-idle-main">No round running</div>
@@ -132,6 +139,8 @@ export function StatusBox({ data, steps, feed, nodes, colorFor, reduce }: Props)
           )}
         </>
       )}
+      </div>
+      <RunRing on={running} auto={auto} />
     </section>
   );
 }

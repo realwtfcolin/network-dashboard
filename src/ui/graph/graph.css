@@ -132,13 +132,16 @@ body.reduce .gnode-ripple { display: none; }
 }
 
 /* V1.5.57-4: the status box (sketch notes/mockup/V1.5.57-1 + QA notes). Existing tokens and border widths, no shadow effects, no orange border. */
-.g-now.sb { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-panel, 16px); padding: 14px 16px; gap: 10px; max-width: calc(100vw - 32px); font-variant-numeric: tabular-nums; }
-.g-now.sb { align-items: stretch; justify-content: flex-start; text-align: left; overflow: hidden; }   /* rows never shrink-wrap or centre, and nothing spills out of the box */
-.g-now.sb > * { min-width: 0; align-self: stretch; width: 100%; box-sizing: border-box; text-align: left; }
+.g-now.sb { background: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-panel, 16px); max-width: calc(100vw - 32px); font-variant-numeric: tabular-nums; }
+.g-now.sb { align-items: stretch; justify-content: flex-start; text-align: left; }
+/* V1.5.120: the box itself never clips (the running ring sits on its border); .sb-body clips, scrolls and holds the padding. */
+.glass.g-now.sb { padding: 0; overflow: visible; }
+.sb-body { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow: hidden; border-radius: inherit; padding: 14px 16px; gap: 10px; }
+.sb-body > * { min-width: 0; align-self: stretch; width: 100%; box-sizing: border-box; text-align: left; }
 .g-now.sb.sb-waiting { border-width: var(--bw-strong); border-color: var(--p-amber); }
 .g-now.sb.sb-failed { border-width: var(--bw-strong); border-color: var(--error); }
-@media (min-width: 760px) { .g-now.sb { width: 316px; padding: 12px 14px; gap: 8px; } }
-@media (min-width: 1200px) { .g-now.sb { width: 360px; padding: 14px 16px; gap: 10px; } }
+@media (min-width: 760px) { .g-now.sb { width: 316px; } .sb-body { padding: 12px 14px; gap: 8px; } }
+@media (min-width: 1200px) { .g-now.sb { width: 360px; } .sb-body { padding: 14px 16px; gap: 10px; } }
 @media (min-width: 1600px) { .g-now.sb { width: 400px; } }
 .sb-hdr { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; }
 .sb-round { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -184,7 +187,8 @@ body.reduce .gnode-ripple { display: none; }
 .sb-q { flex: 1 1 120px; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 760px) and (max-width: 1199px) { .sb-meta { font-size: 11px; } .sb-round { font-size: 13px; } }
 @media (max-width: 759px) {
-  .g-now.sb { gap: 8px; }
+  .sb-body { gap: 8px; }
+  .g-now.sb.open .sb-body { overflow-y: auto; }
   .g-now.sb:not(.open) .sb-title { -webkit-line-clamp: 1; }
   .g-now.sb.open .sb-title { -webkit-line-clamp: unset; }
   .sb-btn, .sb-run { min-height: 44px; min-width: 44px; }
