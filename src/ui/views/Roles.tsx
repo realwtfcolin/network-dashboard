@@ -95,6 +95,13 @@ export function Roles() {
 
   const isExternal = useCallback((id: string) => id.startsWith('u:') || skills.some((k) => k.src === 'Plugin' && 's:' + k.n === id), [skills]);
   const selRef = useRef(sel); selRef.current = sel;
+  // V1.5.125: the overlays on the brain stay clear of the floating run bar, whatever its height.
+  const runBar = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => el.parentElement?.style.setProperty('--br-run-h', `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const onSelect = useCallback((id: string) => {
     if (selRef.current === id) { setSel(null); return; }
     if (id !== 'core') setMode(isExternal(id) ? 'external' : 'internal');
@@ -121,7 +128,7 @@ export function Roles() {
       <div className="br-main">
         <BrainPanel side={<RunFlow runs={runs} run={run} onPick={setPick} />} roles={roles} skills={skills} mode={mode} onMode={onMode} sel={sel} hov={hov} onSelect={onSelect}
           ring={ring} roleLine={roleLine} nextStep={nextStep} liveKey={liveKey} active={runs.length > 0} reduce={reduce || !!mql?.matches} ringColors={ringColors} />
-        <div className="br-run">
+        <div className="br-run" ref={runBar}>
           <Legend pick projects={targets} focus={target?.name || null} onFocus={(n) => { if (n) setSelected(n); }} />
           <RunDock data={live.data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
             toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce || !!mql?.matches} hint="pick it above the run bar" />

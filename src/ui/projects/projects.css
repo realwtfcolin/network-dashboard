@@ -1,6 +1,7 @@
 /* V1.3.8: Projects view. Values from notes/mockup/R7 Mockup.html (.pcard, .padd, the Add a project pop-up). */
 .pj-view { position: relative; height: 100%; min-height: 0; }
-.pj-scroll { position: absolute; inset: 0 0 calc(var(--dock-bottom, 18px) + var(--dock-stack, 68px)) 0; /* V1.5.20: room for the real run column */ overflow-y: auto; padding: 4px 4px 12px; }
+.pj-scroll { position: absolute; inset: 0; overflow-y: auto; /* V1.5.125: cards show around the floating run bar; the bottom padding lets the last row scroll clear (V1.5.20: real run column) */
+  padding: 4px 4px calc(var(--dock-bottom, 18px) + var(--dock-stack, 68px) + 12px); }
 /* V1.5.65: cards size to their content (no stretched rows), so a card with no checklist has no empty gap above its queue divider */
 .pj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: auto; align-items: start; gap: 16px; }
 .pj-grid > .pcard { display: flex; flex-direction: column; }

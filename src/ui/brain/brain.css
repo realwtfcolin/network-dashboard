@@ -4,8 +4,11 @@
 .br-panel { flex: 1 1 0; min-width: 0; min-height: 270px; position: relative; overflow: hidden; padding: 0; display: flex;
   background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 62%), var(--glass); }
 
-/* V1.5.102: left column, legend directly above the thinking cards */
-.br-side { flex: none; width: 270px; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; z-index: 2; }
+/* V1.5.125: the brain fills the panel; the run progress (left, no background) and the legend (bottom right) lie on it.
+   --br-run-h is the height of the run bar floating over the panel (written by views/Roles.tsx). */
+.br-side { position: absolute; left: 0; top: 58px; bottom: calc(var(--br-run-h, 130px) + 36px); width: 270px; display: flex; flex-direction: column;
+  justify-content: safe center; overflow-y: auto; z-index: 2; pointer-events: none; -webkit-text-stroke: 3px rgba(0,0,0,.75); paint-order: stroke fill; }
+.br-side > * { pointer-events: auto; }
 .br-3d { position: relative; flex: 1; min-width: 0; }
 .br-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .br-3d canvas.drag { cursor: grabbing; }
@@ -21,16 +24,15 @@
 .br-style .seg button { padding: 5px 10px; font-size: 12px; }
 .br-style .seg button > span:last-child { display: inline-flex; align-items: center; gap: 6px; }
 @media (max-width: 759px) { .br-style .seg button > span:last-child > span { display: none; } }
-.br-hint { position: absolute; left: 16px; bottom: 12px; font-size: 11.5px; color: var(--faint); pointer-events: none; }
+.br-hint { position: absolute; left: 16px; bottom: calc(var(--br-run-h, 130px) + 16px); max-width: calc(100% - 300px); font-size: 11.5px; color: var(--faint); pointer-events: none; }
 .br-tip { position: absolute; pointer-events: none; z-index: 5; padding: 9px 12px; width: 220px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .br-tip b { display: block; color: var(--text); font-size: 13px; margin-bottom: 2px; }
 /* V1.5.13: no hover tip on touch screens (it would stay stuck over the brain after a tap) */
 @media (hover: none) { .br-tip { display: none; } }
 
-.br-leg { flex: none; margin: 12px 8px 0 16px; padding: 10px 12px; font-size: 12px; color: var(--muted); }
-.br-leg .lh { display: flex; align-items: center; width: 100%; color: var(--text); font-weight: 600; font-size: 12px; }
-.br-leg .lh i { margin-left: auto; font-style: normal; color: var(--faint); transition: transform .25s; }
-.br-leg.shut .lh i { transform: rotate(180deg); }
+.br-leg { position: absolute; right: 14px; bottom: calc(var(--br-run-h, 130px) + 16px); width: 250px; max-height: calc(100% - var(--br-run-h, 130px) - 130px);
+  overflow-y: auto; z-index: 3; padding: 10px 12px; font-size: 12px; color: var(--muted); }
+.br-leg .lh { color: var(--text); font-weight: 600; font-size: 12px; margin: 0; }
 .br-leg .li { display: flex; align-items: center; gap: 10px; margin-top: 8px; line-height: 1.3; }
 .br-leg .gl { flex: none; width: 26px; height: 20px; display: grid; place-items: center; }
 .gl .o { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2A98F, #D97757); }
@@ -90,11 +92,10 @@
 .br-sug textarea { flex: 1; min-height: 54px; resize: vertical; background: rgba(0,0,0,.3); border: var(--bw) solid var(--line); border-radius: 11px; padding: 8px 11px; color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
 .br-sug textarea:focus { border-color: rgba(255,255,255,.55); }
 .br-sug .btn { padding: 7px 12px; font-size: 12px; }
-/* narrow windows (1000x700): legend and run progress sit above the brain so the brain keeps its width */
+/* narrow windows (1000x700): narrower overlays so both fit side by side over the brain */
 @media (max-width: 1100px) {
-  .br-panel { flex-direction: column; }
-  .br-side { width: auto; overflow: visible; }
-  .br-leg { align-self: flex-start; width: min(262px, 100%); margin: 10px 10px 0; }
+  .br-side { width: 220px; }
+  .br-leg { width: 230px; }
   .br-hint { display: none; }
 }
 /* V1.5.13: phone, one scrolling column (brain at a fixed height, legend and search in the
@@ -103,8 +104,8 @@
   .br-wrap { overflow-y: auto; flex-direction: column; }
   .br-panel { flex: none; flex-direction: column; min-height: 0; }
   .br-3d { flex: none; height: 320px; }
-  .br-side { flex: none; }
-  .br-leg { align-self: stretch; width: auto; }
+  .br-side { position: static; flex: none; width: auto; overflow: visible; -webkit-text-stroke: 0; }
+  .br-leg { position: static; width: auto; max-height: none; margin: 10px; }
   .br-table { order: 0; width: auto; flex: none; min-height: 420px; }
   .br-row .btn { min-height: 44px; }
 }

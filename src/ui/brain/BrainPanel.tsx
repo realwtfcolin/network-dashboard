@@ -1,5 +1,5 @@
 // V1.3.14: the brain panel of Roles & Skills: the run's vertical progress (V1.5.121), the canvas (BrainCanvas engine), the Internal /
-// External tabs, Pause and Reset, the collapsible legend and the hover tip. Same look and behaviour as the mockup.
+// External tabs, Pause and Reset, the legend (bottom right) and the hover tip. V1.5.125: the canvas fills the panel.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Globe, Maximize2, Network } from 'lucide-react';
 import type { BrainRole, BrainSkill } from '../api';
@@ -16,7 +16,7 @@ interface Props {
   roleLine: (role: string) => string;
   nextStep: (mode: Mode) => ThinkStep | null;
   liveKey: string;
-  side: ReactNode;   // V1.5.121: the live run progress, under the legend
+  side: ReactNode;   // V1.5.121: the live run progress, on the left
   active: boolean;   // V1.3.19: a run is active (animations play only then)
   reduce: boolean;
   ringColors: string[];
@@ -41,7 +41,6 @@ export function BrainPanel(p: Props) {
   const P = useRef(p); P.current = p;
   const [tip, setTip] = useState<{ n: BNode; x: number; y: number; w: number; h: number } | null>(null);
   const [play, setPlay] = useState(true);
-  const [legOpen, setLegOpen] = useState(true);
   const [style, setStyle] = useState<BrainStyle>(() => readStyle());
 
   useEffect(() => {
@@ -81,13 +80,7 @@ export function BrainPanel(p: Props) {
 
   return (
     <div className="br-panel glass">
-      <div className="br-side">
-      <div className={`br-leg glass ${legOpen ? '' : 'shut'}`}>
-        <button type="button" className="lh" aria-expanded={legOpen} onClick={() => setLegOpen(!legOpen)}>What you are seeing<i>⌃</i></button>
-        {legOpen && legendRows(p.mode, ringBg).map(([g, t]) => <div className="li" key={t}><div className="gl">{g}</div><span>{t}</span></div>)}
-      </div>
-      {p.side}
-      </div>
+      <div className="br-side">{p.side}</div>
       <div className="br-3d" ref={host}>
         <canvas ref={cv} aria-label="The Assistant's brain: roles and skills in 3D" />
         <div className="br-mode">
@@ -107,6 +100,10 @@ export function BrainPanel(p: Props) {
         )}
         <div className="br-hint">Drag to rotate · shift-drag to pan · scroll to zoom · double-click to reset · click a node</div>
         {tipBody}
+      </div>
+      <div className="br-leg glass">
+        <h2 className="lh">What you are seeing</h2>
+        {legendRows(p.mode, ringBg).map(([g, t]) => <div className="li" key={t}><div className="gl">{g}</div><span>{t}</span></div>)}
       </div>
     </div>
   );
