@@ -18,6 +18,8 @@ const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 
 // cannot be read is kept as a .corrupt copy instead of being silently replaced by an empty model).
 let stateStore = null;
 const state = () => stateStore || (stateStore = require('./services/jsonstore').createStore(modelFile()));
+let reportStore = null;
+const reports = () => reportStore || (reportStore = require('./services/jsonstore').createStore(path.join(app.getPath('userData'), 'window-reports.json')));
 const loadState = () => ({ ...state().read() });
 const saveState = (s) => { state().write(s); };
 // V1.2.26: the fitted model times the recalibration scale learned from real readings.
@@ -107,8 +109,9 @@ function register(getWin, getVault) {
     const v = loadVault(getVault());
     const raw = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
     // Lines with no project are named from the run logs (core/usageattrib.js).
-    const runs = [...A.runsFrom(read(path.join(paths(getVault()).BRAIN, 'notes', 'History', 'Run Log.md')), ''),
-      ...(v.projects || []).filter((p) => !p.general && p.dir).flatMap((p) => A.runsFrom(read(path.join(p.dir, 'notes', 'History', 'Run Log.md')), p.name))];
+    const logs = [[read(path.join(paths(getVault()).BRAIN, 'notes', 'History', 'Run Log.md')), ''],
+      ...(v.projects || []).filter((p) => !p.general && p.dir).map((p) => [read(path.join(p.dir, 'notes', 'History', 'Run Log.md')), p.name])];
+    const runs = logs.flatMap(([t, n]) => A.runsFrom(t, n));
     const pts = A.nameProjects(raw, runs);
     // V1.5.40: the reading plus its state (live, stale, none, error) and when it was written.
     const ls = require('./core/usagelive').liveState(read(path.join(paths(getVault()).BRAIN, 'notes', 'usage-live.json')), Date.now());
@@ -123,7 +126,11 @@ function register(getWin, getVault) {
         if (!roundProject[m[1]]) roundProject[m[1]] = p.name; else if (roundProject[m[1]] !== p.name) roundProject[m[1]] = 'Unclear';
       }
     }
-    return { ok: true, points: pts, live, state: ls.state, lastUpdated: ls.lastUpdated, liveError: ls.liveError, lastRealAt: realPts.length ? realPts[realPts.length - 1].t : null, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
+    // V1.5.115: the 5-hour window reports for the Inbox (this call runs every 30 s, so a passed reset is seen soon).
+    const W = require('./core/windowreport');
+    const win = W.step(reports().read(), { live, points: pts, runs: logs.flatMap(([t, n]) => W.runsIn(t, n)), roundProject }, Date.now());
+    if (win.changed) reports().write(win.state);
+    return { ok: true, windowReports: win.state.reports, points: pts, live, state: ls.state, lastUpdated: ls.lastUpdated, liveError: ls.liveError, lastRealAt: realPts.length ? realPts[realPts.length - 1].t : null, resets: loadState().resets || { five: null, week: null }, roundProject, projects: (v.projects || []).filter((p) => !p.general).map((p) => p.name) };
   }));
 }
 module.exports = { register, scaledModel };

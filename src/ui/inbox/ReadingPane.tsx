@@ -9,6 +9,7 @@ import { LABEL_CLASS } from './InboxList';
 import type { Row } from './inboxModel';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { AnswerBox } from './AnswerBox';
+import { UsageReport } from './UsageReport';
 import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 
 // Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
@@ -58,7 +59,8 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
       {blk && <div style={{ padding: '0 16px 8px' }}><BlockerRow b={blk} layout="wide" onDone={() => onDone(row.key)} /></div>}
       <div className="ib-body">
         {!it && <p className="ib-p ib-faint">This item was handled and is no longer open. It is kept here in Archive.</p>}
-        {it && <>
+        {it?.usage && <UsageReport r={it.usage} />}
+        {it && !it.usage && <>
           <h3 className="ib-h3">What happened</h3>
           <p className="ib-p">{it.happened}</p>
           <h3 className="ib-h3">What I need from you</h3>
@@ -74,7 +76,8 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
           </details>
         </>}
       </div>
-      {it && (
+      {it?.usage && <div className="ib-actions"><button type="button" className="btn" onClick={() => onDone(row.key)}><X size={15} />Dismiss</button></div>}
+      {it && !it.usage && (
         <div className="ib-actions">
           {x && !byBlocker && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
           {x && !byBlocker && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}

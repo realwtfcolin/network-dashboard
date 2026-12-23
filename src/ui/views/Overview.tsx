@@ -80,7 +80,7 @@ export function Overview() {
   // V1.5.34: the greeting counts what the Inbox card shows (items that need Colin) and names the newest one.
   const inbox = useInbox();
   const needs = useMemo(() => {
-    const first = inbox.items.find((i) => { const s = inbox.state[i.key]; return !(s && (s.arch || (s.snooze && s.snooze > inbox.now))); });
+    const first = inbox.items.find((i) => { const s = inbox.state[i.key]; return !i.usage && !(s && (s.arch ||(s.snooze && s.snooze > inbox.now))); });
     return { count: inbox.counts.total, first: first ? first.subject.replace(/[.!?…]+$/, '') : '' };
   }, [inbox.items, inbox.state, inbox.now, inbox.counts.total]);
 

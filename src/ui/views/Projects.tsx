@@ -34,6 +34,7 @@ import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useActiveRo
 import { useActivity } from '../runprogress';
 import stepsMod from '../../core/runsteps.js';
 import { HiveAvatar } from '../projects/HiveTile';
+import { LiveSiteAvatar } from '../projects/LiveSiteTile';
 import { DebuggerCard } from '../projects/DebuggerCard';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { blockFor, useBlockers } from '../blockers/useBlockers';
@@ -140,7 +141,7 @@ export function Projects() {
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
         <div className="pcard-hd">
-          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
+          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : p.name === 'Clip N Farm' ? <LiveSiteAvatar name={p.name} icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
           <div className="min-w-0 pcard-tt">
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>

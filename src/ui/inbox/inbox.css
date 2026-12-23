@@ -42,7 +42,7 @@
 .ib-subj { font-weight: 500; }
 .ib-snip { color: var(--faint); }
 .ib-label { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; border: var(--bw) solid currentColor; font-size: 11px; font-weight: 600; box-sizing: border-box; }
-.ib-l-dec { color: #7FB2FF; } .ib-l-blk { color: var(--warn); } .ib-l-fail { color: var(--error); } .ib-l-need { color: #C9A2FF; }
+.ib-l-dec { color: #7FB2FF; } .ib-l-blk { color: var(--warn); } .ib-l-fail { color: var(--error); } .ib-l-need { color: #C9A2FF; } .ib-l-rep { color: var(--faint); }
 .ib-age { flex: 0 0 64px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ib-quick { display: none; position: absolute; right: 8px; top: 3px; gap: 2px; padding: 0 2px; border-radius: var(--r-pill); background: var(--surface2); border: var(--bw) solid var(--line); }
 .ib-quick button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; color: var(--muted); cursor: pointer; }

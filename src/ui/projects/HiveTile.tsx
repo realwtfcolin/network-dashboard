@@ -22,11 +22,17 @@ export function HiveAvatar({ icon, toast }: { icon: ReactNode; toast: (m: string
   };
   const state = s.running ? 'online' : 'offline';
   const tip = `${s.running ? 'Show' : 'Launch'} The Hive (${state})${s.lastChangeAt ? `. Last change ${when(s.lastChangeAt)}` : ''}`;
+  return <DotAvatar icon={icon} on={s.running} tip={tip} onOpen={() => void open()} />;
+}
+
+/** The card circle with a status dot; without onOpen a click does nothing. */
+export function DotAvatar({ icon, on, tip, onOpen }: { icon: ReactNode; on: boolean; tip: string; onOpen?: () => void }) {
   return (
-    <button type="button" className="pcard-ic hive-ic" title={tip} aria-label={tip}
-      onClick={(e) => { e.stopPropagation(); void open(); }} onKeyDown={(e) => e.stopPropagation()}>
+    <button type="button" className="pcard-ic hive-ic" title={tip} aria-label={tip} aria-disabled={!onOpen}
+      style={onOpen ? undefined : { cursor: 'default' }}
+      onClick={(e) => { e.stopPropagation(); onOpen?.(); }} onKeyDown={(e) => e.stopPropagation()}>
       {icon}
-      <span className={`hive-dot${s.running ? ' on' : ''}`} aria-hidden="true" />
+      <span className={`hive-dot${on ? ' on' : ''}`} aria-hidden="true" />
     </button>
   );
 }

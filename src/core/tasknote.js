@@ -27,7 +27,9 @@ function collapseDupes(text) {
 // V1.2.47-5: a run that says it could not do the work is NOT OK even when the process exited cleanly.
 // Keep in step with blocked() in Claude/Automation/run-task.mjs.
 const BLOCKED_RE = /\b(was|were|is|are|got|been)\s+denied\b|\bdenied (again|the|my|\w*shell)|permission denied|no way to approve|(could not|couldn'?t) (run|do|complete|write|edit)|unable to (run|do|complete)/i;
-const blocked = (text) => BLOCKED_RE.test(String(text || ''));
+// A denied read-only command that was replaced by the search or read tools lost no work.
+const WORKED_AROUND_RE = /\bread-only\b[^\n]{0,40}?\bdenied, so I used (?:the )?(?:search|read|Grep|Glob)\b[\w ]{0,30}?\btools? instead\b/gi;
+const blocked = (text) => BLOCKED_RE.test(String(text || '').replace(WORKED_AROUND_RE, ''));
 
 function addTask(file, text, role) {
   try {
@@ -96,6 +98,8 @@ function selfTest() {
   if (blocked('I added the rule. The shell blocked nothing and the check could not fail.')) f.push('benign could not/blocked wrongly flagged');
   if (!blocked('I could not run the script.') || !blocked('Bash was denied again')) f.push('could not / denied');
   if (blocked('I filed the lesson under Session habits. Nothing else changed.')) f.push('false blocked');
+  if (blocked('One read-only shell command was denied, so I used the search and read tools instead.')) f.push('worked-around read flagged');
+  if (!blocked('`npm run build` was denied, so I used the read tool instead.')) f.push('denied build not blocked');
   // V1.2.3-4: a queued line for every role parses back with that role.
   const { parseTasks } = require('./tasks');
   const roles = ['Project Manager', 'Builder', 'Spec Writer', 'QA Reviewer', 'Researcher', 'Art Director', 'Production Director', 'Vault Librarian'];

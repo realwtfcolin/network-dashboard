@@ -10,7 +10,7 @@ const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git'
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
   'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status',
   'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list',
-  'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks', 'hive:status']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
+  'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks', 'hive:status', 'live:status']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
 const mayCall = (ch) => READ_ONLY.has(ch) && !R.changes(ch) && !/^(run(?!log:)|handoff|priority|deploy|publish|site|gh|open|vault:(choose|clean|save))/.test(ch);
 
@@ -556,6 +556,7 @@ function selfTest() {
   } catch (e) { f.push('fold check failed: ' + e.message); }
   try { // V1.5.84: Inbox folders, Deleted (restore), Delete forever only after the confirm and only for report files, logged
     for (const m of require('./inboxpurge').selfTest()) f.push('inboxpurge: ' + m);
+    for (const m of require('./windowreport').selfTest()) f.push('windowreport: ' + m);
     const cp = require('child_process'), path = require('path'), fs2 = require('fs');
     const rd = (...p) => fs2.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
     // the pure organise rules and the notification levels are TypeScript with no imports: run their own self-tests with Node's type stripping (skipped, not failed, on a Node that cannot)

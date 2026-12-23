@@ -263,6 +263,7 @@ require('./src/main-runlog').register(() => win, currentVault);
 require('./src/main-usage').register(() => win, currentVault);
 mainWindow.register(() => win);   // V1.3.4
 require('./src/main-hive').register(currentVault);   // The Hive tile: heartbeat and launch button (local window only)
+require('./src/main-live').register(currentVault);   // V1.5.116: the Clip N Farm circle's "is the site live" check
 require('./src/main-appstatus').register(() => win, __dirname);   // V1.5.76: newest UI build id, "restart to update", whole-window reload
 require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);

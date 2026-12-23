@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld('api', {
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   hiveStatus: () => ipcRenderer.invoke('hive:status'),   // The Hive tile
   hiveLaunch: () => ipcRenderer.invoke('hive:launch'),
+  liveStatus: (name) => ipcRenderer.invoke('live:status', String(name)),   // V1.5.116: is the project's site answering
   appStatus: () => ipcRenderer.invoke('app:status'),   // V1.5.76
   restartApp: () => ipcRenderer.invoke('app:restart'),
   reloadWindow: () => ipcRenderer.invoke('window:reload'),

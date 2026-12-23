@@ -68,7 +68,7 @@ export function InboxView() {
   // V1.5.84: folders, delete, restore. Delete only moves to Deleted (recoverable); an item that still needs Colin asks first, and its blocker stays on its project card.
   const moveKeys = (keys: string[], id: string | null) => { patchState(keys, (s, k) => movePatch(withSnap(s, k), id)); clear(keys); };
   const doDelete = (keys: string[]) => { const t = Date.now(); patchState(keys, (s, k) => trashPatch(withSnap(s, k), t)); clear(keys); setToast(`${keys.length} moved to Deleted`); };
-  const deleteKeys = (keys: string[]) => { if (!keys.length) return; const needs = keys.filter((k) => byKey(k)).length; if (needs) setAsk({ kind: 'delete', keys, needs }); else doDelete(keys); };
+  const deleteKeys = (keys: string[]) => { if (!keys.length) return; const needs = keys.filter((k) => byKey(k) && !byKey(k)?.usage).length; if (needs) setAsk({ kind: 'delete', keys, needs }); else doDelete(keys); };
   const restoreKeys = (keys: string[]) => { patchState(keys, (s) => restorePatch(s)); clear(keys); setToast(`${keys.length} restored`); };
   const purgeNow = async (keys: string[]) => {
     setBusy(true);

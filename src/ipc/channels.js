@@ -96,6 +96,7 @@ const CHANNELS = {
   'queue:list': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Open rounds per project for the Projects queue list (read-only, local window only).' },
   'hive:status': { kind: 'invoke', owner: 'src/main-hive.js', does: 'The Hive app heartbeat for its project card tile (read only).' },
   'hive:launch': { kind: 'invoke', owner: 'src/main-hive.js', does: 'Start The Hive app (or bring its window to the front). Local window only.' },
+  'live:status': { kind: 'invoke', owner: 'src/main-live.js', does: 'Whether a project\'s recorded netlify.app site answers (read only, cached a few minutes).' },
   'app:status': { kind: 'invoke', owner: 'src/main-appstatus.js', does: 'Newest UI build id on disk and whether the app\'s own code changed since it started (read only).' },
   'app:restart': { kind: 'invoke', owner: 'src/main-appstatus.js', does: 'Close the app and open it again (the Restart to update button). Local window only.' },
   'window:reload': { kind: 'invoke', owner: 'src/main-appstatus.js', does: 'Reload the whole window from the built UI. Local window only.' },

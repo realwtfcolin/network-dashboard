@@ -10,7 +10,15 @@ export interface RunExit { code?: number | null; [k: string]: unknown }
 // V1.3.2: `usage:overview` (src/main-usage.js). Times are ms since epoch; percents 0 to 100.
 export interface UsagePoint { t: number; est: boolean; five: number; weekly: number; label: string; /** project named on the log line itself (V1.5.17), '' when none */ project?: string }
 export interface UsageLive { five: number | null; weekly: number | null; fiveResets: number | null; weekResets: number | null; at: number; source?: string }
+/** V1.5.115: one finished 5-hour window (src/core/windowreport.js). */
+export interface WindowReport {
+  id: number; start: number; end: number; used: number; weekly: number; summary: string;
+  shares: { project: string; points: number; pct: number }[];
+  runs: { name: string; project: string; role: string; outcome: string; minutes: number; used: number }[];
+  biggest: { name: string; used: number; minutes: number; outcome: string } | null;
+}
 export interface UsageOverview {
+  windowReports?: WindowReport[];
   ok: true; points: UsagePoint[]; live: UsageLive | null;
   /** V1.5.40: live = fresh status-line reading, stale = older than 10 min, none = no reading yet, error = file unreadable */
   state?: 'live' | 'stale' | 'none' | 'error'; lastUpdated?: number | null; liveError?: string; lastRealAt?: number | null;
@@ -165,6 +173,7 @@ export interface DashboardApi {
   reloadWindow(): Promise<{ ok: boolean } | null>;
   hiveStatus(): Promise<{ ok: boolean; seen: boolean; running: boolean; version: string; lastChangeAt: string | null; health: { orphans: number; duplicates: number; warnings: number } | null } | null>;
   hiveLaunch(): Promise<{ ok: boolean; error?: string } | null>;
+  liveStatus(name: string): Promise<{ ok: boolean; url: string | null; live: boolean } | null>;   // V1.5.116
   openReport(name: string, file: string, archived?: boolean): Promise<unknown>;
   queueRemove(name: string, id: string, restore?: boolean): Promise<{ ok: true } | { ok: false; error: string } | null>;   // V1.5.91
   queueTasks(): Promise<{ ok: true; general: QueueTaskRow[]; debug: QueueTaskRow[]; vault: QueueTaskRow[] } | { ok: false; error: string } | null>;

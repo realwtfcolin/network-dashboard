@@ -5,7 +5,7 @@ import { Archive, Clock, MailOpen, RotateCcw, Search, Star, Trash2 } from 'lucid
 import { TRASH } from './inboxorg';
 import { ageOf, type Folder, type Label, type Row } from './inboxModel';
 
-export const LABEL_CLASS: Record<Label, string> = { Decision: 'ib-l-dec', Blocked: 'ib-l-blk', Failed: 'ib-l-fail', 'Needs you': 'ib-l-need' };
+export const LABEL_CLASS: Record<Label, string> = { Decision: 'ib-l-dec', Blocked: 'ib-l-blk', Failed: 'ib-l-fail', 'Needs you': 'ib-l-need', Report: 'ib-l-rep' };
 
 interface Props {
   folder: Folder; title?: string; rows: Row[]; now: number; openKey: string; cursor: number; picked: Set<string>;

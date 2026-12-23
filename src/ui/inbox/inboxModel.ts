@@ -5,12 +5,12 @@
 import { useSyncExternalStore } from 'react';
 import { OwnerInbox } from '../core';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
-import type { HandoffLine } from '../api';
+import type { HandoffLine, WindowReport } from '../api';
 import { reportOf, type PProject } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
 import { liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
 
-export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you';
+export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you' | 'Report';
 // V1.5.84: also Deleted (trash) and Colin's own folders (`f:<id>`); the rules for which item shows where are in inboxorg.ts
 export type Folder = string;
 export const FOLDERS: Folder[] = ['Inbox', 'Starred', 'Snoozed', 'Archive'];
@@ -20,6 +20,7 @@ export interface InboxItem {
   subject: string; snippet: string; happened: string; need: string; details: string;
   time: number; error: boolean; decide: boolean; command: string;
   handoff?: HandoffLine; report?: { project: string; file: string } | null;
+  usage?: WindowReport;   // V1.5.115: a 5-hour window report (label Report)
 }
 /** What is kept of a handled item, so Archive can still list it after the vault drops it. */
 export interface Snap { subject: string; sender: string; project: string; label: Label; time: number }
@@ -107,7 +108,7 @@ export function folderRows(items: InboxItem[], state: StateMap, folder: Folder, 
 
 /** Inbox folder counts: all that need Colin, the unread ones (the nav badge), and whether an unread one blocks work. */
 export function counts(items: InboxItem[], state: StateMap, now = Date.now()) {
-  const inbox = folderRows(items, state, 'Inbox', now);
+  const inbox = folderRows(items, state, 'Inbox', now).filter((r) => r.snap.label !== 'Report');   // V1.5.115: a report never needs Colin
   const unread = inbox.filter((r) => !r.st.read);
   return { total: inbox.length, unread: unread.length, error: unread.some((r) => !!r.item && r.item.error) };
 }
