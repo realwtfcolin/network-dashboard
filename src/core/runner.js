@@ -31,6 +31,9 @@ function buildRunArgs(opts, projects) {
       if (typeof opts.role !== 'string' || !/^[A-Za-z][A-Za-z ]{0,39}$/.test(opts.role)) throw new Error('Bad role name.');
       t.push('--role', opts.role);
     }
+    // V1.5.124-1: every run names its lane (Run, Auto, queued and restart all come through here). Assistant lanes go by role only.
+    const queue = opts.queue || (opts.lane ? '' : !opts.role ? 'general' : opts.role === 'Debugger' ? 'debug' : '');
+    if (queue) { if (!['general', 'debug', 'vault'].includes(queue)) throw new Error('Bad queue value.'); t.push('--queue', queue); }
     // V1.2.54: assistant lane 1 to 9 (own lock, Stop file and live log); a lane always names one role.
     if (opts.lane != null && opts.lane !== '') {
       if (!/^[1-9]$/.test(String(opts.lane))) throw new Error('Bad lane number.');
@@ -324,11 +327,12 @@ function selfTest() {
   if (a.join('|') !== 'run-round.mjs|--project|Clip N Farm|--dry-run|--rounds|1|--builder-model|opus|--pm-effort|low') f.push('good args wrong: ' + a.join('|'));
   const bad = (o, why) => { try { buildRunArgs(o, P); f.push('accepted ' + why); } catch {} };
   const ta = buildRunArgs({ project: 'General tasks', dryRun: true, priority: 'high', builderModel: 'x"y' }, [...P, 'General tasks']);
-  if (ta.join('|') !== 'run-task.mjs|--dry-run|--priority|high') f.push('task args wrong: ' + ta.join('|'));
+  if (ta.join('|') !== 'run-task.mjs|--dry-run|--priority|high|--queue|general') f.push('task args wrong: ' + ta.join('|'));
   try { buildRunArgs({ project: 'General tasks', priority: 'max' }, [...P, 'General tasks']); f.push('accepted bad task priority'); } catch {}
-  if (buildRunArgs({ project: 'General tasks', kinds: ['lesson', 'finding'] }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--kinds|lesson,finding') f.push('task kinds args wrong');
+  if (buildRunArgs({ project: 'General tasks', kinds: ['lesson', 'finding'] }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--kinds|lesson,finding|--queue|general') f.push('task kinds args wrong');
   try { buildRunArgs({ project: 'General tasks', kinds: ['x & calc'] }, [...P, 'General tasks']); f.push('accepted bad task kind'); } catch {}
   if (buildRunArgs({ project: 'General tasks', priority: 'low', role: 'Vault Librarian' }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--priority|low|--role|Vault Librarian') f.push('task role args wrong');
+  if (buildRunArgs({ project: 'General tasks', role: 'Debugger' }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--role|Debugger|--queue|debug' || buildRunArgs({ project: 'General tasks', role: 'Vault Librarian', queue: 'vault' }, [...P, 'General tasks']).join('|') !== 'run-task.mjs|--role|Vault Librarian|--queue|vault') f.push('task lane args wrong');
   for (const r of ['Builder" & calc', 'x;y', '', 5, 'A'.repeat(60)]) { try { const a = buildRunArgs({ project: 'General tasks', role: r }, [...P, 'General tasks']); if (r !== '' && a.includes('--role')) f.push('accepted bad role ' + r); } catch {} }
   if (buildRunArgs({ project: P[0], priority: 'auto' }, P).join('|') !== `run-round.mjs|--project|${P[0]}|--priority|auto`) f.push('auto priority args wrong');
   try { buildRunArgs({ project: P[0], priority: 'max' }, P); f.push('accepted bad round priority'); } catch {}

@@ -29,7 +29,7 @@ function start() {
   const q = VC.queueRun(path.join(paths(ctx.getVault()).BRAIN, 'notes', 'Tasks.md'));
   if (!q.ok) return q;
   vaultstore.invalidate();
-  return ctx.runs.start({ project: GT, dryRun: false, level: 'auto', kinds: [], role: VC.ROLE });
+  return ctx.runs.start({ project: GT, dryRun: false, level: 'auto', kinds: [], role: VC.ROLE, queue: 'vault' });
 }
 
 function tick() {

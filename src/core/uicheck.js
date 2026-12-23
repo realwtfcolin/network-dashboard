@@ -525,7 +525,7 @@ function selfTest() {
     const h = (o) => ({ status: 'open', tag: 'change', needsColin: false, date: '2026-12-21', ...o });
     if (HQ.roleFor(h({ from: 'Debugger', to: 'Project Manager', text: 'V0.5.0-1 failed and was parked; hop 2/2' })) !== 'Debugger' || HQ.roleFor(h({ from: 'Builder', to: 'Project Manager', text: 'The build failed with an error in x.ts' })) !== 'Debugger') f.push('hqueue.roleFor: a failure, bug or parked item is a Debugger task, never a General task');
     if (HQ.roleFor(h({ from: 'Builder', to: 'Art Director', text: 'Sketch the new list' })) !== 'Project Manager') f.push('hqueue.roleFor: ordinary changes still go to the Project Manager');
-    if (RS.typeOfRole('Project Manager', 'Handle this open handoff from Debugger to Project Manager: V1.0.0-1 failed and was parked') !== 'debug') f.push('runsteps.typeOfRole: a failed-and-parked task counts as debugging whoever runs it');
+    if (RS.laneOfTask('Project Manager', 'Handle this open handoff from Debugger to Project Manager: V1.0.0-1 failed and was parked') !== 'debug') f.push('runsteps.typeOfRole: a failed-and-parked task counts as debugging whoever runs it');
   } catch (e) { f.push('task routing check failed: ' + e.message); }
   try { // V1.5.69: Graph in three areas (pure layout test in tidy.js) and the Graph wiring
     for (const m of require('./tidy').selfTest()) f.push('tidy: ' + m);

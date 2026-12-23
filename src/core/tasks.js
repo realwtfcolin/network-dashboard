@@ -18,9 +18,9 @@ function parseTasks(text) {
     // V1.5.39-2: run-task.mjs appends " **needs Colin (parked <date>):** <why>" to a task it could not do; it stays listed, never waits.
     const pm = t[1].match(PARKED_MARK), body = pm ? t[1].slice(0, pm.index) : t[1];
     const parts = body.split(/\s*\|\s*role:\s*/i);
-    const task = parts[0].trim();
+    const RS = require('./runsteps'), lane = RS.laneTag(parts[0]), task = RS.stripLane(parts[0]);
     if (!task) continue;
-    out.push({ text: task, role: (parts[1] || '').trim() || 'Project Manager', ...(pm ? { parked: true } : {}) });
+    out.push({ text: task, role: (parts[1] || '').trim() || 'Project Manager', ...(lane ? { lane } : {}), ...(pm ? { parked: true } : {}) });
   }
   return out;
 }
@@ -36,12 +36,11 @@ function loadGeneral(brainDir) {
   const log = parseLog(read(path.join(brainDir, 'notes', 'Task Log.md')));
   const last = log[0] ? (log[0].split(/\s*\|\s*/)[2] || log[0]) : null;
   const live = tasks.filter((t) => !t.parked);   // V1.5.39-3: parked tasks are listed but not waiting, so Auto run moves past them
-  // V1.5.58: the Nightly vault check and the Debugger are their own cards, so General tasks counts only its own tasks (`ownWaiting`);
-  // `waiting` stays the whole queue because Run task and Auto run still work through all of it.
-  const RS = require('./runsteps');   // V1.5.80: one rule for what a task is (vault check, debugging, general), by role and by what it says
-  const isVault = (x) => /\[vault-check \d{4}-\d{2}-\d{2}\]/.test(x.text), isDebug = (x) => RS.typeOfRole(x.role, x.text) === 'debug';
-  const ownWaiting = live.filter((x) => !isVault(x) && !isDebug(x)).length, vaultWaiting = live.filter(isVault).length;
-  return { tasks: tasks.slice(0, 20), waiting: live.length, ownWaiting, vaultWaiting, parked: tasks.length - live.length, kinds: require('./hqueue').countKinds(live), log, last };
+  // V1.5.124-1: General runs only general tasks, so `waiting` (= `ownWaiting`) counts the general lane; `allWaiting` is the whole queue (assistant lanes).
+  const RS = require('./runsteps');
+  const laneOf = (x) => RS.laneOfTask(x.role, x.text, x.lane);
+  const own = live.filter((x) => laneOf(x) === 'general'), vaultWaiting = live.filter((x) => laneOf(x) === 'vault').length;
+  return { tasks: tasks.slice(0, 20), waiting: own.length, ownWaiting: own.length, allWaiting: live.length, vaultWaiting, parked: tasks.length - live.length, kinds: require('./hqueue').countKinds(own), log, last };
 }
 
 function selfTest() {

@@ -45,7 +45,7 @@ function register(getWin, getVault) {
     const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
-      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
+      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane, queue: raw.queue } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
     const project = lane ? Lanes.laneKey(lane) : opts.project;   // events of a lane carry its own key, so lanes never mix with the General tasks card
     const auto = untilDone && !opts.dryRun;
     const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => {

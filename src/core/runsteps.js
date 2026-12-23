@@ -7,8 +7,24 @@ const ROLE_TYPE = { 'Vault Librarian': 'vault', Debugger: 'debug' };
 // V1.5.80 (Colin): anything about a bug, a failure, a parked item or a denied command is a debugging task whoever runs it, never a general task; the nightly vault check is a vault run.
 const DEBUG_TEXT = /\b(fix a report|failed and was parked|parked item|denied|bugs?|errors?|exceptions?|crash(es|ed)?|regression|broken|build (check )?failed|tests? (failed|denied)|exit 1|stack trace)\b/i;
 
-/** 'vault' | 'debug' | 'task' for the role that runs a task (and what the task says, when known). */
-const typeOfRole = (role, text) => ROLE_TYPE[String(role || '').trim()] || (/\[vault-check /.test(String(text || '')) ? 'vault' : DEBUG_TEXT.test(String(text || '')) ? 'debug' : 'task');
+// V1.5.124-1: the lane (general / debug / vault) is decided ONCE, when a task is filed, and stored on its Tasks.md line: role Debugger, a [vault-check]
+// marker, or a `[lane general]` / `[lane debug]` tag. DEBUG_TEXT is only for older lines with none of these; run-task.mjs stamps them on first sight.
+const LANE_TAG = /\s*\[lane (general|debug)\]/i;
+const laneTag = (text) => ((LANE_TAG.exec(String(text || '')) || [])[1] || '').toLowerCase();
+const stripLane = (text) => String(text || '').replace(new RegExp(LANE_TAG.source, 'gi'), '').trim();
+const isDebugger = (role) => /^debugger$/i.test(String(role || '').trim());
+
+/** Which run lane a task line belongs to: 'general' | 'debug' | 'vault'. `tag` is the stored tag when already taken off the text. */
+function laneOfTask(role, text, tag) {
+  const s = String(text || '');
+  if (/\[vault-check /.test(s)) return 'vault';
+  return tag || laneTag(s) || (isDebugger(role) || DEBUG_TEXT.test(s) ? 'debug' : 'general');
+}
+/** The text to store when a task is FILED: the role decides (Debugger = debugging), never the wording. */
+const fileLane = (role, text) => (/\[vault-check /.test(text) || isDebugger(role) || laneTag(text) ? text : `${text} [lane general]`);
+
+/** 'vault' | 'debug' | 'task' for a running task, from its role and stored markers only (never its wording). */
+const typeOfRole = (role, text) => ROLE_TYPE[String(role || '').trim()] || (/\[vault-check /.test(String(text || '')) ? 'vault' : laneTag(text) === 'debug' ? 'debug' : 'task');
 
 /** The one step of a task run, named for what it is: "Vault check", "Debugging", or "Task · <Role>". */
 function taskLabel(role, text) {
@@ -32,9 +48,11 @@ function selfTest() {
   if (taskLabel('Vault Librarian') !== 'Vault check' || taskLabel('Debugger') !== 'Debugging' || taskLabel('Art Director') !== 'Task · Art Director' || taskLabel('') !== 'Task') f.push('taskLabel');
   for (const t of ['task', 'vault', 'debug']) if (TYPES[t].steps.length !== 1 || showsAhead(t)) f.push(t + ' must be one step with no road ahead (no Check, no Review)');
   if (!showsAhead('round') || TYPES.round.steps.includes('task')) f.push('a round shows the whole road and has no task step of its own');
-  if (typeOfRole('Project Manager', 'Handle this open handoff from Debugger to Project Manager: V0.5.0-1 failed and was parked') !== 'debug' || typeOfRole('Project Manager', 'Tidy the notes') !== 'task' || typeOfRole('Project Manager', 'x [vault-check 2026-12-20]') !== 'vault') f.push('a task about a bug or a parked item is a debugging task whoever runs it');
+  if (typeOfRole('Project Manager', 'Fix the error page') !== 'task' || typeOfRole('Project Manager', '[lane debug] x') !== 'debug' || typeOfRole('Project Manager', 'x [vault-check 2026-12-20]') !== 'vault') f.push('a running task keeps the lane it was filed in');
+  if (laneOfTask('Project Manager', 'Fix the error page [lane general]') !== 'general' || laneOfTask('Project Manager', fileLane('Project Manager', 'An error was denied')) !== 'general') f.push('a general task containing "error" stays general');
+  if (laneOfTask('Debugger', fileLane('Debugger', 'x')) !== 'debug' || laneOfTask('Vault Librarian', 'x [vault-check 2026-12-20]') !== 'vault' || laneOfTask('Project Manager', 'V0.5.0-1 failed and was parked') !== 'debug' || laneOfTask('Vault Librarian', 'Tidy') !== 'general') f.push('laneOfTask');
   if (typeOfRun([{ id: 'task' }], 'Debugger') !== 'debug' || typeOfRun([{ id: 'plan' }, { id: 'build' }], 'Debugger') !== 'round' || typeOfRun([], '') !== 'round') f.push('typeOfRun');
   return f;
 }
 
-module.exports = { ROLE_TYPE, DEBUG_TEXT, TYPES, typeOfRole, taskLabel, typeOfRun, showsAhead, selfTest };
+module.exports = { ROLE_TYPE, DEBUG_TEXT, TYPES, laneTag, stripLane, laneOfTask, fileLane, typeOfRole, taskLabel, typeOfRun, showsAhead, selfTest };

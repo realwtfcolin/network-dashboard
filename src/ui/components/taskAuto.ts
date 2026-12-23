@@ -59,7 +59,7 @@ async function runOne(level: string, role = ''): Promise<{ code?: number | null;
   let off: () => void = () => {};
   const exited = new Promise<{ code?: number | null }>((res) => { off = onRunExitEvent((r) => { if (String(r.project || '') === GT_NAME) res({ code: r.code }); }); });
   try {
-    const r = (await api.runStart({ project: GT_NAME, dryRun: false, level, kinds: [], ...(role ? { role } : {}) })) as { ok?: boolean; error?: string } | null;
+    const r = (await api.runStart({ project: GT_NAME, dryRun: false, level, kinds: [], ...(role ? { role } : {}), ...(role === 'Vault Librarian' ? { queue: 'vault' } : {}) })) as { ok?: boolean; error?: string } | null;
     if (!r || !r.ok) return { error: (r && r.error) || 'could not start' };
     return await exited;
   } catch (e) { return { error: (e as Error).message }; } finally { off(); }

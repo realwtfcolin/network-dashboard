@@ -28,7 +28,7 @@ const SlotsUI = (() => {
   function counts() {
     const g = gtOf();
     return {
-      tasks: g ? (g.waiting != null ? g.waiting : (g.tasks || []).length) : 0,
+      tasks: g ? (g.allWaiting != null ? g.allWaiting : (g.tasks || []).length) : 0,
       projects: data && data.projects ? data.projects.filter((p) => !p.general).reduce((a, p) => a + (Number(p.inboxNew) || 0), 0) : 0,
       agents: runs.length,
     };
@@ -100,7 +100,7 @@ const SlotsUI = (() => {
   // --- the Subagents section (placed in the Subagents tab by agentsui.js) ---
   function paint() {
     if (!sec) return;
-    const g = gtOf(), waiting = g ? (g.waiting != null ? g.waiting : (g.tasks || []).length) : 0;
+    const g = gtOf(), waiting = g ? (g.allWaiting != null ? g.allWaiting : (g.tasks || []).length) : 0;
     const anyRun = runs.length > 0;
     sec.replaceChildren();
     for (const s of slots) {

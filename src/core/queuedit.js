@@ -30,7 +30,7 @@ function restoreRound(text, id) {
   return String(text).split('\n').map((l) => (item.test(l) ? l.replace(/ Removed \(Colin \d{4}-\d{2}-\d{2}\)\./, '') : l)).join('\n');
 }
 
-const queueOfTask = (t) => (/\[vault-check \d{4}-\d{2}-\d{2}\]/.test(t.text) ? 'vault' : RS.typeOfRole(t.role, t.text) === 'debug' ? 'debug' : 'general');
+const queueOfTask = (t) => RS.laneOfTask(t.role, t.text, t.lane);
 const hqKey = (s) => (/\[hq \w+ ([a-z0-9]+)\]/.exec(String(s)) || [, ''])[1];
 const shortTitle = (s) => String(s).replace(/\s*\(see \[\[Handoffs\]\]\)/g, '').replace(/\s*\[(?:hq|bk|vault-check)[^\]]*\]/g, '').replace(/^Handle this open handoff from [^:]*:\s*/i, '').replace(/^In short:\s*/i, '').trim();
 

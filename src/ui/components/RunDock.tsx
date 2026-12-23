@@ -149,7 +149,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
     setActiveRole(p.taskRole);
     const q = await queueRole(p.taskRole);
     if (!q.ok) { markEnded(p.name); setActiveRole(''); toast(q.error || 'Could not queue it'); return; }
-    const r = (await api.runStart({ project: p.name, dryRun: false, level, kinds: [], role: p.taskRole })) as Res | null;
+    const r = (await api.runStart({ project: p.name, dryRun: false, level, kinds: [], role: p.taskRole, ...(p.taskRole === VAULT_ROLE ? { queue: 'vault' } : {}) })) as Res | null;
     if (!r || !r.ok) { markEnded(p.name); setActiveRole(''); toast(`Could not start ${p.label}: ${(r && r.error) || 'no answer'}`); return; }
     toast(`${p.label} started`);
   }

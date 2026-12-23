@@ -15,8 +15,11 @@ const level = (n: number | null) => (n == null ? undefined : n >= 90 ? 'var(--er
 
 function Num({ n, reduce }: { n: number | null; reduce: boolean }) {
   const v = useCountUp(n ?? 0, reduce, 600);
-  return <span style={{ color: level(n) }}>{n == null ? '—' : Math.round(v)}%</span>;
+  return <span style={{ color: level(n) ?? 'var(--text)', fontWeight: 700, fontSize: '1.1em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{n == null ? '—' : Math.round(v)}%</span>;
 }
+
+const LABEL = { color: 'var(--muted)', fontWeight: 400, fontSize: '0.85em', lineHeight: 1 };
+const PAIR = { display: 'inline-flex', gap: 3, alignItems: 'baseline' };
 
 export function TopUsage() {
   const { res, error, now } = useUsageCtx();
@@ -35,8 +38,10 @@ export function TopUsage() {
     : 'No reading yet. The next run (or an open Claude Code session) takes one.';
   return (
     <Chip onClick={() => goTo('Overview')} title={title}>
-      <span style={{ opacity: stale ? 0.6 : 1, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-        5h <Num n={five} reduce={reduce} /> · week <Num n={week} reduce={reduce} />
+      <span style={{ opacity: stale ? 0.6 : 1, display: 'inline-flex', gap: 9, alignItems: 'center' }}>
+        <span style={PAIR}><span style={LABEL}>5h</span><Num n={five} reduce={reduce} /></span>
+        <span aria-hidden="true" style={{ width: 1, height: 12, background: 'var(--line)' }} />
+        <span style={PAIR}><span style={LABEL}>week</span><Num n={week} reduce={reduce} /></span>
         {stale && <Clock size={12} aria-label="stale" />}
       </span>
     </Chip>

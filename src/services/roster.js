@@ -77,7 +77,7 @@ function buildRoster(data, runs, providers, now = Date.now(), tasks = null) {
       running: mine, waiting: waiting.get(a.title) || 0, deployable: !no, whyNot: no };
   });
   return { ok: true, at: now, roles, runs: liveRuns, providers: providers || [],
-    lane: { exists: !!general, busy: !!(general && general.running), paused: !!(general && general.paused), waiting: general ? general.waiting || 0 : 0 } };
+    lane: { exists: !!general, busy: !!(general && general.running), paused: !!(general && general.paused), waiting: general ? general.allWaiting ?? general.waiting ?? 0 : 0 } };
 }
 
 // Reads the lock and live log of every running project (and deploy) and returns the runs list for buildRoster.

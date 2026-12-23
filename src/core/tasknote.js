@@ -6,7 +6,7 @@ const { addToNew } = require('./failreport');
 const { rewrite } = require('../services/safewrite');
 
 const clean = (s, max) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/\|/g, '/').trim();
-const buildTaskLine = (text, role) => { const t = clean(text, 600); if (!t) throw new Error('Nothing to add.'); return `- ${t} | role: ${clean(role, 80) || 'Project Manager'}`; };
+const buildTaskLine = (text, role) => { const t = clean(text, 600); if (!t) throw new Error('Nothing to add.'); const r = clean(role, 80) || 'Project Manager'; return `- ${require('./runsteps').fileLane(r, t)} | role: ${r}`; };   // V1.5.124-1: the lane is stored when filed
 
 // V1.2.47-4: an open task (above "## Done") with the same role and text is never queued twice.
 const openPart = (t) => String(t || '').split(/^## Done/m)[0];
@@ -76,13 +76,13 @@ function selfTest() {
   const f = [];
   const hs = [{ status: 'open', from: 'Builder', to: 'Project Manager', tag: 'change', text: 'Do x' }, { status: 'open', from: 'QA Reviewer', to: 'Vault Librarian', tag: 'lesson', text: 'Learn y', needsColin: true }];
   const s1 = syncText('## New\n- manual | role: Builder\n\n## Done\n', hs, { dropStale: true, date: '2026-01-01' });
-  if (s1.added !== 1 || !/- manual \| role: Builder\n- Handle this open handoff .*\[hq change \w+\] \| role: Project Manager\n/.test(s1.text)) f.push('sync add');
+  if (s1.added !== 1 || !/- manual \| role: Builder\n- Handle this open handoff .*\[hq change \w+\] \[lane general\] \| role: Project Manager\n/.test(s1.text)) f.push('sync add');
   if (syncText(s1.text, hs, { dropStale: true }).added) f.push('sync duplicate');
   const s2 = syncText(s1.text, [], { dropStale: true, date: '2026-01-02' });
   if (s2.dropped !== 1 || /## New\n- manual \| role: Builder\n- Handle/.test(s2.text) || !/## Done\n- 2026-01-02 Handle .* \| handoff closed\n/.test(s2.text)) f.push('sync stale');
   if (syncText(s1.text, [], { dropStale: false }).dropped) f.push('stale dropped while running');
-  if (buildTaskLine('  tidy | notes\n', 'Builder') !== '- tidy / notes | role: Builder') f.push('task line');
-  if (buildTaskLine('tidy notes') !== '- tidy notes | role: Project Manager') f.push('default role');
+  if (buildTaskLine('  tidy | notes\n', 'Builder') !== '- tidy / notes [lane general] | role: Builder') f.push('task line');
+  if (buildTaskLine('tidy notes') !== '- tidy notes [lane general] | role: Project Manager' || buildTaskLine('tidy notes', 'Debugger') !== '- tidy notes | role: Debugger') f.push('default role');
   try { buildTaskLine(' \n '); f.push('empty accepted'); } catch {}
   // V1.2.47-4: no duplicate open task; existing duplicates collapse once, keeping the first.
   const dl = buildTaskLine('archive the Done items', 'Project Manager');
