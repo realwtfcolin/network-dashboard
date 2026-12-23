@@ -9,16 +9,17 @@ export function RightNow(p: { data: VaultData | null; steps: LiveStep[]; feed: F
   return <StatusBox {...p} />;
 }
 
-export function Legend({ projects, focus, onFocus }: { projects: { name: string; color: ProjectColor }[]; focus: string | null; onFocus: (p: string | null) => void }) {
+// V1.5.121: `pick` = the Roles & Skills tab uses it only to choose the run bar's target (no All, no unpick).
+export function Legend({ projects, focus, onFocus, pick }: { projects: { name: string; color: ProjectColor }[]; focus: string | null; onFocus: (p: string | null) => void; pick?: boolean }) {
   if (!projects.length) return null;
   return (
-    <nav className="glass g-legend" aria-label="Focus on a project">
-      <button type="button" data-qa="safe" className={focus === null ? 'on' : ''} onClick={() => onFocus(null)} title="Show every project">
+    <nav className="glass g-legend" aria-label={pick ? 'Pick a target' : 'Focus on a project'}>
+      {!pick && <button type="button" data-qa="safe" className={focus === null ? 'on' : ''} onClick={() => onFocus(null)} title="Show every project">
         <i style={{ background: 'rgba(255,255,255,.7)' }} />All
-      </button>
+      </button>}
       {projects.map((p) => (
-        <button key={p.name} type="button" data-qa="safe" className={focus === p.name ? 'on' : ''} title={`Focus on ${p.name} (dims the others)`}
-          onClick={() => onFocus(focus === p.name ? null : p.name)}>
+        <button key={p.name} type="button" data-qa="safe" className={focus === p.name ? 'on' : ''} title={pick ? `Target: ${p.name}` :`Focus on ${p.name} (dims the others)`}
+          onClick={() => onFocus(!pick && focus === p.name ? null : p.name)}>
           <i style={{ background: p.color.base }} />{p.name}
         </button>
       ))}

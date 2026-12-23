@@ -6,21 +6,6 @@
 
 /* V1.5.102: left column, legend directly above the thinking cards */
 .br-side { flex: none; width: 270px; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; z-index: 2; }
-.br-steps { flex: none; padding: 12px 8px 16px 16px; display: flex; flex-direction: column; gap: 11px; }
-.br-steps .br-src { font-size: 11px; color: var(--faint); margin: -2px 0 2px 2px; }
-.br-steps .br-src b { color: #F2A98F; font-weight: 600; }
-.br-card { padding: 11px 14px; border-radius: 14px; background: rgba(255,255,255,.04); border: var(--bw) solid var(--line); opacity: .32; transform: translateX(-10px);
-  transition: opacity .45s, transform .45s cubic-bezier(.2,.9,.25,1), background .3s, border-color .3s, box-shadow .3s; position: relative; min-height: 56px; }
-.br-card.on { opacity: 1; transform: none; }
-.br-card.cur { background: rgba(217,119,87,.13); border-color: rgba(217,119,87,.9); }
-.br-card .lb { font-size: 11px; color: var(--faint); font-weight: 600; margin-bottom: 3px; }
-.br-card.cur .lb { color: #F2A98F; }
-.br-card .bt { font-size: 13.5px; color: var(--text); font-weight: 500; line-height: 1.35; }
-.br-card .bs { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.br-card.why .bt { font-size: 12px; font-weight: 400; color: var(--muted); }
-.br-card + .br-card::before { content: ""; position: absolute; left: 26px; top: -12px; height: 12px; width: 2px; background: rgba(255,255,255,.12); transition: background .4s; }
-.br-card.on + .br-card.on::before { background: #D97757; }
-
 .br-3d { position: relative; flex: 1; min-width: 0; }
 .br-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .br-3d canvas.drag { cursor: grabbing; }
@@ -105,31 +90,23 @@
 .br-sug textarea { flex: 1; min-height: 54px; resize: vertical; background: rgba(0,0,0,.3); border: var(--bw) solid var(--line); border-radius: 11px; padding: 8px 11px; color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
 .br-sug textarea:focus { border-color: rgba(255,255,255,.55); }
 .br-sug .btn { padding: 7px 12px; font-size: 12px; }
-/* narrow windows (1000x700): the step cards sit in a row above the brain so the brain keeps its width */
+/* narrow windows (1000x700): legend and run progress sit above the brain so the brain keeps its width */
 @media (max-width: 1100px) {
   .br-panel { flex-direction: column; }
   .br-side { width: auto; overflow: visible; }
   .br-leg { align-self: flex-start; width: min(262px, 100%); margin: 10px 10px 0; }
-  .br-steps { width: auto; flex-direction: row; justify-content: flex-start; overflow-x: auto; padding: 8px 10px 4px; gap: 8px; }
-  .br-steps .br-src { flex: none; align-self: center; margin: 0; max-width: 110px; }
-  .br-card { flex: 0 0 150px; transform: none; padding: 8px 10px; }
-  .br-card + .br-card::before { display: none; }
   .br-hint { display: none; }
 }
-/* V1.5.13: phone, one scrolling column (steps scroll sideways, brain at a fixed height, legend and search in the
+/* V1.5.13: phone, one scrolling column (brain at a fixed height, legend and search in the
    flow so nothing covers the graph) */
 @media (max-width: 759px) {
   .br-wrap { overflow-y: auto; flex-direction: column; }
   .br-panel { flex: none; flex-direction: column; min-height: 0; }
-  .br-steps { width: auto; flex-direction: row; justify-content: flex-start; overflow-x: auto; padding: 10px; gap: 8px; }
-  .br-steps .br-src { flex: none; align-self: center; margin: 0; max-width: 120px; }
-  .br-card { flex: 0 0 180px; transform: none; }
-  .br-card + .br-card::before { display: none; }
   .br-3d { flex: none; height: 320px; }
   .br-side { flex: none; }
   .br-leg { align-self: stretch; width: auto; }
   .br-table { order: 0; width: auto; flex: none; min-height: 420px; }
   .br-row .btn { min-height: 44px; }
 }
-body.reduce .br-card, body.reduce .br-row, body.reduce .br-row .us .f { animation: none !important; transition-duration: .01s !important; }
-@media (prefers-reduced-motion: reduce) { .br-card, .br-row, .br-row .us .f { animation: none !important; transition-duration: .01s !important; } }
+body.reduce .br-row, body.reduce .br-row .us .f { animation: none !important; transition-duration: .01s !important; }
+@media (prefers-reduced-motion: reduce) { .br-row, .br-row .us .f { animation: none !important; transition-duration: .01s !important; } }

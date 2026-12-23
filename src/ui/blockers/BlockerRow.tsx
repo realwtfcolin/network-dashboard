@@ -73,7 +73,7 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
   }, [run?.status, b.id]);
 
   const fileKind = b.kind === 'pause' || b.kind === 'stop';
-  const parkedItem = b.kind === 'parked' && !!b.round;   // Retry, Mark done or Remove: a parked item is never just hidden
+  const parkedItem = b.kind === 'parked' && !!b.round && !!b.project;   // Retry, Mark done or Remove: a parked item is never just hidden
   const perm = b.kind === 'permission';   // V1.5.73: Resolve = Allow (that one exact entry), Dismiss = Decline (remembered)
   const resolveOff = perm && !b.allow ? (b.allowWhy || 'This one is a question for Colin in chat') : isRequeue(b) && b.resolve?.disabledWhy ? b.resolve.disabledWhy : !b.resolve && !perm ? NO_RESOLVE : fileKind && running ? RUNNING : '';   // V1.5.77: Re-queue is off, with the reason, when nothing changed since the last re-queue
   const ents = b.allow ? (b.allow.entries && b.allow.entries.length ? b.allow.entries : [b.allow.entry]) : [];
@@ -137,13 +137,13 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
     return (
       <div className={`bk-acts${wide ? '' : ' stack'}`}>
         {b.round && (b.installs || []).map((c) => <InstallButton key={c.command} project={b.project} round={b.round} cmd={c} className="btn btn-primary bk-btn" onDone={() => { void reloadBlockers(); void reloadMarks(); onDone?.(); }} />)}
-        {!(perm && !b.allow) && b.kind !== 'vault-check' && <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
+        {!(perm && !b.allow) && b.kind !== 'vault-check' && !(b.spent && !b.resolve && !perm) && <Button variant="primary" className="bk-btn" disabled={busy || !!resolveOff} title={resolveOff || (perm ? `Allow: adds only ${ents.join(' and ')}, then the round can run again` : b.resolve?.text)}
           onClick={() => { setErr(''); setPop('resolve'); }}><CircleCheck size={14} aria-hidden="true" />{perm ? <>Allow</> : isRequeue(b) ? <>Retry</> : <>Resolve</>}</Button>}
         {parkedItem ? <>
           <Button className="bk-btn" disabled={busy} title="It is finished: mark its parked items done; nothing runs" onClick={() => { setErr(''); setPop('done'); }}><Check size={14} aria-hidden="true" />Mark done</Button>
           <Button className="bk-btn" disabled={busy} title="Not wanted: take its parked items out of the queue; nothing is deleted" onClick={() => { setErr(''); setPop('remove'); }}><X size={14} aria-hidden="true" />Remove</Button>
         </> : <>
-        {sent
+        {b.spent ? null : sent
           ? <Button className="bk-btn bk-sent" disabled title="Open in the Debugging tasks card"><Check size={14} aria-hidden="true" />Sent</Button>
           : <Button className="bk-btn" disabled={busy} title="Send to Debugger: one Debugger task for this item (never a second); deletes nothing" onClick={() => void debug()}>
               <Bug size={14} aria-hidden="true" />{wide ? 'Send to Debugger' : 'To Debugger'}</Button>}
@@ -156,18 +156,18 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
 
   const slim = !!slimProp && perm;   // V1.5.75-2: a permission item on a project card is one slim strip; Open shows the pop-up
   const sections: [string, string][] = [['What is happening', b.summary || `${b.round || 'A round'} was stopped because a command may not run.`],
-    ['What Allow changes', ents.length ? `Adds only ${ents.join(' and ')} to the Builder's allowed commands. ${safeOk ? 'Allow also runs it once, now (' + safeCmds.join(' then ') + ').' : 'Nothing runs now (' + NOT_ALLOWED + ').'}` : 'Nothing: no exact command was named, so nothing can be added from here.'],
+    ...(ents.length ? [['What Allow changes', `Adds only ${ents.join(' and ')} to the Builder's allowed commands. ${safeOk ? 'Allow also runs it once, now (' + safeCmds.join(' then ') + ').' : 'Nothing runs now (' + NOT_ALLOWED + ').'}`] as [string, string]] : []),
     ['Risk', b.risk || 'Unknown: ask in chat before allowing anything.'], ['Why it was denied', b.reasonText || b.why], ['Safer option', b.safer || b.fix]];
   const permPop = (
     <Modal open={pop === 'perm'} onClose={() => setPop('')} title="This permission needs you" width={560}>
       <p className="bk-p"><b>{b.summary || b.why}</b></p>
       {sections.map(([h, t]) => <div key={h}><h3 className="bk-h3">{h}</h3><p className="bk-p">{t}</p></div>)}
-      {b.entry && <><h3 className="bk-h3">Command</h3><pre className="bk-pre">{ents.join('\n') || b.entry}</pre><p className="bk-p bk-faint">{safeOk ? 'Allow also runs it once, now.' : NOT_ALLOWED}</p></>}
+      {b.entry && <><h3 className="bk-h3">Command</h3><pre className="bk-pre">{ents.join('\n') || b.entry}</pre><p className="bk-p bk-faint">{!ents.length ? b.allowWhy : safeOk ? 'Allow also runs it once, now.' : NOT_ALLOWED}</p></>}
       {err && <div className="bk-errline" role="alert">{err}</div>}
       <div className="bk-foot">
         {!!b.allow && <button type="button" className="bk-ico bk-ico-ok" aria-label="Allow" title={resolveOff || 'Allow'} disabled={busy || !!resolveOff} onClick={() => { setErr(''); setPop('resolve'); }}><Check size={16} aria-hidden="true" /></button>}
         <button type="button" className="bk-ico bk-ico-no" aria-label="Deny" title="Deny" disabled={busy} onClick={() => { setNote(''); setPop('dismiss'); }}><X size={16} aria-hidden="true" /></button>
-        <Button className="bk-btn" disabled={busy || sent} onClick={() => void debug()}><Bug size={14} aria-hidden="true" />{sent ? 'Sent' : 'Debugger'}</Button>
+        {!b.spent && <Button className="bk-btn" disabled={busy || sent} onClick={() => void debug()}><Bug size={14} aria-hidden="true" />{sent ? 'Sent' : 'Debugger'}</Button>}
       </div>
     </Modal>
   );
@@ -198,9 +198,10 @@ export function BlockerRow({ b, layout, running, compact, slim: slimProp, onDone
         {age && <span className="bk-age">{age}</span>}
       </div>
       {!compact && <div className="bk-l2">{[b.file && <code key="f">{b.file}</code>, b.round, b.project].filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</div>}
+      {perm && !b.allow && b.allowWhy && <div className="bk-l2 bk-faint">{b.allowWhy}</div>}
       {perm && ents.length > 0 && <div className="bk-l2"><code>{(safeCmds.length ? safeCmds : ents).join(' · ')}</code> · <span className={safeOk ? '' : 'bk-faint'}>{safeOk ? 'Allow also runs it' : NOT_ALLOWED}</span></div>}
       {actions(false)}
-      {b.needsInstall && !(b.installs || []).length && <div className="bk-faint">Something needs installing but no command is named: Send to Debugger, and an Install button appears.</div>}
+      {b.needsInstall && !b.spent && !(b.installs || []).length && <div className="bk-faint">Something needs installing but no command is named: Send to Debugger, and an Install button appears.</div>}
       {err && <div className="bk-errline" role="alert">{err}</div>}
 
       <Modal open={pop === 'resolve'} onClose={() => setPop('')} title={b.kind === 'permission' ? (b.allow ? 'Allow this command?' : 'A permission is needed') : isRequeue(b) ? `Re-queue ${b.round} of ${b.project}` : `Resolve: ${word.toLowerCase()} ${b.project}`} width={460}>

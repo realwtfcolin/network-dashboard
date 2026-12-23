@@ -153,12 +153,12 @@ export class BrainGL {
   }
 
   /** Draw one frame if anything changed. `k` is the scene's growth factor (more roles, bigger brain). */
-  draw(c: Cam, k: number, style: BrainStyle, show: boolean, run: boolean, reduce: boolean, now: number) {
+  draw(c: Cam, k: number, style: BrainStyle, show: boolean, run: boolean, reduce: boolean, now: number, color?: string) {
     if (!this.ok) return;
     this.el.style.display = show ? '' : 'none';
     if (!show || !this.W || !this.H) { this.last = 0; return; }
     const moving = run && !reduce;
-    const key = [c.yaw, c.pitch, c.S, c.px, c.py, c.yo, k, style, run, reduce, this.level].join();
+    const key = [c.yaw, c.pitch, c.S, c.px, c.py, c.yo, k, style, run, reduce, this.level, color].join();
     if (!moving && key === this.key) { this.last = 0; return; }
     this.key = key;
     const ms = this.last ? now - this.last : 0; this.last = now;
@@ -171,7 +171,9 @@ export class BrainGL {
     this.cam.projectionMatrix.set(2 * f / this.W, 0, -2 * c.px / this.W, 0, 0, 2 * f / this.H, 2 * c.py / this.H, 0,
       0, 0, (FAR + NEAR) / (NEAR - FAR), 2 * FAR * NEAR / (NEAR - FAR), 0, 0, -1, 0);
     this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
-    for (const m of this.mats) { const u = m.uniforms; u.uRun.value = run ? 1 : 0; u.uBand.value = band; u.uK.value = k; u.uSize.value = m.userData.size * this.r.getPixelRatio(); }
+    const hi = token('--working', '#D97757');   // V1.5.121: the running project's colour when a step is shown
+    if (color) { const n = parseInt(color.slice(1), 16); hi.set((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); }
+    for (const m of this.mats) { const u = m.uniforms; u.uWork.value = hi; u.uRun.value = run ? 1 : 0; u.uBand.value = band; u.uK.value = k; u.uSize.value = m.userData.size * this.r.getPixelRatio(); }
     this.r.render(this.scene, this.cam);
 
     // measure only steady movement; a long gap is a hidden window, not a slow one

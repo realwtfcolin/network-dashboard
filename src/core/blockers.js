@@ -75,26 +75,32 @@ function list(input) {
     if (!known && round0 && o.parkedRounds && !holders.length) continue;   // parked nowhere: stale
     const row = { ...row0, project: known || (holders.length === 1 ? holders[0].name : ''), round: round0 };
     const hasCmd = /`(?:npm|node) [^`]{2,170}`/.test(det0);
-    const perm = PERM_RE.test(det0) || (hasCmd && /\b(allow|may not (?:run|use)|cannot run|not permitted)\b/i.test(det0)), p = projects.find((x) => x.name === row.project);
+    const blocked = PERM_RE.test(det0) || (hasCmd && /\b(allow|may not (?:run|use)|cannot run|not permitted)\b/i.test(det0)), p = projects.find((x) => x.name === row.project);
     // V1.5.77: a round that is not parked any more has nothing to answer: the item is stale and is not listed (Re-queue used to say "Nothing is parked ... any more").
     if (o.parkedRounds && row.round && row.project && !o.parkedRounds.has(`${row.project}|${row.round}`)) continue;
+    // every item this line names is closed (Done, Removed or its round replaced): nothing left to answer
+    const items = det0.match(/V\d+\.\d+\.\d+-\d+/g) || [];
+    if (o.closedItems && row.project && items.length && items.every((i) => o.closedItems.has(`${row.project}|${i}`))) continue;
     // every command named in backticks (`npm --prefix app run build`, `npm --prefix app test`): Allow adds each exact one after one confirm
-    const cmds = perm ? [...new Set([...det0.matchAll(/`([^`]{2,170})`/g)].map((m) => m[1].trim()).filter((c) => /^(npm|node) /.test(c)))] : [], cands = cmds.map((c) => `Bash(${c})`), entry = cands[0] || '';
+    // V1.5.122: a permission item only when a command is named; "denied" alone (WebSearch) is a parked item with Retry / Mark done / Remove
+    const cmds = blocked ? cmdsIn(det0) : [], perm = cmds.length > 0, cands = cmds.map((c) => `Bash(${c})`), entry = cands[0] || '';
     if (perm && pm && cands.length && cands.every((e) => pm.declined(e))) continue;   // Colin declined these exact entries: not asked again unless he raises it
     const oks = perm && pm ? cands.filter((e) => pm.check(e).ok && !pm.declined(e)) : [], bad = perm && pm ? cands.map((e) => pm.check(e)).find((c) => !c.ok) : null;
-    const ck = oks.length ? { ok: true, why: '' } : { ok: false, why: bad ? bad.why : 'The denied command was not named, so nothing can be added from here. Ask in chat.' };
+    const ck = oks.length ? { ok: true, why: '' } : { ok: false, why: bad ? bad.why : 'The app cannot check this command, so ask in chat.' };
+    const refused = perm && !ck.ok && !!bad;   // refused by the permit rule: show its reason, never mention Allow
     add({ installs: I.findIn(det0), needsInstall: I.needsInstall(det0), entry, entries: cands, allow: ck.ok ? { entry: oks[0], entries: oks } : null, allowWhy: perm && !ck.ok ? ck.why : '', id: `${perm ? 'permission' : 'parked'}:${row.id}`, kind: perm ? 'permission' : 'parked', project: row.project || '', slug: p ? p.slug : '',
       why: perm ? `A permission is needed${row.round ? ` in ${row.round}` : ''}` : `Parked item needs you${row.round ? ` (${row.round})` : ''}`, reasonText: row.detail, file: '', round: row.round, since: row.since,
       // V1.5.71: Resolve on a parked item = Re-queue its round (the parked marks come off, nothing runs). Before, it had no Resolve at all, so a
       // run that was parked for a reason that is gone (a missing sketch that now exists) could only be dismissed or sent to the Debugger.
       // V1.5.77: Re-queue only when something may have changed: a round that was re-queued before and came back parked for the same reason is not offered again (it would fail the same way).
+      spent: /still parked after the Debugger/i.test(String(row.detail || '')),
       sig: perm || !row.round ? '' : sigOf(row.project, row.round, row.detail),
-      resolve: !perm && row.round ? { action: 'requeue', round: row.round, text: `Re-queue ${row.round}: put it back in the queue`,
+      resolve: !perm && row.round && row.project ? { action: 'requeue', round: row.round, text: `Re-queue ${row.round}: put it back in the queue`,
         disabledWhy: (o.requeuedSigs || []).includes(sigOf(row.project, row.round, row.detail)) ? SAME_REASON : '' } : null,
-      fix: perm ? fixFor(row.detail) : 'Re-queue the round (Resolve) once the reason is gone, or send it to the Debugger.', ref: row.ref,
+      fix: refused ? `The app cannot add this: ${ck.why} Decline closes it, or ask in chat.` : perm ? fixFor(row.detail) : 'Re-queue the round (Resolve) once the reason is gone, or send it to the Debugger.', ref: row.ref,
       // V1.5.75-3: plain fields for the permission pop-up (a default when the source gives none)
-      summary: perm ? `${row.round || 'A round'} was stopped because the Builder may not run ${entry ? entry.replace(/^Bash\(|\)$/g, '') : 'a command'}. Allow adds only that one exact command.` : '',
-      risk: perm ? (cands.length ? 'Low: only the exact command named above is added; it can be removed from the allowlist later.' : 'Unknown: no command was named, so nothing can be added from here.') : '',
+      summary: refused ? `${row.round || 'A round'} was stopped on a command the app cannot add. ${ck.why}` : perm ? `${row.round || 'A round'} was stopped because the Builder may not run ${entry ? entry.replace(/^Bash\(|\)$/g, '') : 'a command'}. Allow adds only that one exact command.` : '',
+      risk: refused ? 'Nothing is added from here.' : perm ? 'Low: only the exact command named above is added; it can be removed from the allowlist later.' : '',
       safer: perm ? 'Send it to the Debugger to find another way, or Deny and the entry is not asked about again.' : '' });
   }
   // V1.5.111-3: a failed Vault check step (its one Open line, written by vaultsteps.js): Send to Debugger or Dismiss only
@@ -108,11 +114,13 @@ function list(input) {
   }
   // V1.5.107-3: one card per parked item: two handoff lines naming the same item make one row (the permission one wins).
   const itemOf = (b) => ((b.kind === 'parked' || b.kind === 'permission') && b.round ? (/V\d+\.\d+\.\d+-\d+/.exec(`${b.reasonText || ''} ${(b.ref && b.ref.text) || ''}`) || [''])[0] : '');
-  const one1 = new Map();
+  const one1 = new Map(), twins = new Map();
   for (const b of out) {
     const id = itemOf(b), had = one1.get(`${b.project}|${id}`);
+    if (id && b.ref) twins.set(`${b.project}|${id}`, [...(twins.get(`${b.project}|${id}`) || []), b.ref]);
     if (id && (!had || (had.kind === 'parked' && b.kind === 'permission'))) one1.set(`${b.project}|${id}`, b);
   }
+  for (const [k, b] of one1) if (twins.has(k)) b.refs = twins.get(k);   // clearing the card clears every line of that item
   return out.filter((b) => !itemOf(b) || one1.get(`${b.project}|${itemOf(b)}`) === b);
 }
 
@@ -226,11 +234,11 @@ function plan(action, b, ctx) {
     res.handled = { id: b.id, how: action, at: stamp(c.now) };
   } else if (action === 'debug') {
     // 2026-12-22: the Debugger already tried and the blocker is unchanged: sending it again only repeats the run.
-    if (/still parked after the Debugger/i.test(String(b.reasonText || ''))) return { ok: false, error: 'The Debugger already tried this and nothing has changed. It needs your Allow or a hand step first.', ...none };
+    if (/still parked after the Debugger/i.test(String(b.reasonText || ''))) return { ok: false, error: `The Debugger already tried this and nothing has changed. It needs ${b.allow ? 'your Allow or ' : ''}a hand step first.`, ...none };
     res.task = DC.blockerTask(b, c.tasksText);
     res.handled = { id: b.id, how: 'sent', at: stamp(c.now) };
   } else {
-    if (b.kind === 'parked' && b.round) return { ok: false, error: 'A parked item cannot just be hidden: Retry, Mark done or Remove it.', ...none };
+    if (b.kind === 'parked' && b.round && b.project) return { ok: false, error: 'A parked item cannot just be hidden: Retry, Mark done or Remove it.', ...none };
     res.handled = { id: b.id, how: b.kind === 'permission' && b.entry ? 'declined' : 'dismissed', note: one(c.note).slice(0, 200), at: stamp(c.now) };
     if (b.kind === 'permission' && b.entry) res.permission = { action: 'decline', entry: b.entry, entries: b.entries && b.entries.length ? b.entries : [b.entry], why: one(c.note || b.reasonText).slice(0, 160) };   // V1.5.73: Decline is remembered
   }
@@ -238,6 +246,22 @@ function plan(action, b, ctx) {
   res.activity = { at: stamp(c.now), action, kind: b.kind, project: b.project, file: b.file || '', text: what };
   res.logLine = `- ${stamp(c.now)} | ${b.round || 'n/a'} | OK | Colin | n/a | n/a | 0 | n/a | ${res.deletes.length} | Blocker ${what.replace(/\|/g, '/')}`;
   return res;
+}
+
+/** One project's TWEAKS.md: parked = rounds that still hold an open parked item; closed = item ids that are Done, Removed, or in a
+ *  round a newer heading says it "replaces" (such a round is not parked any more either). Pure. */
+function parkedState(text) {
+  const src = String(text || ''), parked = new Set(), closed = new Set(), replaced = new Set();
+  for (const m of src.matchAll(/^##\s+V\d+\.\d+\.\d+[^\n]*?\breplaces (V\d+\.\d+\.\d+)/gm)) replaced.add(m[1]);
+  let cur = '';
+  for (const l of src.split(/\r?\n/)) {
+    const h = /^##\s+(\S+?):/.exec(l); if (h) cur = h[1];
+    const m = /^- \*\*((V\d+\.\d+\.\d+)-\d+)\*\*/.exec(l);
+    if (!m) continue;
+    if (DONE.test(l) || replaced.has(m[2])) closed.add(m[1]);
+    else if (cur && PARKED_TAIL.test(l)) parked.add(cur);
+  }
+  return { parked, closed };
 }
 
 /** round -> the reasons of its parked items in TWEAKS.md text (finished and removed items left out). Pure. */
@@ -317,9 +341,9 @@ function selfTest() {
   if (!permit) return f;
   const pmod = { check: permit.check, declined: () => false };
   const mk = (cmd) => list({ projects: [P({ currentRound: 'none' })], files: [], permit: pmod, handoffs: [{ ...parked, text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-2. Title: y. Details: `' + cmd + '` was denied' }] }).find((b) => b.kind === 'permission');
-  const ui = mk('npm run ui:build'), wild = mk('npm run *'), del = mk('git push'), none = list({ projects: [P()], files: [], permit: pmod, handoffs: [{ ...perm, text: perm.text.replace(/`[^`]*`/, 'the command') }] }).find((b) => b.kind === 'permission');
+  const ui = mk('npm run ui:build'), wild = mk('npm run *'), del = mk('git push');
   if (!ui || !ui.allow || ui.allow.entry !== 'Bash(npm run ui:build)') f.push('permission row: Allow offers the exact entry');
-  if (!ui || !ui.summary || !ui.risk || !ui.safer || !none || !none.summary) f.push('V1.5.75: a permission row always has a summary, risk and safer default');
+  if (!ui || !ui.summary || !ui.risk || !ui.safer) f.push('V1.5.75: a permission row always has a summary, risk and safer default');
   if ((wild && wild.allow) || (del && del.allow) || !wild || !wild.allowWhy) f.push('a wildcard or push entry must not be offered (chat ask with a reason)');
   const al = plan('resolve', ui, { confirmed: true, tweaksText: T.replace(/V9\.1\.1/g, 'V1.2.3') });
   if (!al.ok || !al.permission || al.permission.action !== 'allow' || al.permission.entry !== 'Bash(npm run ui:build)' || al.deletes.length || al.handled.how !== 'allowed') f.push('confirmed Allow: that one entry, nothing deleted');
@@ -327,7 +351,17 @@ function selfTest() {
   const dc = plan('dismiss', ui, { note: 'not needed' });
   if (!dc.ok || !dc.permission || dc.permission.action !== 'decline' || dc.handled.how !== 'declined') f.push('Decline is remembered');
   if (list({ projects: [P({ currentRound: 'none' })], files: [], permit: { check: permit.check, declined: (e) => e === 'Bash(npm run ui:build)' }, handoffs: [{ ...parked, text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-2. Title: y. Details: `npm run ui:build` was denied' }] }).some((b) => b.kind === 'permission')) f.push('a declined entry must not be asked again');
-  if (none && none.allow) f.push('no named command: nothing to allow');
+  if (del && /\bAllow\b/.test(`${del.summary} ${del.fix} ${del.risk}`)) f.push('a refused entry must not mention Allow');
+  // V1.5.122: "denied" with no command (WebSearch) is a parked item: Retry / Mark done / Remove, no Allow anywhere
+  const ws = list({ projects: [P({ currentRound: 'none' })], files: [], permit: pmod, handoffs: [{ ...parked, text: 'Parked item needs you (V1.2.3) hop 2/2 V1.2.3-1. Title: y. Details: WebSearch was denied' }] })[0];
+  if (!ws || ws.kind !== 'parked' || !ws.resolve || ws.resolve.action !== 'requeue' || /\ballow/i.test(`${ws.why} ${ws.fix} ${ws.summary}`) || !plan('done', ws, { confirmed: true, tweaksText: '## V1.2.3: x\n- **V1.2.3-1** (role: Builder). a **needs Colin (parked 2026-12-20):** denied' }).ok) f.push('WebSearch denied must be a parked item with Retry / Mark done / Remove');
+  // closed or replaced items clear themselves, with every line about them
+  const st = parkedState('## V1.2.3: a\n- **V1.2.3-1** (role: Builder). a **needs Colin (parked 2026-12-20):** x\n\n## V1.2.4: b (replaces V1.2.3)\n- **V1.2.4-1** (role: Builder). b\n');
+  if (st.parked.size || !st.closed.has('V1.2.3-1')) f.push('parkedState: a replaced round is not parked');
+  const two = [parked, { ...parked, from: 'Debugger', text: "In short: V1.2.3-1 is still parked after the Debugger's try (V1.2.3). Title: Parked item needs you (V1.2.3) needs Colin" }];
+  const tw = list({ projects: [P({ currentRound: 'none' })], files: [], handoffs: two });
+  if (tw.length !== 1 || (tw[0].refs || []).length !== 2) f.push('both lines of one item are on its one card');
+  if (list({ projects: [P({ currentRound: 'none' })], files: [], handoffs: two, closedItems: new Set(['Proj|V1.2.3-1']) }).length) f.push('a closed item clears its Inbox lines');
   // V1.5.77 (The Hive, V0.2.0): "a tool allowlist limit" naming two commands is a permission item with Allow for BOTH exact entries, never just Re-queue
   const hv = { ...parked, project: 'The Hive', from: 'Debugger', text: 'Parked item needs you (V0.2.0) hop 2/2 V0.2.0-1. Title: x. Asking you to: add the narrowest single entries the Builder needs on The Hive: `npm --prefix app run build`, then `npm --prefix app test`. Details: a tool allowlist limit' };
   const HP = P({ name: 'The Hive', slug: 'The_Hive', currentRound: 'none' }), live = new Set(['The Hive|V0.2.0']);
@@ -361,4 +395,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, requeueText, renameIfPassed, selfTest, closeText, sigOf, requeueCheck, parkedReasons };
+module.exports = { KINDS, list, blockFor, checkRemove, plan, fixFor, requeueText, renameIfPassed, selfTest, closeText, sigOf, requeueCheck, parkedReasons, parkedState };

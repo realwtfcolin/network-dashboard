@@ -49,29 +49,29 @@ function register(getVault, settings, notify) {
   const permitFor = () => { const P = permitMod(); return P ? { check: P.check, declined: (e) => P.isDeclined(A(), e) } : { check: () => ({ ok: false, why: 'The permission rule file (Claude/Automation/permit.cjs) is missing.' }), declined: () => false }; };
   const permFile = () => path.join(paths(getVault()).BRAIN, 'Permissions.md');
   // V1.5.77: which rounds are parked right now (read from each project's TWEAKS.md) and which round + reason was re-queued before
-  const parkedRounds = (v) => {
-    const set = new Set();
+  const parkedState = (v) => {
+    const parkedRounds = new Set(), closedItems = new Set();
     for (const p of v.projects || []) {
       if (!p.dir) continue;
-      let cur = '';
-      for (const l of readText(path.join(p.dir, 'TWEAKS.md')).split('\n')) {
-        const h = /^##\s+(\S+?):/.exec(l); if (h) cur = h[1];
-        if (cur && /^- \*\*\S+-\d+\*\*/.test(l) && /\*\*needs Colin \(parked(?: \d{4}-\d{2}-\d{2})?\):\*\*/i.test(l) && !require('./core/queueorder').DONE.test(l)) set.add(`${p.name}|${cur}`);
-      }
+      const s = B.parkedState(readText(path.join(p.dir, 'TWEAKS.md')));
+      for (const r of s.parked) parkedRounds.add(`${p.name}|${r}`);
+      for (const i of s.closed) closedItems.add(`${p.name}|${i}`);
     }
-    return set;
+    return { parkedRounds, closedItems };
   };
+  const refsOf = (r) => r.refs || (r.ref ? [r.ref] : []);
+  const lineKey = (x) => 'h|' + [x.date, x.from, x.to, x.type, x.text].join('|');
   const requeuedSigs = () => { try { const l = (settings.read() || {}).requeuedSigs; return Array.isArray(l) ? l : []; } catch { return []; } };
   const current = () => {
     const v = store.loadVault(getVault()), base = { projects: v.projects || [], files: files(), handoffs: v.handoffs || [], handled: handled(), permit: permitFor(), requeuedSigs: requeuedSigs() };
-    const rows = B.list({ ...base, parkedRounds: parkedRounds(v) });
+    const rows = B.list({ ...base, ...parkedState(v) });
     return { v, rows, all: B.list(base) };
   };
   // V1.5.77: Inbox items whose round is not parked any more are cleared (the one handled state; nothing in Handoffs.md is edited)
   const sweepStale = (c) => {
     const live = new Set(c.rows.map((r) => r.id)), stale = c.all.filter((r) => (r.kind === 'parked' || r.kind === 'permission') && !live.has(r.id) && r.ref);
     if (!stale.length) return;
-    settings.update((s) => { for (const r of stale) addMark(s, 'h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'), 'handled', 'Cleared: its round is not parked any more'); });
+    settings.update((s) => { for (const r of stale) for (const x of refsOf(r)) addMark(s, lineKey(x), 'handled', 'Cleared: its round is not parked any more'); });
     store.invalidate(); if (notify) notify();
   };
 
@@ -121,7 +121,7 @@ function register(getVault, settings, notify) {
     if (plan.task && !plan.task.queued) { const r = addTask(tasksFile(), plan.task.text, 'Debugger'); if (!r.ok) return { ok: false, error: r.error }; }
     settings.update((s) => {
       if (b.kind === 'failed-build' && b.file) addMark(s, H.keyOf(b.project, b.file), 'handled', action);   // V1.5.67-3: the one handled state
-      if (b.ref && ['parked', 'permission', 'vault-check'].includes(b.kind)) addMark(s, 'h|' + [b.ref.date, b.ref.from, b.ref.to, b.ref.type, b.ref.text].join('|'), 'handled', action);   // V1.5.78: whatever Colin did with it, the Inbox item leaves the list
+      if (b.ref && ['parked', 'permission', 'vault-check'].includes(b.kind)) for (const x of refsOf(b)) addMark(s, lineKey(x), 'handled', action);   // V1.5.78: whatever Colin did with it, the Inbox item leaves the list
       if (plan.handled) s.handledBlockers = (Array.isArray(s.handledBlockers) ? s.handledBlockers : []).filter((h) => h.id !== plan.handled.id).concat([plan.handled]).slice(-KEEP);
       s.blockerLog = (Array.isArray(s.blockerLog) ? s.blockerLog : []).concat([plan.activity]).slice(-LOG_KEEP);
     });
@@ -209,7 +209,7 @@ function register(getVault, settings, notify) {
       try { rewrite(path.join(paths(getVault()).AGENTS, 'Handoffs.md'), (raw) => closeLines(raw, (l) => l.includes(`Parked item needs you (${round})`), new Date().toLocaleDateString('en-CA'), 're-queued by Colin').text); } catch { /* the settings mark below still hides it */ }
       settings.update((s) => {
         remember(s, chk.sigs);
-        for (const r of chk.mine) if (r.ref) addMark(s, markKey(r), 'handled', 'resolve');
+        for (const r of chk.mine) for (const x of refsOf(r)) addMark(s, lineKey(x), 'handled', 'resolve');
         logged(s, name, `Re-queued ${round} from the queue`);
       });
       store.invalidate(); if (notify) notify();

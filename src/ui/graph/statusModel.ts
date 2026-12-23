@@ -12,7 +12,7 @@ import type { LiveStep, VaultData } from './model';
 
 export type BoxState = 'idle' | 'running' | 'waiting' | 'failed' | 'done';
 export type SegKind = 'done' | 'current' | 'next' | 'later' | 'failed' | 'wait';
-export interface Seg { kind: SegKind; label: string }
+export interface Seg { kind: SegKind; label: string; id?: string }
 export interface StatusBox {
   state: BoxState; project: string; round: string; title: string; step: number; total: number; segs: Seg[];
   now: { text: string; role: string; skill: string } | null; next: string; since: number; model: string; effort: string;
@@ -27,18 +27,19 @@ export const rolesOf = (d: VaultData | null): BrainRole[] => (d ? d.nodes.filter
 const roundId = (round: string, num?: string) => (num && !round.includes(' R') ? `${round} ${/^\d+$/.test(num) ? 'R' + num : num}` : round);
 const queued = (r?: string) => !!r && !/^(none|n\/a|na)$/i.test(r);
 
-function segsOf(prog: RunProg | null, state: BoxState): Seg[] {
+export function segsOf(prog: RunProg | null, state: BoxState): Seg[] {
   if (!prog || !prog.stages.length) return [];
   const kind = stepsMod.typeOfRun(prog.stages, prog.role, prog.task);
   const rows = stepsMod.showsAhead(kind) ? withAhead(prog.stages) : prog.stages.map((s) => ({ s, ahead: false }));
   let nextGiven = false;
-  const out = rows.map(({ s, ahead }): Seg => {
+  const seg = ({ s, ahead }: (typeof rows)[number]): Seg => {
     if (state === 'done') return { kind: 'done', label: s.label };
     if (ahead) { const k: SegKind = nextGiven ? 'later' : 'next'; nextGiven = true; return { kind: k, label: s.label }; }
     if (s.status === 'failed') return { kind: 'failed', label: s.label };
     if (s.status === 'running') return { kind: state === 'failed' ? 'failed' : state === 'waiting' ? 'wait' : 'current', label: s.label };
     return { kind: 'done', label: s.label };
-  });
+  };
+  const out = rows.map((r): Seg => ({ ...seg(r), id: r.s.id }));
   // Between two stages nothing runs: the next stage is the current one.
   if (state === 'running' && !out.some((x) => x.kind === 'current')) { const i = out.findIndex((x) => x.kind === 'next'); if (i >= 0) { out[i] = { ...out[i], kind: 'current' }; const j = out.findIndex((x, k) => k > i && x.kind === 'later'); if (j >= 0) out[j] = { ...out[j], kind: 'next' }; } }
   return out;

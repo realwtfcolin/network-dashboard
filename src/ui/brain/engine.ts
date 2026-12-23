@@ -30,22 +30,20 @@ import { buildExternal, buildInternal, hitNode, primaryRoles, project, related, 
 export type Mode = 'internal' | 'external';
 export interface RingInfo { w: number; parts: { color: string; share: number }[] }
 /** One thinking step: the task, the skill picked and why; `role` overrides the skill's main role (live runs). */
-export interface ThinkStep { task: string; skill: string; why: string; role?: string; live?: boolean }
-/** Card texts: [task, role, skill, why, role detail]. */
-export type CardText = [string, string, string, string, string];
+export interface ThinkStep { task: string; skill: string; role?: string; color?: string }
 export interface EngineOpts {
   reduce: () => boolean;
   ring: (role: string) => RingInfo | null;
   onSelect: (id: string) => void;
   onHover: (n: BNode | null, x: number, y: number) => void;
-  onCards: (stage: number | null, d: CardText | null, live: boolean) => void;
   nextStep: (mode: Mode) => ThinkStep | null;
-  /** V1.3.19: true while a run is active; the idle spin, orb breathing and thinking loop only play then. */
+  /** V1.3.19: true while a run is active; the idle spin, orb breathing and pulses only play then. */
   active: () => boolean;
 }
 
-const FONT = '"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif', OR = '#D97757', ORL = '#F2A98F';
+const FONT = '"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif', OR = '#D97757';
 const FACES: [number[], V3][] = [[[0, 1, 2, 3], [0, 0, -1]], [[4, 5, 6, 7], [0, 0, 1]], [[0, 1, 5, 4], [0, -1, 0]], [[3, 2, 6, 7], [0, 1, 0]], [[0, 3, 7, 4], [-1, 0, 0]], [[1, 2, 6, 5], [1, 0, 0]]];
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 interface Pulse { e: BEdge; t0: number; dur: number; cb: () => void }
 
 export class BrainEngine {
@@ -55,6 +53,9 @@ export class BrainEngine {
   sel: string | null = null;
   hov: string | null = null;
   play = true;
+  /** V1.5.121: the running project's colour, used for everything the run lights up. */
+  private hi = OR;
+  private live = false;
   /** V1.5.108: how the 3D brain under the nodes is drawn. */
   style: BrainStyle = 'wire';
   private gl: BrainGL;
@@ -93,13 +94,13 @@ export class BrainEngine {
   setMode(m: Mode) {
     if (this.mode === m) return;
     this.mode = m; this.hov = null; this.pulses = [];
-    this.clearAct(); this.o.onCards(null, null, false);
+    this.clearAct();
     this.resetView(); this.restart(500);
   }
   setSel(id: string | null) { this.sel = id; this.last = performance.now(); }
   setHov(id: string | null) { this.hov = id; }
-  setPlay(on: boolean) { this.play = on; if (on) this.restart(0); else { this.gen++; clearTimeout(this.timer); } }
-  /** Start the thinking loop again (a new run step, a mode change). */
+  setPlay(on: boolean) { this.play = on; if (on) this.restart(0); else { this.gen++; clearTimeout(this.timer); this.pulses = []; this.clearAct(); } }
+  /** Follow the current step again (a new step, the run ended, a mode change). */
   restart(ms: number) { this.gen++; clearTimeout(this.timer); this.timer = setTimeout(this.step, ms); }
   modeOf(id: string): Mode { return this.sc.external.map[id] ? 'external' : 'internal'; }
   has(id: string) { return !!(this.sc.internal.map[id] || this.sc.external.map[id]); }
@@ -179,7 +180,7 @@ export class BrainEngine {
     gl.addColorStop(0, 'rgba(255,255,255,.07)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
     cx.fillStyle = gl; cx.fillRect(0, 0, c.W, c.H);
     const inside = this.mode === 'internal';
-    this.gl.draw(c, 1 / (sc.fit || 1), this.style, inside, this.o.active(), this.o.reduce(), t);
+    this.gl.draw(c, 1 / (sc.fit || 1), this.style, inside, this.o.active(), this.o.reduce(), t, this.live ? this.hi : undefined);
     if (!inside || !this.gl.ok) this.drawLines(sc.lines, inside ? 0.12 : 0.2);   // the old outline only without WebGL
     const rel = related(sc, this.sel);
     for (const n of sc.nodes) n.q = project(c, n.p);
@@ -190,7 +191,7 @@ export class BrainEngine {
     });
     this.pulses = this.pulses.filter((p) => {
       const k = Math.min(1, (t - p.t0) / p.dur), q = project(c, p.e.at(k));
-      cx.save(); cx.shadowColor = OR; cx.shadowBlur = 18; cx.fillStyle = ORL; cx.beginPath(); cx.arc(q.x, q.y, 5.5, 0, 7); cx.fill(); cx.restore();
+      cx.save(); cx.shadowColor = this.hi; cx.shadowBlur = 18; cx.fillStyle = this.hi; cx.beginPath(); cx.arc(q.x, q.y, 5.5, 0, 7); cx.fill(); cx.restore();
       if (k >= 1) { p.cb(); return false; }
       return true;
     });
@@ -211,8 +212,8 @@ export class BrainEngine {
     const n = e.c ? 16 : 2; cx.beginPath();
     for (let i = 0; i <= n; i++) { const q = project(this.cam, e.at(i / n)); if (i) cx.lineTo(q.x, q.y); else cx.moveTo(q.x, q.y); }
     cx.lineWidth = act ? 2.4 : rel && on ? 1.8 : 1.2;
-    cx.strokeStyle = act ? ORL : rel ? (on ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.04)') : e.sec ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.16)';
-    if (act) { cx.shadowColor = OR; cx.shadowBlur = 12; }
+    cx.strokeStyle = act ? this.hi : rel ? (on ? 'rgba(255,255,255,.75)' : 'rgba(255,255,255,.04)') : e.sec ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.16)';
+    if (act) { cx.shadowColor = this.hi; cx.shadowBlur = 12; }
     cx.stroke(); cx.shadowBlur = 0;
   }
 
@@ -222,10 +223,10 @@ export class BrainEngine {
     cx.globalAlpha = al * (rel && !rel.has(n.id) ? 0.22 : 1);
     if (n.act) {
       const g = cx.createRadialGradient(x, y, r * 0.4, x, y, r * (2.6 + 0.4 * Math.sin(now / 260)));
-      g.addColorStop(0, 'rgba(217,119,87,.6)'); g.addColorStop(1, 'rgba(217,119,87,0)');
+      g.addColorStop(0, this.hi + '99'); g.addColorStop(1, this.hi + '00');
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r * 3, 0, 7); cx.fill();
     }
-    const hot = n.act || n.type === 'core', C = hot ? [217, 119, 87] : n.type === 'role' ? [196, 208, 240] : [178, 190, 222];   // V1.5.102: all roles share one neutral gray in the brain
+    const hot = n.act || n.type === 'core', C = n.act ? rgb(this.hi) : n.type === 'core' ? rgb(OR) : n.type === 'role' ? [196, 208, 240] : [178, 190, 222];   // V1.5.102: all roles share one neutral gray in the brain
     const ph = (n.name.length * 1.7) % 6.28, br = 1 + (this.o.active() ? 0.06 * Math.sin(now / 700 + ph) : 0), rc = (a: number) => `rgba(${C.join(',')},${a})`;
     cx.save(); cx.globalCompositeOperation = 'lighter';
     const hr = r * (n.type === 'role' ? 3.6 : 3.1) * br, hg = cx.createRadialGradient(x, y, r * 0.3, x, y, hr);
@@ -266,9 +267,9 @@ export class BrainEngine {
   private callout(text: string, x: number, y: number) {
     const cx = this.cx; cx.save(); cx.globalAlpha = 1; cx.font = `600 12px ${FONT}`;
     const w = cx.measureText(text).width + 18, h = 23;
-    cx.shadowColor = OR; cx.shadowBlur = 16; cx.fillStyle = 'rgba(217,119,87,.96)'; cx.beginPath();
+    cx.shadowColor = this.hi; cx.shadowBlur = 16; cx.fillStyle = this.hi; cx.beginPath();
     if (cx.roundRect) cx.roundRect(x - w / 2, y - h / 2, w, h, 11.5); else cx.rect(x - w / 2, y - h / 2, w, h);
-    cx.fill(); cx.shadowBlur = 0; cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, x, y + 1); cx.restore();
+    cx.fill(); cx.shadowBlur = 0; cx.fillStyle = '#0B0D12'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, x, y + 1); cx.restore();
   }
 
   private drawBox(n: BNode, al: number, rel: Set<string> | null) {
@@ -277,12 +278,12 @@ export class BrainEngine {
     const act = n.act || this.hov === n.id || this.sel === n.id, isU = n.type === 'unit';
     const fs = FACES.map(([ix, nm]) => ({ ix, nm, z: ix.reduce((s, i) => s + V[i].z, 0) / 4 })).sort((p, q) => p.z - q.z);
     cx.globalAlpha = al * (rel && !rel.has(n.id) ? 0.25 : 1);
-    if (n.act) { cx.shadowColor = OR; cx.shadowBlur = 24; }
+    if (n.act) { cx.shadowColor = this.hi; cx.shadowBlur = 24; }
     const cy = Math.cos(c.yaw), sy2 = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
     for (const f of fs) {
       const nx = f.nm[0] * cy + f.nm[2] * sy2, nz = -f.nm[0] * sy2 + f.nm[2] * cy, ny = f.nm[1] * cp - nz * sp, nzz = f.nm[1] * sp + nz * cp;
       if (nzz < -0.02 && !isU) continue;
-      const lum = 0.5 + 0.5 * (nx * -0.3 + ny * 0.7 + nzz * 0.6), base = n.act ? [217, 119, 87] : isU ? [44, 48, 60] : [70, 76, 94];
+      const lum = 0.5 + 0.5 * (nx * -0.3 + ny * 0.7 + nzz * 0.6), base = n.act ? rgb(this.hi) : isU ? [44, 48, 60] : [70, 76, 94];
       cx.beginPath(); f.ix.forEach((i, k) => (k ? cx.lineTo(V[i].x, V[i].y) : cx.moveTo(V[i].x, V[i].y))); cx.closePath();
       cx.fillStyle = `rgba(${base.map((v) => Math.round(v * (0.55 + 0.7 * lum))).join(',')},${isU ? 0.88 : 0.96})`; cx.fill();
       cx.lineWidth = 1; cx.strokeStyle = act ? '#fff' : 'rgba(255,255,255,.22)'; cx.stroke();
@@ -294,7 +295,7 @@ export class BrainEngine {
       cx.font = `12px ${FONT}`; cx.fillStyle = 'rgba(232,234,240,.92)'; cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.fillText(n.name, L.x, L.y);
       for (let i = 0; i < 3; i++) {
         const p = project(c, [n.p[0] - sx / 2 + 0.08 + i * 0.07, n.p[1] + sy / 2 - 0.07, n.p[2] + sz / 2]);
-        cx.fillStyle = n.act && i === 0 ? ORL : 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(p.x, p.y, Math.max(1.5, 0.02 * p.s), 0, 7); cx.fill();
+        cx.fillStyle = n.act && i === 0 ? this.hi : 'rgba(255,255,255,.55)'; cx.beginPath(); cx.arc(p.x, p.y, Math.max(1.5, 0.02 * p.s), 0, 7); cx.fill();
       }
     } else if ((this.hov === n.id || this.sel === n.id) && !n.act) this.label(n.name, q.x + Math.max(14, 0.2 * q.s), q.y);
     if (n.act) this.callout(isU ? 'Plugin: ' + n.name : n.name, q.x, q.y - Math.max(22, 0.3 * q.s));
@@ -306,35 +307,27 @@ export class BrainEngine {
   private pulse(e: BEdge, dur: number, cb: () => void, gen: number) { this.pulses.push({ e, t0: performance.now(), dur, cb: () => { if (gen === this.gen) cb(); } }); }
 
   private step = () => {
-    const gen = ++this.gen; clearTimeout(this.timer); this.clearAct();
+    const gen = ++this.gen; clearTimeout(this.timer); this.clearAct(); this.pulses = []; this.live = false;
     if (!this.play) return;
     const st = this.o.nextStep(this.mode);
-    const again = (ms: number) => { this.timer = setTimeout(this.step, ms); };
-    if (!st) { this.o.onCards(null, null, false); again(1500); return; }
+    if (!st) return;   // nothing running: no pulse, nothing lit; restart() is called when a step arrives
+    this.hi = st.color || OR; this.live = true;
     const sc = this.sc[this.mode], ext = this.mode === 'external', rm = this.o.reduce(), core = sc.map.core;
     const S = sc.map['s:' + st.skill] || null;
-    const k = S?.skill;
-    const rn = st.role || (k ? primaryRoles(k, this.roles)[0] : '');
+    const rn = st.role || (S?.skill ? primaryRoles(S.skill, this.roles)[0] : '');
     const mid = ext ? (S ? sc.edges.find((e) => e.b.id === S.id)?.a : undefined) : sc.map['r:' + rn];
-    if (!mid || (!S && !st.live)) { again(st.live ? 1500 : 400); return; }
+    if (!mid) return;
     const E1 = sc.edges.find((e) => e.a.id === 'core' && e.b.id === mid.id), E2 = S ? sc.edges.find((e) => e.a.id === mid.id && e.b.id === S.id) : undefined;
-    const roleTxt = mid.name + (ext || !mid.reg ? '' : ` (${mid.reg})`);
-    const d: CardText = [st.task, roleTxt, S ? st.skill : 'No skill picked yet', st.why, mid.role?.me || ''];
-    const live = !!st.live;
-    this.o.onCards(0, d, live); core.act = true;
-    const go2 = () => {
+    core.act = true;
+    // The highlights stay as long as the step does; only the pulse repeats.
+    const light = () => { mid.act = true; if (E1) E1.act = true; if (S) S.act = true; if (E2) E2.act = true; };
+    if (rm) { light(); return; }
+    const travel = () => {
       if (gen !== this.gen) return;
-      mid.act = true; if (E1) E1.act = true; this.o.onCards(1, d, live);
-      setTimeout(() => {
-        if (gen !== this.gen) return;
-        const done = () => {
-          if (gen !== this.gen) return;
-          if (S) S.act = true; if (E2) E2.act = true; this.o.onCards(2, d, live);
-          setTimeout(() => { if (gen !== this.gen) return; this.o.onCards(3, d, live); again(rm ? 2200 : 2600); }, rm ? 300 : 700);
-        };
-        if (E2 && !rm) this.pulse(E2, 550, done, gen); else done();
-      }, rm ? 200 : 550);
+      const done = () => { light(); this.timer = setTimeout(travel, 2400); };
+      const second = () => { mid.act = true; if (E2) this.pulse(E2, 550, done, gen); else done(); };
+      if (E1) this.pulse(E1, 750, second, gen); else second();
     };
-    if (E1 && !rm) this.pulse(E1, 750, go2, gen); else setTimeout(go2, rm ? 200 : 300);
+    travel();
   };
 }
