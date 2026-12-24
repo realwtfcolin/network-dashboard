@@ -3,7 +3,7 @@
 // Read-only: returns [{ id, open }] in table order (R1, R2, ...). Nothing is written.
 function planRounds(text) {
   const t = String(text || '');
-  if (/^##\s+V\d+\.\d+\.\d+/m.test(t)) return [];
+  if (/^##\s+V\d+\.\d+\.\d+/m.test(t) || usedVRounds(t)) return [];
   const at = t.search(/^#{1,3}\s+Round plan\b/im);
   if (at < 0) return [];
   const rows = [];
@@ -13,6 +13,13 @@ function planRounds(text) {
     if (m && !rows.some((r) => r.id === m[1].toUpperCase())) rows.push({ id: m[1].toUpperCase(), open: openOf(t, m[1].toUpperCase()) });
   }
   return rows.filter((r) => r.open > 0);
+}
+
+// V1.5.146-1: once every finished V section is archived none is left, but the old table must stay dead.
+function usedVRounds(t) {
+  if (/^\*\*CURRENT ROUND:\s*none\b/im.test(t)) return true;
+  const at = t.search(/^##\s+Done\b/im);
+  return at >= 0 && /^\s*[-*]?\s*(?:\[x\]\s*)?\*\*V\d+\.\d+\.\d+-\d+/im.test(t.slice(at));
 }
 
 // Open item count of round `id`. A round whose `## Rn` section exists but holds no open item (a stub like
@@ -42,6 +49,9 @@ function selfTest() {
   const fin = planRounds('## Round plan\n| R1 | A |\n| R2 | B |\n| R3 | C |\n\n## R1: A\n_(R1-1 moved to Done.)_\n\n## R2: B\n**R2-1. x.** Done: see Done.\n\n## R3: C\n**R3-1. y.** Pending. Done when: ok.\n\n## Done\n- **R9-1** x\n');
   if (fin.length !== 1 || fin[0].id !== 'R3') f.push('a round with an empty stub or only done items must not be queued');
   if (planRounds('## V1.2.3: x\n- a').length) f.push('a file with V1.x.y sections must keep the normal reader');
+  const table = '## Round plan\n| R1 | A |\n| R2 | B |\n';
+  if (planRounds(table + '\n## Done\n- **V1.2.3-1** x\n').length) f.push('V ids under Done must turn the Round-plan fallback off');
+  if (planRounds('**CURRENT ROUND: none**\n\n' + table).length) f.push('CURRENT ROUND: none must turn the Round-plan fallback off');
   if (planRounds('# nothing here').length) f.push('a project with no rounds must give an empty list');
   return f;
 }
