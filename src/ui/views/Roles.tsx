@@ -12,6 +12,8 @@ import { flowRuns } from '../brain/flowModel';
 import { useSelection } from '../selection';
 import { useMotionPrefs } from '../motionPrefs';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
+import { colorOfRun, useRunColor } from '../projects/runColor';
+import { useRunState } from '../projects/runState';
 import { BrainPanel } from '../brain/BrainPanel';
 import { RankTable, type Tab } from '../brain/RankTable';
 import type { Mode, RingInfo } from '../brain/engine';
@@ -74,8 +76,11 @@ export function Roles() {
   }, [usage]);
 
   // V1.5.121: every run going on; one is shown at a time and the brain follows its current step.
-  const runs = useMemo(() => flowRuns(live.steps, progress, running, roles), [live.steps, progress, running, roles]);
-  const run = runs.find((r) => r.key === pick) || runs[0] || null;
+  const rs = useRunState(live.data);   // V1.5.138-1
+  const going = [...new Set([...rs.running, ...running])].join('|');
+  const runs = useMemo(() => flowRuns(live.steps, progress, going ? going.split('|') : [], roles), [live.steps, progress, going, roles]);
+  const shared = useRunColor(live.data).name;   // V1.5.137-2: unless picked here, the run whose color the rest of the app shows
+  const run = runs.find((r) => r.key === pick) || runs.find((r) => r.key === shared) || runs[0] || null;
   const cur = run?.rows.find((r) => r.kind === 'current');
   const stepRef = useRef({ run, cur }); stepRef.current = { run, cur };
   const nextStep = useCallback(() => {
@@ -89,8 +94,8 @@ export function Roles() {
   const target = useMemo(() => {
     if (!vault) return undefined;
     const real = vault.projects.filter((p) => !p.general);
-    return vault.projects.find((p) => p.name === selected) || real.find((p) => p.running) || real.find((p) => p.hasWork) || real[0];
-  }, [vault, selected]);
+    return vault.projects.find((p) => p.name === selected) || real.find((p) => rs.has(p.name)) || real.find((p) => p.hasWork) || real[0];
+  }, [vault, selected, going]); // eslint-disable-line react-hooks/exhaustive-deps
   const targets = useMemo(() => (vault?.projects || []).map((p) => ({ name: p.name, color: p.general ? NEUTRAL_COLOR : projectColor(p.name) })), [vault]);
 
   const isExternal = useCallback((id: string) => id.startsWith('u:') || skills.some((k) => k.src === 'Plugin' && 's:' + k.n === id), [skills]);
@@ -130,7 +135,7 @@ export function Roles() {
           ring={ring} roleLine={roleLine} nextStep={nextStep} liveKey={liveKey} active={runs.length > 0} reduce={reduce || !!mql?.matches} ringColors={ringColors} />
         <div className="br-run" ref={runBar}>
           <Legend pick projects={targets} focus={target?.name || null} onFocus={(n) => { if (n) setSelected(n); }} />
-          <RunDock data={live.data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
+          <RunDock data={live.data} target={target} targetColor={colorOfRun(target?.name || '')} mine={live.mine} gate={gate}
             toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce || !!mql?.matches} hint="pick it above the run bar" />
         </div>
       </div>

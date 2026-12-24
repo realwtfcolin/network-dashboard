@@ -1,12 +1,13 @@
 // V1.5.34: the Inbox reading pane (full screen with a back arrow on the phone). Approve and Decline go through the
 // existing handoff handlers (they write `APPROVED by Colin` / `Declined by Colin` exactly as the old inbox did).
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Archive, Check, ClipboardCopy, FolderKanban, X } from 'lucide-react';
+import { ArrowLeft, Archive, Check, Clock, FolderKanban, MailOpen, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, type HandoffLine } from '../api';
 import { goTo } from '../nav';
 import { jumpToReport } from '../admin/jump';
 import { LABEL_CLASS } from './InboxList';
-import type { Row } from './inboxModel';
+import type { Folder, Row } from './inboxModel';
+import { TRASH } from './inboxorg';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { AnswerBox } from './AnswerBox';
 import { UsageReport } from './UsageReport';
@@ -16,9 +17,13 @@ import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
   ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
 
-interface Props { row: Row | null; onBack: () => void; onDone: (key: string) => void }
+interface Props {
+  row: Row | null; folder: Folder; onBack: () => void; onDone: (key: string) => void;
+  onRead: (keys: string[]) => void; onArchive: (keys: string[]) => void; onSnooze: (keys: string[]) => void;   // V1.5.145: the list toolbar's handlers
+  onDelete: (keys: string[]) => void; onRestore: (keys: string[]) => void; onPurge: (keys: string[]) => void;
+}
 
-export function ReadingPane({ row, onBack, onDone }: Props) {
+export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, onSnooze, onDelete, onRestore, onPurge }: Props) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
@@ -37,12 +42,17 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
     setMsg({ text: word, err: false });
     timer.current = setTimeout(() => onDone(row.key), 1200);
   };
-  const copy = () => { if (!it?.command) return; void navigator.clipboard.writeText(it.command).then(() => setMsg({ text: `Copied: ${it.command}`, err: false }), () => setMsg({ text: 'Could not copy.', err: true })); };
   const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
   const blk = blockerForItem(blockers, it);
-  // a parked or permission item is answered only by its own buttons above: Approve, Decline or Mark done would hide it and leave the round parked
+  // a parked or permission item is answered only by its own buttons above: Approve or Decline would hide it and leave the round parked
   const byBlocker = blk?.kind === 'parked' || blk?.kind === 'permission';
   const when = row.snap.time ? new Date(row.snap.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+  // V1.5.145: these only move the message; in Archive and Deleted only the ones that apply show (as in the list toolbar)
+  const inTrash = folder === TRASH, live = folder !== 'Archive' && !inTrash;
+  const icon = (label: string, title: string, Icon: typeof X, run: (keys: string[]) => void) => (
+    <button type="button" className="btn ib-icon" aria-label={label} title={title} onClick={() => run([row.key])}><Icon size={15} /></button>
+  );
 
   return (
     <div className="ib-pane" aria-label="Item">
@@ -76,16 +86,23 @@ export function ReadingPane({ row, onBack, onDone }: Props) {
           </details>
         </>}
       </div>
-      {it?.usage && <div className="ib-actions"><button type="button" className="btn" onClick={() => onDone(row.key)}><X size={15} />Dismiss</button></div>}
-      {it && !it.usage && (
-        <div className="ib-actions">
+      <div className="ib-actions">
+        {it && !it.usage && ((x && !byBlocker) || it.project) && <>
           {x && !byBlocker && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
           {x && !byBlocker && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
-          <button type="button" className="btn" disabled={!it.command} title={it.command ? `Copy: ${it.command}` : 'No command to copy'} onClick={copy}><ClipboardCopy size={15} />Do it</button>
-          {!byBlocker && <button type="button" className="btn" onClick={() => onDone(row.key)}><Archive size={15} />Mark done</button>}
           {it.project && <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}
-        </div>
-      )}
+          <span className="ib-vsep" aria-hidden="true" />
+        </>}
+        {inTrash ? <>
+          {icon('Restore', 'Restore', RotateCcw, onRestore)}
+          {icon('Delete forever', 'Delete forever (asks first)', Trash2, onPurge)}
+        </> : <>
+          {icon('Mark read', 'Mark read', MailOpen, onRead)}
+          {live && icon('Archive', 'Archive (e)', Archive, onArchive)}
+          {live && icon('Snooze', 'Snooze until tomorrow 08:00', Clock, onSnooze)}
+          {icon('Delete', 'Delete (moves to Deleted)', Trash2, onDelete)}
+        </>}
+      </div>
     </div>
   );
 }

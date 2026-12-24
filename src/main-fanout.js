@@ -43,7 +43,7 @@ function register(getVault) {
     let model = null;
     try { const U = require('./main-usage'), pts = require('./services/vaultstore').loadVault(getVault()).usagePoints || []; model = U.scaledModel(pts); } catch { model = null; }
     return { task: taskTitle(x.task), pieces, mergeRole: x.mergeRole || 'Project Manager', usage, model,
-      paused: has('PAUSED-Fan_out.txt') || has('PAUSED-General_tasks.txt'), locked: has('.lock-Fan_out') || has('.lock-General_tasks') };
+      paused: has('PAUSED-Fan_out.txt') || has('PAUSED-General_tasks.txt'), locked: has('.lock-Fan_out') || ['', '_debug', '_vault'].some((q) => has(`.lock-General_tasks${q}`)) };
   }
 
   ipcMain.handle('fanout:plan', (_e, raw) => safe(() => F.plan(buildInput(raw))));

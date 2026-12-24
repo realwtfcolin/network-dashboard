@@ -125,7 +125,8 @@ function pruneStale(data: VaultData) {
   let changed = false; const n = new Map(shared.steps);
   for (const k of shared.steps.keys()) {
     const p = findProject(data, k);
-    if (!shared.mine.has(k) && (!p || !p.running)) { n.delete(k); changed = true; }
+    const slot = k === 'General tasks debug' ? 'debug' : k === 'General tasks vault' ? 'vault' : '';   // V1.5.136-1
+    if (!shared.mine.has(k) && (!p || !(slot ? p.slots?.[slot] : p.running))) { n.delete(k); changed = true; }
   }
   if (changed) patch({ steps: n });
 }

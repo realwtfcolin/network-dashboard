@@ -4,6 +4,7 @@ const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { CONFIG } = require('./config');
+const QS = require('./qslots');
 
 const MODELS = ['sonnet', 'opus', 'haiku'];
 const EFFORTS = ['low', 'medium', 'high'];
@@ -12,6 +13,8 @@ const slugOf = (n) => String(n).replace(/[^a-z0-9]/gi, '_');
 
 // opts: { project, dryRun, rounds, builderModel, builderEffort, pmModel, pmEffort }; projects: array of discovered names.
 function buildRunArgs(opts, projects) {
+  // V1.5.136-1: a queue's slot key ('General tasks debug') runs the same script as 'General tasks'.
+  if (opts && QS.isSlotKey(opts.project)) opts = { ...opts, queue: QS.queueFor(opts), project: 'General tasks' };
   if (!opts || typeof opts.project !== 'string' || !projects.includes(opts.project)) throw new Error('Unknown project.');
   // General tasks run the fixed run-task.mjs; only a dry-run flag and a priority level may be passed, never user text.
   if (opts.project === 'General tasks') {
@@ -32,7 +35,7 @@ function buildRunArgs(opts, projects) {
       t.push('--role', opts.role);
     }
     // V1.5.124-1: every run names its lane (Run, Auto, queued and restart all come through here). Assistant lanes go by role only.
-    const queue = opts.queue || (opts.lane ? '' : !opts.role ? 'general' : opts.role === 'Debugger' ? 'debug' : '');
+    const queue = QS.queueFor(opts);
     if (queue) { if (!['general', 'debug', 'vault'].includes(queue)) throw new Error('Bad queue value.'); t.push('--queue', queue); }
     // V1.2.54: assistant lane 1 to 9 (own lock, Stop file and live log); a lane always names one role.
     if (opts.lane != null && opts.lane !== '') {
@@ -122,7 +125,10 @@ function spawnJob(kind, cmd, args, cwd, onLine, onExit, project) {
 }
 
 // V1.2.54: a lane's job key is "General tasks lane<N>" (jobs map, lock, Stop file and live log all use its slug).
-const jobKey = (opts) => (opts.project === 'General tasks' && opts.lane != null && opts.lane !== '' ? `General tasks lane${opts.lane}` : opts.project);
+const jobKey = (opts) => {
+  if (!QS.isSlotKey(opts.project)) return opts.project;
+  return opts.lane != null && opts.lane !== '' ? `General tasks lane${opts.lane}` : QS.keyOf(QS.queueFor(opts));   // V1.5.136-1: one slot per queue
+};
 function startRun(opts, projects, automationDir, onLine, onExit) {
   const args = buildRunArgs(opts, projects);
   const key = jobKey(opts);
@@ -132,7 +138,7 @@ function startRun(opts, projects, automationDir, onLine, onExit) {
     try { fs.unlinkSync(path.join(automationDir, `STOP-${slugOf(key)}.txt`)); } catch {}
     if (stopped || r.code === -1) { try { cleanupStopped(automationDir, slugOf(key)); } catch {} }
     // V1.2.36: a forced stop writes its stop note from what is known before the exit is reported.
-    if (stopped) forcedNote(automationDir, opts.project, onLine, () => onExit({ ...r, stopped }));
+    if (stopped) forcedNote(automationDir, key, onLine, () => onExit({ ...r, stopped }));
     else onExit({ ...r, stopped });
   };
   const pid = spawnJob('run', 'node', args, automationDir, onLine, wrapped, key);
@@ -382,7 +388,18 @@ function selfTest() {
     if (!busy('SelfB')) f.push('stopping A affected B');
     a.child.kill(); b.child.kill(); jobs.delete('SelfB');
   } catch (e) { f.push('multi-job threw ' + e.message); }
+  // V1.5.136-1: a general run and a debug run both start; stopping one leaves the other.
+  try {
+    const keys = Object.values(QS.KEYS), [gen, dbg, vlt] = keys;
+    if (jobKey({ project: gen }) !== gen || jobKey({ project: gen, role: 'Debugger' }) !== dbg || jobKey({ project: vlt, role: 'Vault Librarian' }) !== vlt) f.push('slot keys wrong');
+    const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'nd-slot-')), sleep = ['-e', 'setTimeout(()=>{},4000)'];
+    for (const k of [gen, dbg]) spawnJob('run', process.execPath, sleep, dir, () => {}, () => {}, k);
+    if (!busy(gen) || !busy(dbg) || busy(vlt)) f.push('general and debug did not both start');
+    if (requestStop(dbg, keys, dir) !== true || !fs.existsSync(path.join(dir, 'STOP-General_tasks_debug.txt')) || fs.existsSync(path.join(dir, 'STOP-General_tasks.txt'))) f.push('stopping debug touched the general run');
+    if (jobs.get(gen).stopReq) f.push('general marked as stopping');
+    for (const k of [gen, dbg]) { jobs.get(k).child.kill(); jobs.delete(k); }
+  } catch (e) { f.push('slot jobs threw ' + e.message); }
   return f;
 }
 
-module.exports = { jobPids, buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, laneCount, slugOf, descendantsOf, parseProcList, selfTest };
+module.exports = { jobKey, jobPids, buildRunArgs, buildDeployArgs, startDeploy, startPublish, startOffline, startRun, stopRun, stopExternal, requestStop, clearLock, npmInstall, busy, laneCount, slugOf, descendantsOf, parseProcList, selfTest };

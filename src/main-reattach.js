@@ -6,6 +6,7 @@ const path = require('path');
 const { loadVault, paths } = require('./core/vault');
 const { parseLine } = require('./core/logparse');
 const R = require('./core/reattach');
+const QS = require('./core/qslots');
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const tailing = new Set();
@@ -17,7 +18,9 @@ function register(getWin, getVault) {
 
   ipcMain.handle('run:reattach', () => {
     const v = loadVault(getVault()), A = paths(getVault()).AUTOMATION;
-    for (const p of v.projects) for (const deploy of [false, true]) {
+    // V1.5.136-1: the debug and vault queues have their own lock and live log.
+    const slotRuns = v.projects.filter((p) => p.general).flatMap((p) => ['debug', 'vault'].map((q) => ({ ...p, name: QS.keyOf(q), slug: `${p.slug}_${q}`, lastReport: null })));
+    for (const p of v.projects.concat(slotRuns)) for (const deploy of [false, true]) {
       if (deploy && p.general) continue;
       const base = `${p.slug}${deploy ? '-deploy' : ''}`, lockFile = path.join(A, `.lock-${base}`), logFile = path.join(A, `live-${base}.log`);
       const key = lockFile;

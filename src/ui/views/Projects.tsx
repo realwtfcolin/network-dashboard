@@ -11,7 +11,7 @@ import { Button } from '../components/Button';
 import { RunDock, useConfirm } from '../components/RunDock';
 import { WorkerList } from '../fanout/WorkerList';
 import { SplitButton } from '../fanout/SplitButton';
-import { NEUTRAL_COLOR, VAULT_COLOR, DEBUGGER_COLOR, projectColor } from '../tokens';
+import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import { useGate, useLive } from '../graph/useLive';
 import { useUsage } from '../usage/hooks';
 import { CardUsage } from '../projects/CardShell';
@@ -26,11 +26,12 @@ import { FoldButton, isFolded, useFoldTick } from '../projects/fold';
 import { QueueList, useQueues } from '../projects/QueueList';
 import { useTileHeight } from '../projects/useTileHeight';
 import { RunRing } from '../projects/RunRing';
-import { useTaskAuto } from '../components/taskAuto';
+import { colorOfRun } from '../projects/runColor';
 import { VaultCheckLine, type RoleInfo } from '../projects/VaultCheckLine';
 import { TaskQueue } from '../projects/TaskQueue';
 import { GeneralCurrentTask } from '../projects/CurrentTask';
-import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, useRunCard, type RoleTarget } from '../projects/taskRole';
+import { useRunState } from '../projects/runState';
+import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, QSlots, type RoleTarget } from '../projects/taskRole';
 import { HiveAvatar } from '../projects/HiveTile';
 import { LiveSiteAvatar } from '../projects/LiveSiteTile';
 import { SiteToggle } from '../projects/SiteToggle';
@@ -95,17 +96,15 @@ export function Projects() {
   const [vaultInfo, setVaultInfo] = useState<RoleInfo>({ canRun: false, why: 'Not loaded yet' });
   const [debugInfo, setDebugInfo] = useState<RoleInfo>({ canRun: false, why: 'Not loaded yet', waiting: 0 });
   const gtProject = list.find((p) => p.general);
-  const gtRunning = !!gtProject && (!!gtProject.running || live.mine.has(gtProject.name));
-  // V1.5.80 (Colin): a Debugging tasks run or a Vault check run lights ONLY its own card; General tasks never lights for them. V1.5.128-1: the run's queue decides (useRunCard).
+  // V1.5.136-1: each queue has its own run slot; a card lights only for its own slot (or an own-lane run of its queue).
   useFoldTick();   // V1.5.81: redraw the cards when one is folded or unfolded
-  const taskAuto = useTaskAuto().active;   // V1.5.104: Auto run on the task cards (projects: data.autoRuns)
-  const runCard = useRunCard(gtProject?.queue);
-  const lanes = gtProject?.laneQueues || [];   // V1.5.130-1: own-lane runs light their card too
-  const generalRunning = (gtRunning && runCard === 'general') || lanes.includes('general'), vaultRunning = (gtRunning && runCard === 'vault') || lanes.includes('vault'), debugRunning = (gtRunning && runCard === 'debug') || lanes.includes('debug');
+  const rs = useRunState(data);   // V1.5.138-1: the shared running state (slots, own lanes, this window's runs, Auto)
+  const generalRunning = rs.has(QSlots.KEYS.general), vaultRunning = rs.has(QSlots.KEYS.vault), debugRunning = rs.has(QSlots.KEYS.debug);
   const roleTarget = (label: string): RoleTarget | undefined => {
     if (!gtProject) return undefined;
     const isV = label === VAULT_CARD, info = isV ? vaultInfo : debugInfo;
-    return { ...gtProject, label, taskRole: roleOfCard(label), waiting: isV ? (info.canRun ? 1 : 0) : (info.waiting || 0), canRun: info.canRun, runWhy: info.why };
+    const role = roleOfCard(label), name = QSlots.keyOfRole(role), running = rs.has(name);
+    return { ...gtProject, name, running, label, taskRole: role, waiting: isV ? (info.canRun ? 1 : 0) : (info.waiting || 0), canRun: info.canRun, runWhy: info.why };
   };
   const target = selected === VAULT_CARD || selected === DEBUG_CARD ? roleTarget(selected) : list.find((p) => p.name === selected);
   const color = (p: PProject) => (p.general ? NEUTRAL_COLOR : projectColor(p.name));
@@ -123,14 +122,13 @@ export function Projects() {
 
   const renderCard = (p: PProject, i: number) => {
     const folded = isFolded(p.name);
-    const notMine = p.general && gtRunning && !generalRunning;   // a Debugging tasks or Vault check run is going: it is theirs, General tasks stays calm
     const c = color(p), rep = reportOf(p), u = usage.get(p.name), ver = versionOf(p);
     const why = String(p.pauseText || '').trim().split('\n')[0];
     const style = { '--c': c.base,'--t': c.tint, animationDelay: reduce ? '0ms' : `${i * 90}ms` } as CSSProperties;
     const on = selected === p.name;
     const attn = att.projects.get(p.name);   // V1.5.23: needs you or failed, not opened yet
     const mk = rep && rep.file && (rep.kind === 'needs' || rep.kind === 'fail') ? markOf(marks, p.name, rep.file) : null;   // V1.5.67-5: handled or read: check mark, no blinking
-    const st = statusOf(p.general && (notMine || generalRunning) ? { ...p, running: generalRunning } : p, live.mine.has(p.name) && !notMine, !!mk);
+    const st = statusOf({ ...p, running: rs.has(p.name) }, false, !!mk);
     const bk = p.general ? null : blockFor(blockers, p.name, p.currentRound && !/^none$/i.test(p.currentRound) ? p.currentRound : '');
     const site = p as { publish?: { can?: boolean } | null; deploy?: unknown; deploying?: boolean; siteState?: string };
     return (
@@ -175,10 +173,10 @@ export function Projects() {
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}
         {!p.general && <QueueList name={p.name} info={queues[p.name]} busy={st === 'Running'} toast={setToast} reload={reloadQueues} />}
-        {p.general && <TaskQueue title={p.name} kind="general" role="" busy={gtRunning} toast={setToast} pick={() => setSelected(p.name)} />}
+        {p.general && <TaskQueue title={p.name} kind="general" role="" busy={generalRunning} toast={setToast} pick={() => setSelected(p.name)} />}
         <GitRow p={p} busy={st === 'Running'} limits={limits} toast={setToast} reload={live.reload} confirm={confirm} />
         </div></div>
-        <RunRing on={st === 'Running'} auto={p.general ? taskAuto : !!data?.autoRuns?.includes(p.name)} />
+        <RunRing on={st === 'Running'} auto={rs.auto(p.name)} />
       </div>
     );
   };
@@ -217,6 +215,7 @@ export function Projects() {
             )}
             </div>
         </Section>
+        {taskCards.length > 0 && <hr className="pj-div" />}
         {taskCards.length > 0 && (
           <Section id="tasks" title="Tasks" count={taskCards.length * 3} reduce={reduce} names={[...taskCards.map((p) => p.name), VAULT_CARD, DEBUG_CARD]}>
             <div className="pj-grid">
@@ -227,7 +226,7 @@ export function Projects() {
                   <VaultCheckLine tick={`${p.running ? 1 : 0}|${JSON.stringify((p as { vaultCheck?: unknown }).vaultCheck ?? null)}`} index={taskCards.length + i} reduce={reduce}
                     running={vaultRunning} selected={selected === VAULT_CARD} onSelect={() => setSelected(VAULT_CARD)} onInfo={setVaultInfo} />
                   <DebuggerCard tick={`${p.running ? 1 : 0}|${(data?.handoffs || []).length}|${((p as { tasks?: unknown[] }).tasks || []).length}`} toast={setToast} index={taskCards.length + i + 1} reduce={reduce}
-                    running={debugRunning} selected={selected === DEBUG_CARD} onSelect={() => setSelected(DEBUG_CARD)} onInfo={setDebugInfo} busy={gtRunning} />
+                    running={debugRunning} selected={selected === DEBUG_CARD} onSelect={() => setSelected(DEBUG_CARD)} onInfo={setDebugInfo} busy={debugRunning} />
                 </Fragment>
               ))}
             </div>
@@ -235,7 +234,7 @@ export function Projects() {
         )}
       </div>
       <WorkerList />
-      <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : selected === VAULT_CARD ? VAULT_COLOR : selected === DEBUG_CARD ? DEBUGGER_COLOR : NEUTRAL_COLOR} mine={live.mine} gate={gate}
+      <RunDock data={data} target={target} targetColor={colorOfRun(target?.name || '')} mine={live.mine} gate={gate}
         toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} hint="click a project card to change" />
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a project" width={420}>
         <div className="pj-add">

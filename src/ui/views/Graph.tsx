@@ -5,7 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useMotionPrefs } from '../motionPrefs';
 import { Toast } from '../components/Toast';
-import { NEUTRAL_COLOR, projectColor } from '../tokens';
+import { projectColor } from '../tokens';
+import { colorOfRun } from '../projects/runColor';
+import { useRunState } from '../projects/runState';
 import { buildGraph, colorOf, shapeKey, type GNode } from '../graph/model';
 import { useGate, useLive } from '../graph/useLive';
 import { Stage } from '../graph/Stage';
@@ -83,17 +85,18 @@ export function Graph() {
 
   const projects = useMemo(() => (data ? data.projects.filter((p) => !p.general).map((p) => ({ name: p.name, color: projectColor(p.name) })) : []), [data]);
   // The dock acts on the selected project (shared with Projects), else the focused project, else the first project with work.
+  const rs = useRunState(data);   // V1.5.138-1
   const target = useMemo(() => {
     if (!data) return undefined;
     const real = data.projects.filter((p) => !p.general);
-    return data.projects.find((p) => p.name === selected) || real.find((p) => p.name === focus) || real.find((p) => p.running) || real.find((p) => p.hasWork) || real[0];
+    return data.projects.find((p) => p.name === selected) || real.find((p) => p.name === focus) || real.find((p) => rs.has(p.name)) || real.find((p) => p.hasWork) || real[0];
   }, [data, selected, focus]);
 
   const workOf = (id: string) => {
     const st = steps.find((s) => s.to === id);
     if (st) return colorFor(st.project);
     const n = byId.get(id);
-    return n && n.project && n.project.running && !n.neutral ? n.color : null;
+    return n && rs.node(n) && !n.neutral ? n.color : null;
   };
   const selNode = sel ? byId.get(sel.id) : undefined;
   const hovNode = hover && (!sel || hover.id !== sel.id) ? byId.get(hover.id) : undefined;
@@ -101,7 +104,7 @@ export function Graph() {
   return (
     <div ref={box} className="g-view">
       {graph.nodes.length > 0 && (
-        <Stage nodes={graph.nodes} edges={graph.edges} areas={graph.areas} shape={shape} steps={steps} colorFor={colorFor} focus={focus}
+        <Stage nodes={graph.nodes} edges={graph.edges} areas={graph.areas} shape={shape} steps={steps} runs={rs} colorFor={colorFor} focus={focus}
           selected={sel ? sel.id : null} rings={look.rings} hl={hl} reduce={reduce} onSelect={onSelect} onHover={onHover} />
       )}
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
@@ -109,16 +112,16 @@ export function Graph() {
       <Legend needs={needNames} projects={projects} focus={focus} onFocus={setFocus} />
       <WorkerList />
       <WorkerChips project={target && !target.general ? target.name : undefined} />
-      <RunDock data={data} target={target} targetColor={target && !target.general ? projectColor(target.name) : NEUTRAL_COLOR} mine={live.mine} gate={gate}
+      <RunDock data={data} target={target} targetColor={colorOfRun(target?.name || '')} mine={live.mine} gate={gate}
         toast={setToast} markStarted={live.markStarted} markEnded={live.markEnded} reload={live.reload} reduce={reduce} />
       <AnimatePresence>
-        {hovNode && hover && <HoverCard needs={needs} key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} steps={steps} work={workOf(hovNode.id)}
+        {hovNode && hover && <HoverCard needs={needs} key={'tip-' + hovNode.id} n={hovNode} spot={hover.spot} runs={rs} steps={steps} work={workOf(hovNode.id)}
           stageW={box.current ? box.current.clientWidth : undefined} stageH={box.current ? box.current.clientHeight : undefined} />}
       </AnimatePresence>
       <AnimatePresence>
         {selNode && sel && (
           <Detail needs={needs} key={'detail-' + selNode.id} n={selNode} spot={sel.spot} stageW={box.current ? box.current.clientWidth : 1000} data={data}
-            steps={steps} work={workOf(selNode.id)} focus={focus} onFocus={setFocus} onClose={() => setSel(null)} />
+            runs={rs} steps={steps} work={workOf(selNode.id)} focus={focus} onFocus={setFocus} onClose={() => setSel(null)} />
         )}
       </AnimatePresence>
       <Toast message={toast} onDone={() => setToast(null)} />

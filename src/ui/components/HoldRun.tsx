@@ -115,7 +115,6 @@ export function HoldRun({ disabled, auto, reduce, title, ariaLabel, className = 
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => end(false)}
       onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={() => end(false)} onClick={onClick} onContextMenu={(e) => e.preventDefault()}>
       <svg className="hold-ring" aria-hidden="true"><rect ref={ring} className="hold-fill" pathLength={100} /></svg>
-      {auto && <svg className="hold-ring hold-spin" aria-hidden="true"><rect pathLength={100} /></svg>}
       {children}
       {auto && <span className="hold-tag">Auto</span>}
     </Button>

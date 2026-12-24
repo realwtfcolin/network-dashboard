@@ -15,7 +15,7 @@ function syncHandoffs(vault, data) {
   // V1.2.56-2: handled handoffs (DONE / APPROVED text, or their General task finished OK) move from Open to Done first.
   const closed = require('./core/handoffclose').closeHandledFile(path.join(paths(vault).AGENTS, 'Handoffs.md'), tasksFile, date, data.projects || []);
   const vc = require('./core/vaultcheck').syncDaily(tasksFile, date);   // V1.5.4: one daily "Vault check" task, added once per day
-  const q = syncQueue(tasksFile, data.handoffs || [], { dropStale: !(gt && gt.running), date });
+  const q = syncQueue(tasksFile, data.handoffs || [], { dropStale: !(gt && Object.values(gt.slots || {}).some(Boolean)), date });
   return (closed.ok && closed.moved) || (vc.ok && vc.added) ? { ...q, ok: true, changed: true } : q;
 }
 
@@ -37,7 +37,7 @@ function register(getWin, getVault, readSettings, updateSettings) {
       const storedStartMin = Number.isInteger(raw.startMin) ? settings.startMin : null;
       let qa = null;   // V1.5.59-4: the last nightly app check result, written by Claude/Automation/ui-check.mjs
       try { qa = JSON.parse(require('fs').readFileSync(path.join(paths(getVault()).BRAIN, 'notes', 'Reports', 'ui-check', 'last.json'), 'utf8')); } catch { /* none yet */ }
-      return { ok: true, checks: require('./core/vaultsteps').read(getVault()), startMin: settings.startMin, storedStartMin, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.running, qa, auto: ((readSettings && readSettings()) || {}).vaultAuto }) };
+      return { ok: true, checks: require('./core/vaultsteps').read(getVault()), startMin: settings.startMin, storedStartMin, ...require('./core/vaultcheck').view({ vc: gt.vaultCheck || null, settings, now: Date.now(), running: !!gt.slots?.vault, qa, auto: ((readSettings && readSettings()) || {}).vaultAuto }) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('vaultcheck:queue', () => {
@@ -58,9 +58,9 @@ function register(getWin, getVault, readSettings, updateSettings) {
       const DC = require('./core/debugcard');
       // V1.5.77: a needs-you row that was cleared in the Inbox (handled mark, e.g. its round is not parked any more) is not listed here either
       let cleared = new Set(); try { cleared = new Set(((readSettings && readSettings().handledItems) || []).filter((m) => m && m.how === 'handled').map((m) => m.key)); } catch { /* no marks */ }
-      const rows = DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.running }).filter((r) => !(r.state === 'needs you' && r.ref && cleared.has('h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'))));
+      const rows = DC.list(v.handoffs || [], { queuedKeys: keys, running: !!gt.slots?.debug }).filter((r) => !(r.state === 'needs you' && r.ref && cleared.has('h|' + [r.ref.date, r.ref.from, r.ref.to, r.ref.type, r.ref.text].join('|'))));
       const queue = require('./core/queuedit').view(readTasks(), v.handoffs || []).debug;
-      return { ok: true, running: !!gt.running, rows: DC.merge(rows, queue) };
+      return { ok: true, running: !!gt.slots?.debug, rows: DC.merge(rows, queue) };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
   ipcMain.handle('debugcard:start', (_e, id) => {

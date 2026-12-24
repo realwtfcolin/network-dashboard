@@ -100,6 +100,14 @@ function collectRuns(data, ownPids = new Set()) {
       runs.push({ project: p.name, slug: p.slug, kind: deploy ? 'deploy' : 'run', pid: lock ? lock.pid : null, started: lock && lock.started ? lock.started.getTime() : null, source: lock && ownPids.has(lock.pid) ? 'dashboard' : 'external', activity });
     }
   }
+  // V1.5.136-1: the debug and vault queue slots.
+  for (const p of (data.projects || []).filter((x) => x.general)) for (const q of ['debug', 'vault']) {
+    if (!p.slots?.[q]) continue;
+    const slug = `General_tasks_${q}`;
+    let lock = null;
+    try { lock = readLock(fs.readFileSync(path.join(A, `.lock-${slug}`), 'utf8')); } catch { continue; }
+    runs.push({ project: p.name, slug, kind: 'run', pid: lock ? lock.pid : null, started: lock && lock.started ? lock.started.getTime() : null, source: lock && ownPids.has(lock.pid) ? 'dashboard' : 'external', activity: lastActivity(tailText(path.join(A, `live-${slug}.log`))) });
+  }
   // V1.2.54: assistant lanes (Subagents tab Deploy): one lock and live log per lane, so every lane shows up here.
   try {
     for (const f of fs.readdirSync(A)) {

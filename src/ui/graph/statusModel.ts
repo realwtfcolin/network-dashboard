@@ -20,7 +20,9 @@ export interface StatusBox {
 }
 export interface StatusIn { data: VaultData | null; step: LiveStep | null; prog: RunProg | null; feed: FeedItem[]; model?: string;
   /** V1.5.126: what still needs Colin (useNeeds: exactly what the Inbox lists), and when this project's report was last read or handled. */
-  needs?: Pick<InboxItem, 'label' | 'project' | 'subject'>[]; clearedAt?: number }
+  needs?: Pick<InboxItem, 'label' | 'project' | 'subject'>[]; clearedAt?: number;
+  /** V1.5.138-1: the first running key (core/runstate.js), for a run known only by its lock. */
+  running?: string }
 
 /** The newest live step (the same pick Roles & Skills makes). */
 export const newestStep = (steps: Iterable<LiveStep>): LiveStep | null => [...steps].sort((a, b) => b.since - a.since)[0] || null;
@@ -48,10 +50,10 @@ export function segsOf(prog: RunProg | null, state: BoxState): Seg[] {
   return out;
 }
 
-export function statusOf({ data, step, prog, feed, model = '', needs = [], clearedAt = 0 }: StatusIn): StatusBox {
-  const project = step?.project || prog?.project || '';
+export function statusOf({ data, step, prog, feed, model = '', needs = [], clearedAt = 0, running = '' }: StatusIn): StatusBox {
+  const project = step?.project || prog?.project || running;
   const p = project && data ? data.projects.find((x) => x.name === project) : undefined;
-  const live = !!step || !!(p && p.running) || !!(prog && !prog.approx && prog.stages.some((s) => s.status === 'running'));
+  const live = !!step || (!!running && project === running) || !!(p && p.running) || !!(prog && !prog.approx && prog.stages.some((s) => s.status === 'running'));
   const last = project ? feed.find((f) => f.project === project) : undefined;
   // A failed run stays Failed until its report is read or handled (the Projects card rule); its own report item is that same failure.
   const bad = !!last && /^(Failed|Run ended \(exit)/.test(last.text) && clearedAt < last.t;
@@ -72,7 +74,8 @@ export function statusOf({ data, step, prog, feed, model = '', needs = [], clear
     : think ? { text: think.task, role: think.role || '', skill: think.skill }
       : project ? { text: prog?.task?.replace(/^\[lane \w+\]\s*/, '') || `${project}${cur ? ': ' + cur : ''}`, role: prog?.role || '', skill: '' } : null;
   // V1.5.130-1: a General-tasks-lane run is headed by its card's name (runsteps.cardOfRun, as on the Projects cards)
-  const card = live && project === 'General tasks' ? CARD_NAME[stepsMod.cardOfRun({ role: prog?.role || step?.round, text: prog?.task || step?.text, queue: p?.queue })] : '';
+  const slot = project === 'General tasks debug' ? CARD_NAME.debug : project === 'General tasks vault' ? CARD_NAME.vault : '';   // V1.5.136-1
+  const card = !live ? '' : slot || (project === 'General tasks' ? CARD_NAME[stepsMod.cardOfRun({ role: prog?.role || step?.round, text: prog?.task || step?.text, queue: p?.queue })] : '');
   const round = card || step?.round || prog?.round || (p && queued(p.currentRound) ? p.currentRound! : '');
   const real = data ? data.projects.filter((x) => !x.general) : [];
   const idleP = real.find((x) => queued(x.currentRound) && x.hasWork && !x.paused) || real.find((x) => queued(x.currentRound) && x.hasWork) || real.find((x) => queued(x.currentRound));

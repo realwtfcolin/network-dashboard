@@ -10,6 +10,7 @@ export interface Project {
   suggested?: { level?: string } | null;
   queue?: string;   // V1.5.128-1: the General tasks lane: the running task's queue, from its lock file
   laneQueues?: string[];   // V1.5.130-1: the queue of each live own-lane run
+  slots?: { general?: boolean; debug?: boolean; vault?: boolean };   // V1.5.136-1: one run slot per queue (running = general only)
 }
 export interface VaultNode { id: string; type: string; label: string; data?: Record<string, unknown> | null; mode?: boolean; specialist?: boolean }
 export interface VaultEdge { id: string; from: string; to: string; kind: string; label?: string; count?: number }

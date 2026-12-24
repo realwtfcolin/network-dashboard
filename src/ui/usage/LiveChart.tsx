@@ -2,11 +2,10 @@
 // project (estimate), ranges "5-hour window" and "Week", 0-100% axis, dashed auto-stop at 90%, reset marker, dashed
 // projection from the current burn rate, hover crosshair + tooltip, legend chips that hide a project, stats row.
 // Live ticks: paths keep their element and change `d` through a CSS transition, so there is no redraw flash.
-import { useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo,useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { scaleLinear, scaleTime } from 'd3-scale';
 import { area, line, curveMonotoneX } from 'd3-shape';
 import { bisector } from 'd3-array';
-import { Segmented } from '../components/Segmented';
 import { Chip } from '../components/Chip';
 import { ChipScroller } from './ChipScroller';
 import { useCountUp, useSize } from './hooks';
@@ -14,22 +13,22 @@ import { OTHER, STALE_MS, fmtAgo, fmtDur, visible, type Range, type StackPoint }
 
 export type RangeKey = 'five' | 'week';
 interface Props {
-  r: Range; rangeKey: RangeKey; onRange: (k: RangeKey) => void;
+  r: Range; rangeKey: RangeKey;
   names: string[]; colorOf: (name: string) => string; hidden: Set<string>; onToggle: (name: string) => void;
   now: number; last: { at: number; est: boolean; live: boolean } | null; reduce: boolean;
 }
 const M = { l: 38, r: 14, t: 12, b: 22 };
 const pathStyle = (d: string): CSSProperties => ({ d: `path("${d}")` } as unknown as CSSProperties);
-const RANGES = [{ value: 'five' as RangeKey, label: '5-hour window' }, { value: 'week' as RangeKey, label: 'Week' }];
 const byT = bisector((d: StackPoint) => d.t);
 const timeFmt = (t: number, week: boolean) => new Date(t).toLocaleString([], week ? { weekday: 'short', hour: 'numeric', minute: '2-digit' } : { hour: 'numeric', minute: '2-digit' });
 
-export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onToggle, now, last, reduce }: Props) {
+export function LiveChart({ r, rangeKey, names, colorOf, hidden, onToggle, now, last, reduce }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const { w, h } = useSize(box);
   const gid = 'ovg' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const [hov, setHov] = useState<StackPoint | null>(null);
   const week = rangeKey === 'week';
+  useEffect(() => setHov(null), [rangeKey]);
   const shownKey = names.filter((n) => !hidden.has(n)).join('|');
   const ok = w > 60 && h > 40;
 
@@ -69,8 +68,7 @@ export function LiveChart({ r, rangeKey, onRange, names, colorOf, hidden, onTogg
   return (
     <div className="glass ov-card ov-chart">
       <div className="ov-chead">
-        <h2 className="ov-h2">Usage over time</h2>
-        <Segmented options={RANGES} value={rangeKey} onChange={(k) => { setHov(null); onRange(k); }} ariaLabel="Chart range" />
+        <h2 className="ov-h2">{week ? 'Weekly usage' : '5-hour usage'} over time</h2>
         <ChipScroller>
           {names.map((n) => (
             <Chip key={n} color={colorOf(n)} onClick={() => onToggle(n)} className={hidden.has(n) ? 'ov-off' : ''}

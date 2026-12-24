@@ -9,6 +9,7 @@ import type { HandoffLine } from '../api';
 import type { InboxItem } from '../inbox/inboxModel';
 import { isDone, useMarks } from '../projects/attention';
 import { SplitButton } from '../fanout/SplitButton';
+import type { RunState } from '../projects/runState';
 import { stepWord, taskNodeId, type GNode, type LiveStep, type VaultData } from './model';
 
 /** Box of a node relative to the stage (taken when it was hovered or clicked). */
@@ -17,13 +18,12 @@ export interface Spot { x: number; y: number; w: number; h: number }
 const PANEL_W = 300;
 
 // V1.5.126: `needs` = what the Inbox lists (useNeeds); same order as the Projects card: running, paused, needs you.
-function statusOf(n: GNode, steps: LiveStep[], work: ProjectColor | null, needs: InboxItem[]): string {
+function statusOf(n: GNode, steps: LiveStep[], work: ProjectColor | null, needs: InboxItem[], runs: RunState): string {
   // V1.5.69-3: a General-tasks-lane step belongs only to its own task node (General tasks, Vault check or Debugging tasks)
-  const mine = (s: LiveStep) => (s.project === 'General tasks' ? taskNodeId(s.round, s.text) === n.id : !!n.project && s.project === n.project.name);
+  const mine = (s: LiveStep) => (/^General tasks( debug| vault)?$/.test(s.project) ? taskNodeId(s.round, s.text) === n.id : !!n.project && s.project === n.project.name);
   const st = steps.find((s) => s.to === n.id || mine(s));
   if (st) return `${stepWord(st.step)} step${st.round ? ' · ' + st.round : ''} (${st.project})`;
-  const otherLane = !!n.project?.general && (steps.some((s) => s.project === 'General tasks') || n.project.queue === 'debug' || n.project.queue === 'vault');   // a Vault check or Debugging run is theirs
-  if (n.project && n.project.running && !otherLane) return 'Running a round';
+  if (runs.node(n)) return n.project && !n.project.general ? 'Running a round' : 'Running';   // V1.5.138-1
   if (n.project && n.project.paused) return 'Paused';
   if (n.project && needs.some((i) => i.project === n.project!.name)) return 'Needs you';
   return work ? 'Working' : 'Idle';
@@ -44,7 +44,7 @@ function tipPos(spot: Spot, stageW: number, stageH: number) {
   return { left, top };
 }
 
-export function HoverCard({ needs, n, spot, steps, work, stageW = 1e5, stageH = 1e5 }: { needs: InboxItem[]; n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null; stageW?: number; stageH?: number }) {
+export function HoverCard({ needs, n, spot, runs, steps, work, stageW = 1e5, stageH = 1e5 }: { runs: RunState; needs: InboxItem[];n: GNode; spot: Spot; steps: LiveStep[]; work: ProjectColor | null; stageW?: number; stageH?: number }) {
   return (
     <motion.div
       className="glass g-tip"
@@ -56,18 +56,19 @@ export function HoverCard({ needs, n, spot, steps, work, stageW = 1e5, stageH = 
     >
       <b>{n.label}</b>
       {n.sub && <span className="g-tip-sub">{n.sub}</span>}
-      <span>{statusOf(n, steps, work, needs)}</span>
+      <span>{statusOf(n, steps, work, needs, runs)}</span>
     </motion.div>
   );
 }
 
 interface DetailProps {
+  runs: RunState;
   needs: InboxItem[];
   n: GNode; spot: Spot | null; stageW: number; data: VaultData | null; steps: LiveStep[]; work: ProjectColor | null;
   focus: string | null; onFocus: (p: string | null) => void; onClose: () => void;
 }
 
-export function Detail({ needs, n, spot, stageW, data, steps, work, focus, onFocus, onClose }: DetailProps) {
+export function Detail({ runs, needs,n, spot, stageW, data, steps, work, focus, onFocus, onClose }: DetailProps) {
   const big = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = big.current;
@@ -99,7 +100,7 @@ export function Detail({ needs, n, spot, stageW, data, steps, work, focus, onFoc
       <h3>{n.label}</h3>
       {n.sub && <p className="g-role">{n.sub}</p>}
       <dl>
-        <dt>Status</dt><dd>{statusOf(n, steps, work, needs)}</dd>
+        <dt>Status</dt><dd>{statusOf(n, steps, work, needs, runs)}</dd>
         {p && !p.general && <><dt>Round</dt><dd>{p.currentRound || 'none'}</dd></>}
         {p && !p.general && <><dt>Priority</dt><dd>{level ? level[0].toUpperCase() + level.slice(1) : 'Auto'}</dd></>}
         {p && p.inboxNew != null && <><dt>Pending notes</dt><dd>{p.inboxNew}</dd></>}

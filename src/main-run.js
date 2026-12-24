@@ -10,6 +10,7 @@ const runner = require('./core/runner');
 const priority = require('./core/priority');
 const { parseLine } = require('./core/logparse');
 const Lanes = require('./core/lanes');
+const QS = require('./core/qslots');
 const { CONFIG } = require('./core/config');
 const AutoRuns = require('./core/autoruns');   // V1.3.18: Auto run state shared by every window and the remote link
 
@@ -17,7 +18,7 @@ function register(getWin, getVault) {
   const send = (ch, msg) => { bus.emit(ch, msg); const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
   const projects = () => loadVault(getVault()).projects;
   const names = () => projects().map((p) => p.name);
-  const stopNames = () => names().concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(Lanes.laneKey));   // Stop also accepts an assistant lane key
+  const stopNames = () => names().concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(Lanes.laneKey), QS.KEYS.debug, QS.KEYS.vault);   // Stop also accepts a lane key or a queue's slot key
   const A = () => paths(getVault()).AUTOMATION;
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
 
@@ -25,7 +26,7 @@ function register(getWin, getVault) {
     // Priority level -> the four override values (relative to each role's own default); buildRunArgs validates them.
     const level = priority.migrate(raw && raw.level);
     const v = loadVault(getVault()), role = (t) => v.agents.find((a) => a.title === t);
-    const isTask = !!(raw && raw.project === 'General tasks');
+    const isTask = !!(raw && QS.isSlotKey(raw.project));
     // V1.2.8 Run until done: pass the learned 5-hour points per dollar so the script can estimate usage between readings.
     const untilDone = !isTask && !!(raw && raw.untilDone);
     // Subagents tab: a General tasks run may name ONE role; it must be a role note that exists right now.
@@ -46,7 +47,7 @@ function register(getWin, getVault) {
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
       ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane, queue: raw.queue } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
-    const project = lane ? Lanes.laneKey(lane) : opts.project;   // events of a lane carry its own key, so lanes never mix with the General tasks card
+    const project = isTask ? runner.jobKey(opts) : opts.project;   // events of a lane or queue slot carry its own key, so they never mix
     const auto = untilDone && !opts.dryRun;
     const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => {
       if (auto) AutoRuns.remove(project);
@@ -97,13 +98,15 @@ function register(getWin, getVault) {
   // V1.2.36: the first Stop asks the run to stop at its next safe point (graceful); force (Stop now, or ~60 s) kills it as before.
   ipcMain.handle('run:stop', (_e, project, force) => safe(() => {
     if (typeof project !== 'string' || !stopNames().includes(project)) throw new Error('Unknown project.');
+    // The old UI only says 'General tasks': when that slot is idle, its Stop is for the queue that is running.
+    if (project === QS.KEYS.general && !runner.busy(project) && !fs.existsSync(path.join(A(), '.lock-General_tasks'))) project = [QS.KEYS.debug, QS.KEYS.vault].find((k) => runner.busy(k)) || project;
     if (!force && runner.requestStop(project, stopNames(), A())) { if (AutoRuns.remove(project)) send('vault:changed'); return { ok: true, graceful: true }; }
     return { ok: runner.stopRun(project, (l) => toConsole(l, project), () => send('vault:changed')) };
   }));
   // Run started outside the dashboard: pid from the lock file, only node.exe is stopped.
   ipcMain.handle('run:stopExternal', (_e, project, force) => safe(() => {
-    if (!force && runner.requestStop(project, names(), A())) { if (AutoRuns.remove(project)) send('vault:changed'); return { ok: true, graceful: true }; }
-    runner.stopExternal(project, names(), A(), (l) => toConsole(l, project), () => send('vault:changed'));
+    if (!force && runner.requestStop(project, stopNames(), A())) { if (AutoRuns.remove(project)) send('vault:changed'); return { ok: true, graceful: true }; }
+    runner.stopExternal(project, stopNames(), A(), (l) => toConsole(l, project), () => send('vault:changed'));
     return { ok: true };
   }));
 

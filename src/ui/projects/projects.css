@@ -80,6 +80,8 @@ button.dbc-n:hover { background: rgba(255,255,255,.18); }
 
 /* V1.3.20: collapsible Projects and Tasks sections */
 .pj-sec { margin-bottom: 18px; }
+/* V1.5.135: the divider between the project cards and the task cards */
+.pj-div { height: 2px; margin: 40px 0 32px; border: 0; background: var(--line); }
 .pj-sec-hd { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 4px; margin-bottom: 8px; background: none; border: 0; color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; border-radius: 10px; }
 .pj-sec-hd:hover { background: rgba(255,255,255,.04); }
 .pj-sec-hd:focus-visible { outline: 2px solid rgba(255,255,255,.5); outline-offset: 2px; }

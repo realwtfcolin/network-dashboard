@@ -100,7 +100,8 @@ export const quietOf = (p: RunProg, now: number) => (p.approx ? { quiet: false, 
 
 const usualCache = new Map<string, { at: number; min: number | null }>();
 /** The usual length in minutes of this kind of run (rounds, or General tasks) from the Run Log, or null when there is not enough history. */
-export async function usualMinutes(project: string, role?: string): Promise<number | null> {
+export async function usualMinutes(name: string, role?: string): Promise<number | null> {
+  const project = /^General tasks (debug|vault)$/.test(name) ? 'General tasks' : name;   // V1.5.136-1: slot runs share the task history
   const ckey = `${project}|${project === 'General tasks' ? stepsMod.typeOfRole(role || '') : 'round'}`;   // V1.5.79: the same run type only
   const hit = usualCache.get(ckey);
   if (hit && Date.now() - hit.at < 5 * 60000) return hit.min;

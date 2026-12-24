@@ -3,11 +3,11 @@
 import { useCountUp } from './hooks';
 
 export interface Arc { name: string; color: string; value: number }
-interface Props { name: string; value: number | null; arcs: Arc[]; resetIn: string | null; reduce: boolean }
+interface Props { name: string; value: number | null; arcs: Arc[]; resetIn: string | null; reduce: boolean; selected: boolean; onSelect: () => void }
 
 const R = 42, C = 2 * Math.PI * R, CX = 50;
 
-export function Gauge({ name, value, arcs, resetIn, reduce }: Props) {
+export function Gauge({ name, value, arcs, resetIn, reduce, selected, onSelect }: Props) {
   const shown = useCountUp(value ?? 0, reduce);
   let off = 0;
   const a = (90 / 100) * 2 * Math.PI; // tick angle from the ring start (svg is turned -90deg, so 0 = 12 o'clock)
@@ -15,7 +15,7 @@ export function Gauge({ name, value, arcs, resetIn, reduce }: Props) {
   const t1 = tick(R - 7), t2 = tick(R + 7);
   const label = value == null ? `${name}: no reading yet` : `${name}: ${Math.round(value)}% used${arcs.length ? ' (' + arcs.map((x) => `${x.name} ${x.value.toFixed(1)}%`).join(', ') + ', estimate)' : ''}`;
   return (
-    <div className="glass ov-gauge" role="img" aria-label={label} title={label}>
+    <button type="button" className="glass ov-gauge" aria-pressed={selected} aria-label={label} title={label} onClick={onSelect}>
       <div className="ov-gwrap">
         <svg viewBox="0 0 100 100">
           <circle className="ov-track" cx={CX} cy={CX} r={R} />
@@ -35,6 +35,7 @@ export function Gauge({ name, value, arcs, resetIn, reduce }: Props) {
         </div>
       </div>
       <div className="ov-gcd">{value == null ? 'No reading yet' : resetIn ? <>Resets in <b>{resetIn}</b></> : 'Reset time unknown'}</div>
-    </div>
+      <div className="ov-gsel" aria-hidden="true">shown in graph</div>
+    </button>
   );
 }

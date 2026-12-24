@@ -27,7 +27,8 @@ export function refreshAll(): Promise<void> {
     } catch (e) { failed++; first = String((e as Error)?.message || e); }
     // V1.5.76: a newer UI build on disk than the one this window loaded: say so, then reload the window (the open tab is kept). Otherwise: data-only refresh as before.
     let newer = false;
-    if (!failed) { try { newer = (await checkBuild()).newer; } catch { /* data refresh stands */ } } else { void checkBuild(); }
+    // V1.5.138-1: when the app's own code changed too, a reloaded UI would not match the old main process: keep it and ask for a restart.
+    if (!failed) { try { const b = await checkBuild(); const mainChanged = b.mainChanged; newer = b.newer && !mainChanged; } catch { /* data refresh stands */ } } else { void checkBuild(); }
     const wait = MIN_MS - (Date.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     set(failed ? { phase: 'error', at: Date.now(), error: `Refresh failed for ${failed} part${failed === 1 ? '' : 's'}${first ? `: ${first.slice(0, 120)}` : ''}` } : { phase: 'done', at: Date.now(), error: '' });

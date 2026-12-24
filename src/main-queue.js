@@ -133,8 +133,10 @@ function register(getVault, notifyChanged) {
     try {
       const v = getVault();
       if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !['up', 'down', 'remove'].includes(action)) throw new Error('Unknown request.');
-      if ((loadVault(v).projects || []).some((x) => x.general && x.running)) throw new Error('A task run is going. Try again when it finishes.');
       const file = tasksFile(v), handoffs = loadVault(v).handoffs || [];
+      // V1.5.136-1: only a run of the same queue locks these entries.
+      const slots = (loadVault(v).projects || []).find((x) => x.general)?.slots || {}, lists = QE.view(fs.readFileSync(file, 'utf8'), handoffs);
+      if (['general', 'debug', 'vault'].some((k) => slots[k] && (lists[k] || []).some((e) => ids.map(String).includes(String(e.id))))) throw new Error('A task run is going. Try again when it finishes.');
       if (action !== 'remove') {
         const w = rewrite(file, (raw) => QE.moveTask(raw, String(ids[0]), action === 'up' ? -1 : 1));
         if (!w.ok) throw new Error(w.error);

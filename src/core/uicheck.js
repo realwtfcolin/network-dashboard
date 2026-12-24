@@ -252,6 +252,8 @@ function selfTest() {
   try { // V1.5.21: Connect GitHub: filters, no --push, a disabled row keeps Open in Claude Code enabled
     for (const m of require('./gitconnect').selfTest()) f.push('gitconnect: ' + m);
     for (const m of require('./ghcli').selfTest()) f.push('ghcli: ' + m);   // V1.5.56
+    for (const m of require('./runcolor').selfTest()) f.push('runcolor: ' + m);   // V1.5.137-2
+    for (const m of require('./runstate').selfTest()) f.push('runstate: ' + m);   // V1.5.138-1
     const fs = require('fs'), path = require('path'), pj = path.join(__dirname, '..', 'ui', 'projects');
     const cg = fs.readFileSync(path.join(pj, 'ConnectGithub.tsx'), 'utf8');   // V1.5.56: nothing runs without the confirm step
     if ((cg.match(/confirmed: true/g) || []).length !== 1 || !/Create repository\?/.test(cg)) f.push('ConnectGithub: gh create must only be sent from the confirm pop-up');
@@ -345,7 +347,9 @@ function selfTest() {
     if (!/n: inbox\.unread/.test(app)) f.push('App: the Inbox badge must be the unread count');
     if (!/export function selfTest/.test(m) || !/OwnerInbox\.ownerItems/.test(m) || !/r\.kind !== 'needs' && r\.kind !== 'fail'/.test(m) || !/localStorage/.test(m) || !/try \{/.test(m)) f.push('inboxModel.ts: items from ownerItems and failed or needs-you rounds only, state in localStorage with try/catch, selfTest');
     if (!/All clear: nothing needs you\./.test(list) || !/Select all/.test(list)) f.push('InboxList: empty state or Select all missing');
-    if (!/api\.approveHandoff/.test(pane) || !/api\.declineHandoff/.test(pane) || !/Open full report in History/.test(pane) || !/Mark done/.test(pane)) f.push('ReadingPane: Approve, Decline, Mark done or the History link missing');
+    if (!/api\.approveHandoff/.test(pane) || !/api\.declineHandoff/.test(pane) || !/Open full report in History/.test(pane)) f.push('ReadingPane: Approve, Decline or the History link missing');
+    // V1.5.145: "Mark done" gave way to the list toolbar's four actions
+    for (const k of ['Mark read', 'Archive', 'Snooze', 'Delete']) if (!pane.includes(`icon('${k}'`)) f.push(`ReadingPane: the ${k} button is missing`);
     for (const k of ["'j'", "'k'", "'Enter'", "'e'", "'s'", "'u'", "'/'", "'?'"]) if (!view.includes('e.key === ' + k)) f.push('InboxView: key ' + k + ' missing');
     for (const p of [m, list, pane, view, rd('inbox', 'useInbox.ts')]) if (p.split('\n').length > 400) f.push('an inbox module is over 400 lines');
     if (/new Audio|AudioContext/.test(list + pane + view)) f.push('inbox: components must use sound.ts names, never their own audio');
@@ -433,7 +437,8 @@ function selfTest() {
       const src = fs.readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
       const a = src.indexOf('skipReason('), b = src.indexOf('N.SIZES'), c = src.indexOf('scripts/check.mjs'), d = src.indexOf('N.handoffLine');
       if (!(a > 0 && a < b && b < c && c < d)) f.push('ui-check.mjs: skip check, then QA sizes, then the Debugger build check, then the handoff lines');
-      if (!/N\.fresh\(found, existing\)/.test(src)) f.push('ui-check.mjs: a finding already in Handoffs must not be added again');
+      if (!/delete appEnv\.ELECTRON_RUN_AS_NODE/.test(src)) f.push('ui-check.mjs: the app must not inherit ELECTRON_RUN_AS_NODE from the nightly timer');
+      if (!/N\.fresh\(found, existing\)/.test(src))f.push('ui-check.mjs: a finding already in Handoffs must not be added again');
       if (/\bgit\b|\bcommit\b|\.push\(\s*['"]|\bdeploy\b|unlinkSync|rmSync|rmdirSync/.test(src) || /writeFileSync\((?!rep\b|path\.join\(reports, 'ui-check', 'last\.json'\))/.test(src)) f.push('ui-check.mjs: no commit, push, delete or write outside the report and handoff lines');
       if (/\.lock-|STOP-|PAUSED/.test(src)) f.push('ui-check.mjs: must never touch lock, stop or pause files');
     }
@@ -521,7 +526,7 @@ function selfTest() {
   try { // V1.5.80: a Debugging tasks / Vault check run lights only its own card; bugs are filed for the Debugger, never General tasks
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const pj = rd('ui', 'views', 'Projects.tsx'), HQ = require('./hqueue'), RS = require('./runsteps'), T = require('./tasks');
-    if (!/generalRunning/.test(pj) || !/notMine/.test(pj) || !/runCard === 'debug'/.test(pj) || /waiting > 0\)/.test(pj)) f.push('Projects: General tasks must not light up for a Debugging tasks or Vault check run (generalRunning / notMine), and no guessing by waiting count');
+    if (!/rs\.has\(QSlots\.KEYS\.general\)/.test(pj) || !/rs\.has\(QSlots\.KEYS\.debug\)/.test(pj) || !/rs\.has\(QSlots\.KEYS\.vault\)/.test(pj) || /waiting > 0\)/.test(pj)) f.push('Projects: each task card lights only for its own run slot (V1.5.136-1), and no guessing by waiting count');
     const h = (o) => ({ status: 'open', tag: 'change', needsColin: false, date: '2026-12-21', ...o });
     if (HQ.roleFor(h({ from: 'Debugger', to: 'Project Manager', text: 'V0.5.0-1 failed and was parked; hop 2/2' })) !== 'Debugger' || HQ.roleFor(h({ from: 'Builder', to: 'Project Manager', text: 'The build failed with an error in x.ts' })) !== 'Debugger') f.push('hqueue.roleFor: a failure, bug or parked item is a Debugger task, never a General task');
     if (HQ.roleFor(h({ from: 'Builder', to: 'Art Director', text: 'Sketch the new list' })) !== 'Project Manager') f.push('hqueue.roleFor: ordinary changes still go to the Project Manager');

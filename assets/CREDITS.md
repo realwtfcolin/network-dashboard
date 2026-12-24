@@ -1,5 +1,7 @@
 # Credits
 
+Part of [[Claude Home]]
+
 ## 3D brain (`anatomical-human-brain.glb`)
 
 - Title: Anatomical Human Brain

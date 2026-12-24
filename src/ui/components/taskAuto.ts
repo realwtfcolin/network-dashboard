@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { onRunExitEvent, onRunLineEvent } from '../graph/useLive';
 import gtAutoMod from '../../core/gtauto.js';
-import { queueRole, setActiveRole } from '../projects/taskRole';
+import { queueRole, QSlots } from '../projects/taskRole';
 
 export const GT_NAME = 'General tasks';
 // The run script prints one of these when the 5-hour usage rule stops it (the limit itself, MAX_FIVE, lives in the run script).
@@ -31,13 +31,18 @@ export interface GtAutoApi {
 }
 export const GtAuto = gtAutoMod as unknown as GtAutoApi;
 
-interface Snap { active: boolean; progress: string; role: string }   // role: whose loop it is ('' = General tasks)
-let st: GtState | null = null, halted = false, usageHit = '', loopRole = '';
-let snap: Snap = { active: false, progress: '', role: '' };
+// V1.5.136-1: one loop per queue, keyed by role ('' = General tasks); `runs` holds the progress text of each loop that is on.
+interface Snap { active: boolean; runs: Record<string, string> }
+interface Loop { st: GtState | null; halted: boolean; usageHit: string }
+const loops = new Map<string, Loop>();
+let snap: Snap = { active: false, runs: {} };
 const subs = new Set<() => void>();
-const publish = () => { snap = { active: !!st, progress: st ? GtAuto.progress(st) : '', role: st ? loopRole : '' }; subs.forEach((f) => f()); };
+const publish = () => {
+  snap = { active: loops.size > 0, runs: Object.fromEntries([...loops].map(([r, l]) => [r, (l.st && GtAuto.progress(l.st)) || 'starting'])) };
+  subs.forEach((f) => f());
+};
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-export const taskAutoActive = () => !!st;
+export const taskAutoActive = () => loops.size > 0;
 export const useTaskAuto = (): Snap => useSyncExternalStore(subscribe, () => snap);
 
 /** Fresh count of waiting tasks (and the per-run cap) straight from the vault. */
@@ -57,9 +62,10 @@ async function waitingNow(role = ''): Promise<{ waiting: number; max: number }> 
 /** One task run: start it, wait for its exit. Never throws. */
 async function runOne(level: string, role = ''): Promise<{ code?: number | null; error?: string }> {
   let off: () => void = () => {};
-  const exited = new Promise<{ code?: number | null }>((res) => { off = onRunExitEvent((r) => { if (String(r.project || '') === GT_NAME) res({ code: r.code }); }); });
+  const key = QSlots.keyOfRole(role);
+  const exited = new Promise<{ code?: number | null }>((res) => { off = onRunExitEvent((r) => { if (String(r.project || '') === key) res({ code: r.code }); }); });
   try {
-    const r = (await api.runStart({ project: GT_NAME, dryRun: false, level, kinds: [], ...(role ? { role } : {}), ...(role === 'Vault Librarian' ? { queue: 'vault' } : {}) })) as { ok?: boolean; error?: string } | null;
+    const r = (await api.runStart({ project: key, dryRun: false, level, kinds: [], ...(role ? { role } : {}), ...(role === 'Vault Librarian' ? { queue: 'vault' } : {}) })) as { ok?: boolean; error?: string } | null;
     if (!r || !r.ok) return { error: (r && r.error) || 'could not start' };
     return await exited;
   } catch (e) { return { error: (e as Error).message }; } finally { off(); }
@@ -69,36 +75,36 @@ export interface TaskAutoOpts { level: string; reload: () => void | Promise<void
 
 /** Start the loop. Returns when it ends. A second call while it runs does nothing. */
 export async function startTaskAuto(o: TaskAutoOpts): Promise<void> {
-  if (st) return;
-  const role = o.role || '';
+  const role = o.role || '', key = QSlots.keyOfRole(role);
+  if (loops.has(role)) return;
+  const loop: Loop = { st: null, halted: false, usageHit: '' };
+  loops.set(role, loop);
   const first = await waitingNow(role);
-  loopRole = role;
-  st = GtAuto.start(first.waiting, first.max); halted = false; usageHit = '';
-  const me = st;
+  const me = GtAuto.start(first.waiting, first.max);
+  loop.st = me;
   publish();
-  const offLine = onRunLineEvent((m) => { if (String(m.project || '') === GT_NAME && USAGE.test(String(m.line || ''))) usageHit = String(m.line).trim().slice(0, 160); });
+  const offLine = onRunLineEvent((m) => { if (String(m.project || '') === key && USAGE.test(String(m.line || ''))) loop.usageHit = String(m.line).trim().slice(0, 160); });
   try {
     for (;;) {
       const { waiting } = await waitingNow(role);
       if (!GtAuto.next(me, waiting)) break;
-      usageHit = '';
+      loop.usageHit = '';
       publish();
       if (role) { const q = await queueRole(role); if (!q.ok) { me.halt = q.error || 'could not queue the next task'; break; } }
-      if (role) setActiveRole(role);   // each run's exit clears it; set again so only this card reads Running
       const res = await runOne(o.level, role);
       await o.reload();
-      GtAuto.after(me, { ...res, stopped: halted, usage: !!usageHit, usageText: usageHit });
+      GtAuto.after(me, { ...res, stopped: loop.halted, usage: !!loop.usageHit, usageText: loop.usageHit });
     }
     const left = (await waitingNow(role)).waiting, cap = GtAuto.capLine(me, left);
     if (cap) me.halt = cap;
     try { const w = (await api.autoAllSummary(GtAuto.summaryState(me))) as { ok?: boolean; error?: string } | null; if (!w || !w.ok) o.toast(`Owner Inbox summary not written: ${(w && w.error) || 'unknown error'}`); }
     catch (e) { o.toast(`Owner Inbox summary not written: ${(e as Error).message}`); }
     o.toast(`Auto run (${role === 'Debugger' ? 'Debugging tasks' : 'General tasks'}): ${GtAuto.endLine(me)}${me.halt ? `: ${me.halt}` : ''}`);
-  } finally { offLine(); st = null; publish(); void o.reload(); }
+  } finally { offLine(); loops.delete(role); publish(); void o.reload(); }
 }
 
-/** Turn it off: no new task starts, the one in progress finishes (the caller sends the graceful run stop). */
-export function haltTaskAuto() { if (st) halted = true; }
+/** Turn one queue's loop off: no new task starts, the one in progress finishes (the caller sends the graceful run stop). */
+export function haltTaskAuto(role = '') { const l = loops.get(role); if (l) l.halted = true; }
 
 export function selfTest(): string[] {
   const f: string[] = [];

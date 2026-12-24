@@ -172,7 +172,8 @@ export function InboxView() {
       </div>
       <div className="ib-split" aria-label="Resize the reading pane" {...split.grip}><i /></div>
       <div className="ib-side glass">
-        <ReadingPane row={open} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])} />
+        <ReadingPane row={open} folder={folder} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])}
+          onRead={markRead} onArchive={archiveKeys} onSnooze={snooze} onDelete={deleteKeys} onRestore={restoreKeys} onPurge={(keys) => setAsk({ kind: 'purge', keys })} />
       </div>
       {help && (
         <div className="ib-help glass" role="dialog" aria-label="Keyboard keys" onClick={() => setHelp(false)}>

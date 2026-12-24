@@ -51,8 +51,12 @@
 
 /* gauges */
 .ov-gauges { display: flex; flex-direction: column; gap: 12px; }
-.ov-gauge { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; overflow: hidden; }
-.ov-gwrap { position: relative; height: min(94px, calc(100% - 24px)); aspect-ratio: 1; }
+.ov-gauge { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; overflow: hidden; font: inherit; color: inherit; cursor: pointer; transition: border-color .2s, background-color .2s; }
+.ov-gauge:hover { background: var(--glass2); }
+.ov-gauge[aria-pressed="true"] { border-color: var(--working); }
+.ov-gsel { font-size: 10.5px; color: var(--working); white-space: nowrap; visibility: hidden; }
+.ov-gauge[aria-pressed="true"] .ov-gsel { visibility: visible; }
+.ov-gwrap { position: relative; height: min(94px, calc(100% - 40px)); aspect-ratio: 1; }
 .ov-gwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .ov-track { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 7; }
 .ov-arc { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 1.2s var(--ease-out), stroke-dashoffset 1.2s var(--ease-out); }
@@ -78,6 +82,16 @@
 .ov-tkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ov-tkbox { border: var(--bw) solid; border-radius: 8px; padding: 1px 7px; color: var(--text); }
 .ov-legend { position: fixed; z-index: 50; }
+.ov-h2 .ov-legbtn { font-weight: 400; }
+/* V1.5.131-1: latest runs timeline */
+.ov-tl { list-style: none; margin: 6px 0 0; padding: 0; }
+.ov-tl li { position: relative; display: grid; grid-template-columns: 8px 92px minmax(0, 1fr) minmax(0, auto) minmax(30px, 1fr) 44px; align-items: center; column-gap: 8px; padding: 2px 0; white-space: nowrap; }
+.ov-tl li:not(:last-child)::before { content: ''; position: absolute; left: 3.5px; top: 50%; height: 100%; width: 1px; background: var(--line); }
+.ov-tl-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; }
+.ov-tl-name, .ov-tl-ran { overflow: hidden; text-overflow: ellipsis; }
+.ov-tl-track { height: 4px; }
+.ov-tl-track span { display: block; height: 100%; border-radius: 2px; }
+.ov-tl b { text-align: right; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .ov-stats { display: flex; align-items: flex-end; gap: 22px; margin: 6px 0 4px; flex: none; }
 .ov-stat { font-size: 12px; color: var(--faint); }
 .ov-stat b { display: block; font-size: 17px; font-weight: 600; color: var(--text); letter-spacing: -.3px; margin-top: 1px; }

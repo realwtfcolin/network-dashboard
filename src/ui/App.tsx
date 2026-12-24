@@ -30,6 +30,9 @@ import { useLive } from './graph/useLive';
 import { registerNav, takeSavedView } from './nav';
 import { attentionOf, badgeText, useSeen } from './projects/attention';
 import type { PProject } from './projects/model';
+import { RunRing } from './projects/RunRing';
+import { runLabel, useRunColor } from './projects/runColor';
+import { useRestartNeeded } from './appbuild';
 
 type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Inbox' | 'Admin' | 'Setup';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
@@ -44,11 +47,14 @@ const ICON = { size: 21, strokeWidth: 1.7 };
 
 /** V1.5.23: a small count on a sidebar button (hidden at 0), with its words in the tooltip and the aria-label. */
 interface Badge { n: number; note: string; error?: boolean }
-function NavButton({ on, tip, onClick, badge, children }: { on: boolean; tip: string; onClick: () => void; badge?: Badge; children: ReactNode }) {
+/** V1.5.137-1: what a button's running border shows (undefined: this button never has one). */
+interface Busy { on: boolean; auto: boolean; color: string; note: string; still: boolean }
+function NavButton({ on, tip, onClick, badge, busy, children }: { on: boolean; tip: string; onClick: () => void; badge?: Badge; busy?: Busy; children: ReactNode }) {
   const n = badge ? badge.n : 0;
-  const full = n > 0 && badge ? `${tip}: ${badge.note}` : tip;
+  const full = (n > 0 && badge ? `${tip}: ${badge.note}` : tip) + (busy?.on ? ` · ${busy.note}` : '');
   return (
     <button type="button" data-qa="safe" className={`nav-btn ${on ? 'on' : ''}`} data-tip={full} aria-label={full} aria-pressed={on} onClick={onClick}>
+      {busy && <span className={`nav-live${busy.on ? ' on' : ''}${busy.still ? ' still' : ''}`} style={{ '--rc': busy.color } as CSSProperties} aria-hidden="true"><RunRing on={busy.on} auto={busy.auto} /></span>}
       {on && <motion.span layoutId="nav-on" className="nav-on" transition={springs.slide} />}
       {on && <motion.span layoutId="nav-bar" className="nav-bar" transition={springs.slide} />}
       <span className="relative z-[1]">{children}</span>
@@ -94,6 +100,10 @@ export default function App() {
   useEffect(() => { registerNav((v) => setView(v as View), () => viewNow.current); return () => registerNav(null); }, []);
   // V1.5.23: sidebar dots from the existing live data: reports that need you (not opened yet) and Owner Inbox decisions.
   const { data } = useLive({});
+  const rc = useRunColor(data);
+  const restart = useRestartNeeded();   // V1.5.138-1
+  const busy: Busy = { on: rc.running.length > 0, auto: rc.auto, color: rc.color.base, still: reduce,
+    note: `${rc.auto ? 'Auto run' : 'Running'}: ${rc.running.map(runLabel).join(', ')}` };
   const seen = useSeen();
   const att = useMemo(() => attentionOf(data ? (data.projects as PProject[]) : [], seen), [data, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
   const inbox = useInbox().counts;   // V1.5.34: the Inbox badge is its unread count (error color when an unread one blocks work)
@@ -108,7 +118,7 @@ export default function App() {
       <nav className="nav glass" aria-label="Main">
         <div className="logo">ND</div>
         {MAIN.map(({ view: v, Icon }) => (
-          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
+          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} busy={v === 'Projects' || v === 'Graph' || v === 'Roles & Skills' ? busy : undefined} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
         <div className="flex-1" />
         <NavButton on={reduce} tip={reduce ? 'Reduce motion: on' : 'Reduce motion: off'} onClick={() => setReduce(!reduce)}>
@@ -132,6 +142,12 @@ export default function App() {
           {isRemote && <div style={NO_DRAG} className="flex items-center gap-2"><ConnectionChip /><BeepToggle /><SignOutButton /></div>}
         </header>
         <ConnectionBanner />
+        {restart && (
+          <div role="alert" className="glass" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', border: '1px solid var(--warn, #FFB020)' }}>
+            <b>Restart to update</b><span style={{ flex: 1 }}>The dashboard's own code changed since it opened. Until a restart, what you see may be wrong (running cards included).</span>
+            <button type="button" className="refresh-restart" onClick={() => { void api.restartApp(); }}>Restart to update</button>
+          </div>
+        )}
 
         <div className="relative min-h-0 flex-1">
           <SelectionProvider>

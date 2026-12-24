@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Globe, Maximize2, Network } from 'lucide-react';
 import type { BrainRole, BrainSkill } from '../api';
+import { Avatars } from '../core';
 import { Segmented } from '../components/Segmented';
 import { BrainEngine, type Mode, type RingInfo, type ThinkStep } from './engine';
 import { readStyle, saveStyle, type BrainStyle } from './brainStyle';
@@ -22,14 +23,23 @@ interface Props {
   ringColors: string[];
 }
 
+// V1.5.133: the Assistant's own avatar, as on its centre node; the plain orange dot stays if it cannot be drawn.
+function AssistantIcon() {
+  const el = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    try { if (Avatars && el.current) { el.current.replaceChildren(Avatars.get('assistant', 16)); el.current.className = 'av'; } } catch { /* keep the dot */ }
+  }, []);
+  return <span className="o" ref={el} />;
+}
+
 function legendRows(mode: Mode, ringBg: string): [ReactNode, string][] {
   return mode === 'internal'
-    ? [[<span className="o" />, 'Orange: the Assistant. The project colour marks what the run is using'],
+    ? [[<AssistantIcon />,'Orange: the Assistant. The project colour marks what the run is using'],
        [<span className="ps" />, 'Pulse (only during a run): Assistant, role, skill of the current step'],
        [<span className="sb1" />, 'Large glowing orb: a role (a region of the brain)'],
        [<span className="rg" style={{ background: ringBg }} />, "Ring on a role: its share of this week's usage (est.), colored by project"],
        [<span className="sb2" />, 'Small glowing orb: a skill that role uses']]
-    : [[<span className="o" />, 'Orange: the Assistant. The project colour marks the plugin skill in use'],
+    : [[<AssistantIcon />,'Orange: the Assistant. The project colour marks the plugin skill in use'],
        [<span className="ps" />, 'Pulse (only during a run): Assistant, plugin, skill of the current step'],
        [<span className="bx" />, 'Slab: a plugin package (6 per rack, new racks appear as you add more)'],
        [<span className="blk" />, 'Block on a slab: a skill from that plugin'],

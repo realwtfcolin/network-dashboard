@@ -7,6 +7,7 @@ import { api, type UsageOverview } from '../api';
 import { categoryColor } from '../usage/categories';
 import type { LiveStep, VaultData } from '../graph/model';
 import { useLive } from '../graph/useLive';
+import { useRunState } from '../projects/runState';
 import { useUsageCtx } from '../usage/UsageProvider';
 import { UsageStatus } from '../usage/UsageStatus';
 import { buildView, fmtDur, OTHER, roundBars, visible, type StackPoint } from '../usage/model';
@@ -26,6 +27,7 @@ import { TokenCard } from '../usage/TokenCard';
 import '../usage/usage.css';
 
 const OTHER_COLOR = '#B8BEC9';
+const RANGE_KEY = 'nd.usageRange';
 const EMPTY: UsageOverview = { ok: true, points: [], live: null, resets: { five: null, week: null }, roundProject: {}, projects: [] };
 const colorOf = (n: string) => (n === OTHER || n === UNCLEAR ? OTHER_COLOR : categoryColor(n));
 
@@ -58,11 +60,14 @@ export function Overview() {
   const step = useStepText(live.data, steps);
   const { res, error, now } = useUsageCtx();
   const minute = Math.floor(now / 60e3);
-  const running = live.data ? live.data.projects.filter((p) => p.running && !p.general) : [];
+  const rs = useRunState(live.data);   // V1.5.138-1
+  const running = live.data ? live.data.projects.filter((p) => !p.general && rs.has(p.name)) : [];
   const liveProject = running.length === 1 ? running[0].name : null;
   // Recomputed when data changes and once a minute (window rollover); countdowns use `now` directly.
   const view = useMemo(() => buildView(res || EMPTY, Date.now(), liveProject), [res, minute, liveProject]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [rangeKey, setRangeKey] = useState<RangeKey>('five');
+  // V1.5.134: the gauges pick what the graph shows; the choice is remembered.
+  const [rangeKey, setRangeKey] = useState<RangeKey>(() => { try { return localStorage.getItem(RANGE_KEY) === 'week' ? 'week' : 'five'; } catch { return 'five'; } });
+  const pickRange = (k: RangeKey) => { setRangeKey(k); try { localStorage.setItem(RANGE_KEY, k); } catch { /* not remembered */ } };
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const toggle = (n: string) => setHidden((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x; });
 
@@ -100,10 +105,10 @@ export function Overview() {
       <UsageStatus res={res} error={error} now={now} est={!!view.last && view.last.est && !view.last.live} />
       <div className="ov-usage">
         <div className="ov-gauges">
-          <Gauge name="5-hour" value={hasReading ? visible(f.current, hidden) : null} arcs={arcsOf(f.current, view.names, hidden)} resetIn={fiveIn} reduce={reduce} />
-          <Gauge name="Weekly" value={hasReading ? visible(w.current, hidden) : null} arcs={arcsOf(w.current, view.names, hidden)} resetIn={weekIn} reduce={reduce} />
+          <Gauge name="5-hour" value={hasReading ? visible(f.current, hidden) : null} arcs={arcsOf(f.current, view.names, hidden)} resetIn={fiveIn} reduce={reduce} selected={rangeKey === 'five'} onSelect={() => pickRange('five')} />
+          <Gauge name="Weekly" value={hasReading ? visible(w.current, hidden) : null} arcs={arcsOf(w.current, view.names, hidden)} resetIn={weekIn} reduce={reduce} selected={rangeKey === 'week'} onSelect={() => pickRange('week')} />
         </div>
-        <LiveChart r={rangeKey === 'five' ? f : w} rangeKey={rangeKey} onRange={setRangeKey} names={view.names} colorOf={colorOf}
+        <LiveChart r={rangeKey === 'five' ? f : w} rangeKey={rangeKey} names={view.names} colorOf={colorOf}
           hidden={hidden} onToggle={toggle} now={now} last={view.last} reduce={reduce} />
         <div className="ov-right">
           <RoundBars rounds={view.rounds}colorOf={colorOf} reduce={reduce} />

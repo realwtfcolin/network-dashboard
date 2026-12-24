@@ -37,4 +37,5 @@ body.reduce .rf-dot { animation: none !important; }
   .br-run { position: static; pointer-events: auto; }
   .br-run .g-dockstack { display: flex; }
   .br-run .g-dock, .br-run .run-meter { position: static; transform: none; width: 100%; }
+  .br-run .g-dock { position: relative; left: auto; right: auto; bottom: auto; }   /* holds the running ring */
 }

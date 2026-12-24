@@ -260,7 +260,7 @@ export class BrainEngine {
       cx.lineCap = 'butt';
     }
     if (n.type === 'role' || n.type === 'core') {
-      const ic = n.type === 'role' ? roleImg(n.name) : null, isz = r * 1.5;
+      const ic = roleImg(n.type === 'role' ? n.name : 'assistant'), isz = r * 1.5;   // V1.5.133: the centre has the Assistant's icon
       if (ic) { cx.drawImage(ic, x - isz / 2, y - isz / 2, isz, isz); cx.textAlign = 'center'; }
       else { cx.fillStyle = '#fff'; cx.font = `600 ${Math.max(9, r * 0.7)}px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(n.m || '', x, y + 1); }
       cx.font = `12px ${FONT}`; cx.fillStyle = 'rgba(232,234,240,.92)'; cx.textBaseline = 'top'; cx.fillText(n.name, x, y + r + (n.type === 'role' ? 10 : 6));

@@ -38,6 +38,9 @@ function register(getWin, getVault) {
     if (!cur) { fs.writeFileSync(f, header().replace(/\n*$/, '\n') + add, 'utf8'); return; }
     fs.appendFileSync(f, (cur.endsWith('\n') ? '' : '\n') + add, 'utf8');
   };
+  // [text, project] of the vault's Run Log ('') and each project's.
+  const runLogs = (v) => [[read(path.join(paths(getVault()).BRAIN, 'notes', 'History', 'Run Log.md')), ''],
+    ...(v.projects || []).filter((p) => !p.general && p.dir).map((p) => [read(path.join(p.dir, 'notes', 'History', 'Run Log.md')), p.name])];
   const points = () => loadVault(getVault()).usagePoints || [];
   const latest = (pts) => pts.length ? pts[pts.length - 1] : null;
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
@@ -100,7 +103,9 @@ function register(getWin, getVault) {
       projects: (v.projects || []).filter((p) => !p.general).map((p) => ({ name: p.name, dir: p.dir })),
       generalDir: paths(getVault()).BRAIN,
     });
-    return { ok: true, days: r.days, sessions: r.sessions, projects: r.projects, total: r.total };
+    const runs = runLogs(v).flatMap(([t, n]) => A.runsFrom(t, n));
+    const sessions = r.sessions.map((s) => ({ ...s, ran: A.ranFor(s, runs) }));   // V1.5.131-1
+    return { ok: true, days: r.days, sessions, projects: r.projects, total: r.total };
   }));
   // V1.3.2-2: read-only data for the new UI's Overview usage row. Log points (real and est.), the newest status-line
   // reading from notes/usage-live.json (any age; the renderer labels stale readings), the saved resets, and which
@@ -109,8 +114,7 @@ function register(getWin, getVault) {
     const v = loadVault(getVault());
     const raw = (v.usagePoints || []).map((p) => ({ t: p.t, est: !!p.est, five: p.fiveHour, weekly: p.weekly, label: p.label || '', project: p.project || '' }));
     // Lines with no project are named from the run logs (core/usageattrib.js).
-    const logs = [[read(path.join(paths(getVault()).BRAIN, 'notes', 'History', 'Run Log.md')), ''],
-      ...(v.projects || []).filter((p) => !p.general && p.dir).map((p) => [read(path.join(p.dir, 'notes', 'History', 'Run Log.md')), p.name])];
+    const logs = runLogs(v);
     const runs = logs.flatMap(([t, n]) => A.runsFrom(t, n));
     const pts = A.nameProjects(raw, runs);
     // V1.5.40: the reading plus its state (live, stale, none, error) and when it was written.

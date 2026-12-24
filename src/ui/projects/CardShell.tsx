@@ -26,7 +26,7 @@ export function CardShell({ title, status, statusKind = 'idle', rows, children, 
   const folded = useFolded(title);
   const u = useContext(CardUsage)?.get(title);
   const tip = u ? usageTip(u) : usageNote;
-  const auto = useTaskAuto().active;
+  const auto = !!useTaskAuto().runs[title === 'Debugging tasks' ? 'Debugger' : title === 'Vault check' ? 'Vault Librarian' : ''];   // V1.5.136-1: this card's own loop
   return (
     <div className={`glass pcard pcard-aux${running ? ' is-working' : ''}${selected ? ' sel' : ''}${folded ? ' folded' : ''}${reduce ? ' still' : ''}`} style={style}
       {...(clickable ? { role: 'button', tabIndex: 0, 'aria-pressed': selected, title: pick || `Pick ${title} as the run dock's target`,

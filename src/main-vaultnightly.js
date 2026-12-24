@@ -10,12 +10,12 @@ const Nightly = require('./core/nightly');
 const { paths } = require('./core/vault');
 const vaultstore = require('./services/vaultstore');
 
-const EVERY_MS = 30000, GT = 'General tasks';
+const EVERY_MS = 30000, GT = 'General tasks vault';   // V1.5.136-1: the Vault check's own run slot
 let ctx = null;
 
 const lane = () => {
   const v = vaultstore.loadVault(ctx.getVault()), gt = (v.projects || []).find((p) => p.general) || {};
-  return { v, gt, busy: runner.busy(GT) || !!gt.running };
+  return { v, gt, busy: runner.busy(GT) || !!gt.slots?.vault };
 };
 function five() {   // the latest 5-hour reading, only while its window has not reset
   try {
@@ -37,7 +37,7 @@ function tick() {
     if (!ctx || !ctx.getVault()) return;
     const set = ctx.store.read() || {}, st = set.vaultAuto || {}, { v, gt, busy } = lane();
     if (st.manual && !busy) { save({ manual: false }); start(); return; }
-    const running = busy || (v.projects || []).some((p) => p.running);
+    const running = busy || (v.projects || []).some((p) => !p.general && p.running);
     const r = VC.autoStep({ now: Date.now(), settings: set.nightly, st, running, paused: !!gt.paused, five: five() });
     if (JSON.stringify(r.st) !== JSON.stringify(st)) save(r.st);
     if (!r.run) return;

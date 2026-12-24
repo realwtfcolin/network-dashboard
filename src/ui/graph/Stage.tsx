@@ -6,6 +6,7 @@ import { Density, Physics, Tidy, type GraphArea, type Sim } from '../core';
 import type { ProjectColor } from '../tokens';
 import { GraphNode } from './GraphNode';
 import { taskNodeId, type GEdge, type GNode, type LiveStep } from './model';
+import type { RunState } from '../projects/runState';
 
 interface StageProps {
   nodes: GNode[];
@@ -13,6 +14,7 @@ interface StageProps {
   areas: GraphArea[];   // V1.5.69: the labelled Tasks and Projects backdrops
   shape: string;
   steps: LiveStep[];
+  runs: RunState;   // V1.5.138-1: the shared running state
   colorFor: (project: string) => ProjectColor;
   focus: string | null;
   selected: string | null;
@@ -54,7 +56,7 @@ export function Stage(p: StageProps) {
     const lit = new Map<string, string>(), tmp: { key: string; from: string; to: string; color: string }[] = [];
     const work = new Map<string, ProjectColor>(), ripple = new Map<string, string>(), pulses: Pulse[] = [];
     const ids = new Set(p.nodes.map((n) => n.id));
-    for (const n of p.nodes) if (n.project && n.project.running && !n.neutral) work.set(n.id, n.color);
+    for (const n of p.nodes) if (p.runs.node(n) && !n.neutral) work.set(n.id, n.color);   // V1.5.138-1
     for (const st of p.steps) {
       if (!ids.has(st.from) || !ids.has(st.to)) continue;
       const c = p.colorFor(st.project);
@@ -62,7 +64,7 @@ export function Stage(p: StageProps) {
       if (e) lit.set(e.id, c.base); else tmp.push({ key: 'tmp:' + st.project, from: st.from, to: st.to, color: c.base });
       work.set(st.to, c);
       // V1.5.69-3: a General-tasks-lane step lights ONLY its own task node (General tasks, Vault check or Debugging tasks), never the others
-      const tid = st.project === 'General tasks' ? taskNodeId(st.round, st.text) : null;
+      const tid = /^General tasks( debug| vault)?$/.test(st.project) ? taskNodeId(st.round, st.text) : null;
       const pn = tid ? p.nodes.find((n) => n.id === tid) : p.nodes.find((n) => n.project && n.project.name === st.project);
       if (pn) work.set(pn.id, c);
       if (tid) { const ae = edgeAt.get(pairKey('Assistant', tid)); if (ae) lit.set(ae.id, c.base); }
@@ -71,7 +73,7 @@ export function Stage(p: StageProps) {
       for (let j = 0; j < dn.count; j++) pulses.push({ key: `${st.project}:${j}`, from: st.from, to: st.to, ph: j / dn.count, ms: PULSE_MS / dn.speed, color: c.base });
     }
     return { lit, tmp, work, ripple, pulses };
-  }, [p.edges, p.nodes, p.steps, p.colorFor]);
+  }, [p.edges, p.nodes, p.steps, p.colorFor, p.runs.running.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const liveRef = useRef(live); liveRef.current = live;
 
   // Focus: the chosen project, Colin, the Assistant and the roles on that project's steps stay bright.

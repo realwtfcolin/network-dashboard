@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { onVaultChange } from '../graph/useLive';
 import { TokenLegend } from './TokenLegend';
+import { TokenRuns } from './TokenRuns';
 import { OTHER } from './model';
 
 interface Bucket { input: number; output: number; cacheRead: number; cacheWrite: number; total: number; requests: number }
-interface Session extends Bucket { id: string; project: string; start: number; end: number }
+interface Session extends Bucket { id: string; project: string; start: number; end: number; ran?: string }
 interface Day extends Bucket { byProject?: Record<string, number> }
 interface Tokens { ok: true; days: Record<string, Day>; sessions: Session[]; projects: Record<string, Bucket> }
 // V1.5.110-1: General tasks work is tied to no project: one neutral segment.
@@ -38,7 +39,7 @@ export function TokenCard({ colorOf }: { colorOf: (project: string) => string })
   const legend = [...new Set([...days.flatMap((d) => segs(d.b).map((s) => s.name)), ...projects.map(([n]) => seg(n)), ...recent.map((s) => seg(s.project))])];
   return (
     <div className="glass ov-card">
-      <h2 className="ov-h2">Tokens used<span className="ov-va" title={today ? tip(today) : ''}>{today ? `Today ${fmt(today.total)}` : 'Today 0'}</span></h2>
+      <h2 className="ov-h2">Tokens used{legend.length > 0 && <TokenLegend names={legend} colorOf={colorOf} />}<span className="ov-va" title={today ? tip(today) : ''}>{today ? `Today ${fmt(today.total)}` : 'Today 0'}</span></h2>
       <div className="ov-bars" style={{ minHeight: 40 }}>
         {days.map((d) => (
           <div key={d.k} className="ov-bar" title={d.b ? `${d.k}: ${d.b.total.toLocaleString()} tokens · ${tip(d.b)}` : `${d.k}: no tokens`}>
@@ -53,8 +54,7 @@ export function TokenCard({ colorOf }: { colorOf: (project: string) => string })
       {legend.length > 0 && (
         <div className="ov-tkx">
           {projects.length > 0 && <p className="ov-tkrow">{projects.map(([n, b]) => <span key={n} className="ov-tkbox" title={`${n}: ${tip(b)}`} style={{ borderColor: colorOf(seg(n)) }}><b>{fmt(b.total)}</b></span>)}</p>}
-          {recent.length > 0 && <p className="ov-tkrow">Latest runs: {recent.map((s) => <span key={s.id} className="ov-tkbox" title={`${s.project}: ${tip(s)}`} style={{ borderColor: colorOf(seg(s.project)) }}>{fmt(s.total)}</span>)}</p>}
-          <p><TokenLegend names={legend}colorOf={colorOf} /></p>
+          {recent.length > 0 && <TokenRuns runs={recent} colorOf={(s) => colorOf(seg(s.project))} fmt={fmt} tip={(s) => tip(s as Session)} />}
         </div>
       )}
     </div>

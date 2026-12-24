@@ -1,12 +1,13 @@
 // V1.5.57-4: the Graph status box (replaces the Right now panel): round + state badge, Step N of M with a segmented bar
 // (V1.5.35 stage model), Now (item, role in its node colour, skill), Next, Needs you, and a muted time/model/effort row.
 // Idle: the next queued round and a Run button that follows runRule() and runs through the run dock's own path.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useRunColor } from '../projects/runColor';
+import { useRunState } from '../projects/runState';
 import { CircleCheck, Hand, Loader, Moon, Pause, XCircle, type LucideIcon } from 'lucide-react';
 import { api } from '../api';
 import { Bolts } from '../components/Bolts';
 import { HoldRun } from '../components/HoldRun';
-import { useTaskAuto } from '../components/taskAuto';
 import { RunRing } from '../projects/RunRing';
 import { queuedCount, runRule } from '../components/runRule';
 import { isFanoutProject } from '../fanout/look';
@@ -38,11 +39,13 @@ export function StatusBox({ needs, data, steps, feed, nodes, colorFor, reduce }:
   const last = useRef(new Map<string, NonNullable<ReturnType<typeof act.progress.get>>>());
   for (const [k, v] of act.progress) if (!v.approx) last.current.set(k, v);
   const lastFeed = feed[0]?.project || '';
-  const name = step?.project || act.running[0] || lastFeed;
+  const rs = useRunState(data);   // V1.5.138-1
+  const first = rs.running[0] || '';
+  const name = step?.project || first || act.running[0] || lastFeed;
   const prog = (name && (act.progress.get(name) || last.current.get(name))) || null;
   const marks = useMarks();
   const clearedAt = useMemo(() => Math.max(0, ...[...marks.values()].filter((m) => name && m.key.startsWith(`${name}|`)).map((m) => m.at)), [marks, name]);
-  const b = useMemo(() => statusOf({ data, step, prog, feed, needs, clearedAt }), [data, step, prog, feed, needs, clearedAt]);
+  const b = useMemo(() => statusOf({ data, step, prog, feed, needs, clearedAt, running: first }), [data, step, prog, feed, needs, clearedAt, first]);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {   // the running clock only (display), no data polling
     if (b.state !== 'running' && b.state !== 'waiting') return;
@@ -67,16 +70,16 @@ export function StatusBox({ needs, data, steps, feed, nodes, colorFor, reduce }:
   };
 
   // V1.5.120: the running border of the Projects cards (RunRing), also while a live run waits on Colin.
-  const taskAuto = useTaskAuto().active;
-  const running = b.state === 'running' || (b.state === 'waiting' && act.running.includes(b.project));
-  const auto = data?.projects.find((p) => p.name === b.project)?.general ? taskAuto : !!data?.autoRuns?.includes(b.project);
+  const running = b.state === 'running' || rs.has(b.project);
+  const auto = rs.auto(b.project);
+  const runColor = useRunColor(data).color.base;   // V1.5.137-2
   const { word, Icon } = BADGE[b.state];
   const proj = b.project ? colorFor(b.project).base : 'var(--p-cyan)';
   const rc = b.now ? roleColor(nodes, b.now.role, proj) : proj;
   const full = `${b.round}${b.title ? ': ' + b.title : ''}`;
   const many = b.total > 40;
   return (
-    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}${running ? ' is-running' : ''}${reduce ? ' still' : ''}`} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}${running ? ' is-running' : ''}${reduce ? ' still' : ''}${running && auto ? ' sb-auto' : ''}`} style={{ '--rc': runColor } as CSSProperties} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <div className="sb-body">
       <div className="sb-hdr">
         {b.state === 'idle' || !(b.round || b.project)

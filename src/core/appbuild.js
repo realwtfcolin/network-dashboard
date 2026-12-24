@@ -14,7 +14,7 @@ function mainSignature(root) {
   let n = 0, newest = 0;
   const visit = (dir, re) => { try { for (const f of fs.readdirSync(dir)) if (re.test(f)) { const st = fs.statSync(path.join(dir, f)); if (st.isFile()) { n++; if (st.mtimeMs > newest) newest = st.mtimeMs; } } } catch { /* folder missing */ } };
   visit(root, /^(main|preload)\.js$/);
-  for (const d of ['src', path.join('src', 'core'), path.join('src', 'services'), path.join('src', 'ipc')]) visit(path.join(root, d), /\.js$/);
+  for (const d of ['src', path.join('src', 'core'), path.join('src', 'services'), path.join('src', 'ipc'), path.join('src', 'providers')]) visit(path.join(root, d), /\.js$/);
   return `${n}:${Math.round(newest)}`;
 }
 

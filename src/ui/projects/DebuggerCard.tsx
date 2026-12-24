@@ -12,7 +12,7 @@ import { DEBUGGER_COLOR } from '../tokens';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { useBlockers } from '../blockers/useBlockers';
-import { GT, DEBUG_ROLE, setActiveRole } from './taskRole';
+import { GT, DEBUG_ROLE, QSlots } from './taskRole';
 import type { RoleInfo } from './VaultCheckLine';
 import { StatusIcon } from '../overview/StatusIcon';
 import { TaskQueue } from './TaskQueue';
@@ -67,8 +67,7 @@ export function DebuggerCard({ tick, toast, index, reduce, running, selected, on
     try {
       const q = (await api.debugCardStart(r.id)) as { ok?: boolean; error?: string } | null;
       if (!q || !q.ok) { toast((q && q.error) || 'Could not queue it'); return; }
-      setActiveRole(DEBUG_ROLE);
-      const s = (await api.runStart({ project: GT, dryRun: false, level: 'auto', kinds: [], role: DEBUG_ROLE })) as { ok?: boolean; error?: string } | null;
+      const s = (await api.runStart({ project: QSlots.KEYS.debug, dryRun: false, level: 'auto', kinds: [], role: DEBUG_ROLE })) as { ok?: boolean; error?: string } | null;
       toast(s && s.ok ? 'Debugger started' : (s && s.error) || 'Queued; it could not start yet');
     } catch (e) { toast((e as Error).message); } finally { setBusy(''); void load(); }
   };
