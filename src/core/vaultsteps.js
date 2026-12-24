@@ -49,7 +49,9 @@ function read(vault) {
   let j = null;
   try { j = JSON.parse(fs.readFileSync(fileOf(vault), 'utf8')); } catch { /* no run recorded yet */ }
   const had = (j && Array.isArray(j.steps) ? j.steps : []);
-  return { date: (j && j.date) || '', steps: STEPS.map((s) => { const x = had.find((y) => y && y.id === s.id) || {}; return { ...s, state: x.state === 'passed' || x.state === 'failed' ? x.state : 'not run', why: String(x.why || '') }; }) };
+  let at = Number(j && j.at) || 0;   // V1.5.155: when the run was recorded; older records have only the file's own time
+  if (j && !at) { try { at = Math.round(fs.statSync(fileOf(vault)).mtimeMs); } catch { /* gone again */ } }
+  return { at, date: (j && j.date) || '', steps:STEPS.map((s) => { const x = had.find((y) => y && y.id === s.id) || {}; return { ...s, state: x.state === 'passed' || x.state === 'failed' ? x.state : 'not run', why: String(x.why || '') }; }) };
 }
 /** Called by run-task.mjs after a Vault check run. */
 function record(vault, task, reply) {
@@ -57,7 +59,7 @@ function record(vault, task, reply) {
   if (!date) return false;
   const steps = parse(reply), file = fileOf(vault);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ date, steps }, null, 2) + '\n');
+  fs.writeFileSync(file, JSON.stringify({ date, at: Date.now(), steps }, null, 2) + '\n');
   rewrite(path.join(vault, 'Claude', 'Agents', 'Handoffs.md'), (raw) => { const out = applyHandoffs(raw, steps, date); return out === raw ? null : out; });
   return true;
 }

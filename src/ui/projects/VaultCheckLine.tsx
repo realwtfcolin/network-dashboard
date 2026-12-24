@@ -6,7 +6,7 @@ import { api } from '../api';
 import { CardShell } from './CardShell';
 import { VAULT_COLOR } from '../tokens';
 import { onQueueChange } from './queueLive';
-import { Check, Minus, X } from 'lucide-react';
+import { Check, ChevronDown, Clock, Minus, X } from 'lucide-react';
 import { Modal } from '../components/Modal';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { useBlockers } from '../blockers/useBlockers';
@@ -17,10 +17,23 @@ function NextRun({ text, startMin, title, onSave }: { text: string; startMin: nu
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="pcard-time" title={`${title}. Click to change the time.`} onClick={(e) => { e.stopPropagation(); setOpen(true); }} onKeyDown={(e) => e.stopPropagation()}>{text}</button>
+      <button type="button" className="pcard-time" title={`${title}. Click to change the time.`} aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setOpen(true); }} onKeyDown={(e) => e.stopPropagation()}>
+        <Clock size={14} aria-hidden="true" />{text}<ChevronDown size={14} aria-hidden="true" />
+      </button>
       <TimePicker open={open} startMin={startMin} onSave={onSave} onClose={() => setOpen(false)} />
     </>
   );
+}
+
+/** V1.5.155: how long ago the recorded check ran; redraws while the app is open. */
+function LastCheck({ at }: { at: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  if (!at) return <>never</>;
+  const m = Math.floor((now - at) / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const say = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  const text = m < 1 ? 'just now' : h < 1 ? say(m, 'minute') : d < 1 ? say(h, 'hour') : say(d, 'day');
+  return <span title={new Date(at).toLocaleString()}>{text}</span>;
 }
 
 interface Step { id: string; title: string; state: 'passed' | 'failed' | 'not run'; why: string }
@@ -55,7 +68,7 @@ function RecentChecks({ date, steps }: { date: string; steps: Step[] }) {
   );
 }
 
-interface View { skip?: string;checks?: { date: string; steps: Step[] }; startMin: number; ok?: boolean; qa?: string; on: boolean; head: string; last: string; next: string; runDisabled: boolean; runTitle: string }
+interface View { skip?: string;checks?: { at: number; date: string; steps: Step[] };startMin: number; ok?: boolean; qa?: string; on: boolean; head: string; last: string; next: string; runDisabled: boolean; runTitle: string }
 export interface RoleInfo { canRun: boolean; why: string; waiting?: number }
 
 /** `tick` changes whenever the vault data reloads, so the card follows the schedule live. `running` = this check is the run going now. */
@@ -77,7 +90,8 @@ export function VaultCheckLine({ tick, index, reduce, running, selected, onSelec
       pick="Pick the Vault check as the run dock's target"
       rows={[
         { label: 'Next run', value: <NextRun text={v.next.replace(/^Next: /, '')} startMin={v.startMin} title={v.head} onSave={(m) => { void save(m); }} /> },
-        ...(v.skip ? [{ label: 'Last night', value: v.skip, title: v.skip }] : []),
+        { label: 'Last check', value: <LastCheck at={v.checks?.at || 0} /> },
+        ...(v.skip ?[{ label: 'Last night', value: v.skip, title: v.skip }] : []),
         ...(v.qa ? [{ label: 'App check', value: v.qa, title: 'The nightly app check (QA Reviewer, then Debugger): ' + v.qa }] : []),
       ]}>
       {v.checks && <RecentChecks date={v.checks.date} steps={v.checks.steps} />}

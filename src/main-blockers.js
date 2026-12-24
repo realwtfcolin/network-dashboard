@@ -21,7 +21,8 @@ const { addMark } = require('./main-handled');
 const S = require('./core/safecmd');
 const I = require('./core/installcmd');
 // filled in by register(); used by src/main-install.js
-const api = { installsFor: () => [], requeueAfterInstall: () => ({ ok: false, error: 'Not ready.' }) };
+const notReady = () => ({ ok: false, error: 'Not ready.' });
+const api = { installsFor: () => [], requeueAfterInstall: notReady, allowOne: notReady, permit: () => ({ check: notReady, declined: () => false }) };
 
 const KEEP = 300, LOG_KEEP = 100;
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
@@ -48,6 +49,15 @@ function register(getVault, settings, notify) {
   const permitMod = () => { try { return require(path.join(A(), 'permit.cjs')); } catch { return null; } };
   const permitFor = () => { const P = permitMod(); return P ? { check: P.check, declined: (e) => P.isDeclined(A(), e) } : { check: () => ({ ok: false, why: 'The permission rule file (Claude/Automation/permit.cjs) is missing.' }), declined: () => false }; };
   const permFile = () => path.join(paths(getVault()).BRAIN, 'Permissions.md');
+  api.permit = permitFor;
+  // one exact entry for one project, added by the one permit rule and logged (Allow and re-queue; Allow in an Inbox message)
+  api.allowOne = (entry, why, project) => {
+    const P = permitMod();
+    if (!P) return { ok: false, error: 'The permission rule file (Claude/Automation/permit.cjs) is missing. Nothing changed.' };
+    const r = P.add(A(), entry, why, null, project);
+    if (r.ok && !r.already) try { rewrite(permFile(), (raw) => raw + (raw.endsWith('\n') ? '' : '\n') + P.logLine('Allowed', entry, `${why} (${project} only)`) + '\n'); } catch { /* allowed; only the log line is missing */ }
+    return r;
+  };
   // V1.5.77: which rounds are parked right now (read from each project's TWEAKS.md) and which round + reason was re-queued before
   const parkedState = (v) => {
     const parkedRounds = new Set(), closedItems = new Set();
@@ -188,11 +198,9 @@ function register(getVault, settings, notify) {
       if (why0) throw new Error(why0);
       if (chk.allow.length) {   // "Allow and re-queue": only the exact commands the confirm showed, added by the one permit rule and logged
         if (!Array.isArray(agreed) || chk.allow.some((e) => !agreed.includes(e))) throw new Error('Confirm the commands first: nothing was changed.');
-        const P = permitMod(), why = String(reason).slice(0, 160);
         for (const e of chk.allow) {
-          const r0 = P.add(A(), e, why, null, name);
+          const r0 = api.allowOne(e, String(reason).slice(0, 160), name);
           if (!r0.ok) throw new Error(r0.error);
-          if (!r0.already) try { rewrite(permFile(), (raw) => raw + (raw.endsWith('\n') ? '' : '\n') + P.logLine('Allowed', e, `${why} (${name} only)`) + '\n'); } catch {}
         }
       }
       const QO = require('./core/queueorder');
@@ -245,4 +253,4 @@ function register(getVault, settings, notify) {
   });
 }
 
-module.exports = { register, takeAllowed, installsFor: (name, round) => api.installsFor(name, round), requeueAfterInstall: (name, round) => api.requeueAfterInstall(name, round) };
+module.exports = { register, takeAllowed, permit: () => api.permit(), allowOne: (...a) => api.allowOne(...a), installsFor: (name, round) => api.installsFor(name, round), requeueAfterInstall: (name, round) => api.requeueAfterInstall(name, round) };

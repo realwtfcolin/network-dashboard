@@ -11,24 +11,26 @@ interface ToastProps {
   /** Called when the message has been taken over (the parent clears it). */
   onDone: () => void;
   ms?: number;
+  /** V1.5.158: one button on this (info) message, for example Undo. */
+  action?: { label: string; run: () => void };
 }
 
 // V1.5.37: the short toast at the bottom center. V1.5.82: two levels. A general (info) toast fades by itself after a few seconds and waits while the mouse is on it;
 // an urgent one (needs Colin, failed, refused, error) stays until he closes it and looks different. Urgent ones stack (newest last, at most 4); an info toast never replaces one.
-export function Toast({ message, onDone, ms = INFO_MS }: ToastProps) {
+export function Toast({ message, onDone, ms = INFO_MS, action }: ToastProps) {
   const done = useRef(onDone);
   done.current = onDone;
   const { reduce } = useMotionPrefs();
   const [urgent, setUrgent] = useState<{ id: number; text: string }[]>([]);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfo] = useState<{ text: string; action?: ToastProps['action'] } | null>(null);
   const [hover, setHover] = useState(false);
   const seq = useRef(0);
   useEffect(() => {
     if (!message) return;
     if (severityOf(message) === 'urgent') setUrgent((xs) => (xs.some((x) => x.text === message) ? xs : [...xs, { id: ++seq.current, text: message }].slice(-4)));
-    else setInfo(message);
+    else setInfo({ text: message, action });
     done.current();   // taken over: the parent's own timer no longer decides
-  }, [message]);
+  }, [message]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = fadeMs('info', ms);
     if (!info || hover || !t) return;
@@ -48,9 +50,10 @@ export function Toast({ message, onDone, ms = INFO_MS }: ToastProps) {
           </motion.div>
         ))}
         {info && (
-          <motion.div key={'i' + info} role="status" title={info} className="glass toast" initial={reduce ? false : from} animate={{ opacity: 1, y: 0 }} exit={exit} transition={springs.pop}
+          <motion.div key={'i' + info.text} role="status" title={info.text} className="glass toast" initial={reduce ? false : from} animate={{ opacity: 1, y: 0 }} exit={exit} transition={springs.pop}
             onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-            <span className="toast-tx">{info}</span>
+            <span className="toast-tx">{info.text}</span>
+            {info.action && <button type="button" className="toast-act" onClick={() => { info.action?.run(); setHover(false); }}>{info.action.label}</button>}
             <button type="button" className="toast-x" aria-label="Close this notification" onClick={() => setInfo(null)}><X size={14} aria-hidden="true" /></button>
           </motion.div>
         )}

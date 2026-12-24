@@ -2,7 +2,7 @@
 // V1.5.147: the item reads like an email: title, sender, date, a readable column, pictures, attachments (model: core/inboxmessage.js).
 // V1.5.148: the replies and the reply box under it (AnswerBox.tsx) took the place of Approve, Decline and the answer field.
 import { useEffect, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Archive, Clock, FileText, FolderKanban, Image as ImageIcon, MailOpen, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Archive, Clock, FileText, FolderInput, FolderKanban, Image as ImageIcon, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
 import { api, type InboxFile } from '../api';
 import { goTo } from '../nav';
 import { jumpToReport } from '../admin/jump';
@@ -11,31 +11,35 @@ import { RoleIcon } from '../components/RoleIcon';
 import { initials } from '../overview/model';
 import { renderMarkdown } from '../reports/markdown';
 import { LABEL_CLASS } from './InboxList';
-import { Message, dayOnlyKey, type Folder, type Mail, type Row } from './inboxModel';
+import { Message, dayOnlyKey, fromKey, type Folder, type Kept, type Mail, type Row } from './inboxModel';
+import { projectColor } from '../tokens';
 import { TRASH } from './inboxorg';
 import { BlockerRow } from '../blockers/BlockerRow';
-import { ReplyBox, Thread } from './AnswerBox';
+import { CopyMessage, ReplyBox, Thread } from './AnswerBox';
 import { UsageReport } from './UsageReport';
 import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 
 interface Props {
   row: Row | null; folder: Folder; onBack: () => void; onDone: (key: string) => void;
-  onRead: (keys: string[]) => void; onArchive: (keys: string[]) => void; onSnooze: (keys: string[]) => void;   // V1.5.145: the list toolbar's handlers
+  onMoveMenu: (at: DOMRect, key: string) => void; onArchive: (keys: string[]) => void; onSnooze: (keys: string[]) => void;   // V1.5.145: the list toolbar's handlers
   onDelete: (keys: string[]) => void; onRestore: (keys: string[]) => void; onPurge: (keys: string[]) => void;
 }
 
-export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, onSnooze, onDelete, onRestore, onPurge }: Props) {
+export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive, onSnooze, onDelete, onRestore, onPurge }: Props) {
   const { rows: blockers } = useBlockers(row?.key);   // V1.5.60: the open item shows its blocker's action row
-  const mail = row?.item?.mail, files = useMailFiles(mail);
+  const { content, reading } = useContent(row);
+  const mail = content?.mail, files = useMailFiles(mail);
+  const [sendSlot, setSendSlot] = useState<HTMLSpanElement | null>(null);
 
   if (!row) return <div className="ib-pane ib-pane-empty"><p>Pick an item to read it.</p></div>;
-  const it = row.item, x = it?.handoff;
-  const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
+  const it = row.item, report = content?.report, thread = content?.thread;
+  const openHistory = () => { if (!report) return; jumpToReport(report.project, report.file, false); goTo('Admin'); };
   const blk = blockerForItem(blockers, it);
-  const when = Message.whenText(it?.thread ? it.thread.time : row.snap.time, dayOnlyKey(row.key));   // the list shows the last reply's time, the message its own
+  const when = Message.whenText(thread ? thread.time : row.snap.time, dayOnlyKey(row.key));   // the list shows the last reply's time, the message its own
 
   // V1.5.145: these only move the message; in Archive and Deleted only the ones that apply show (as in the list toolbar)
   const inTrash = folder === TRASH, live = folder !== 'Archive' && !inTrash;
+  const archived = !inTrash && !!row.st.arch;   // V1.5.152: readable, grayed out, no reply
   const icon = (label: string, title: string, Icon: LucideIcon, run: (keys: string[]) => void) => (
     <button type="button" className="btn ib-icon" aria-label={label} title={title} onClick={() => run([row.key])}><Icon size={15} /></button>
   );
@@ -44,9 +48,9 @@ export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, on
     <article className="ib-pane ib-mail" aria-label="Message">
       <header className="ib-pane-head">
         <button type="button" className="ib-back" aria-label="Back to the list" title="Back to the list (u)" onClick={onBack}><ArrowLeft size={17} /></button>
-        <div className="ib-mail-top">
+        {!inTrash && <div className="ib-mail-top">
           <div className="ib-mail-title"><h2 className="ib-h">{row.snap.subject}</h2><span className={`ib-label ${LABEL_CLASS[row.snap.label]}`}>{row.snap.label}</span></div>
-          <div className="ib-mail-from" style={{ '--ib-who': it ? it.color : 'var(--faint)' } as CSSProperties}>
+          <div className="ib-mail-from" style={{ '--ib-who': content ? content.color : 'var(--faint)' } as CSSProperties}>
             <RoleIcon className="ib-avatar" role={row.snap.sender} size={34} fallback={initials(row.snap.sender)} />
             <div className="ib-who">
               <b>{row.snap.sender}</b>
@@ -57,14 +61,15 @@ export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, on
               {row.snap.project && <span><i className="ib-dot" />{row.snap.project}</span>}
             </div>
           </div>
-        </div>
+        </div>}
       </header>
       <div className="ib-body">
-        <div className="ib-col">
+        {inTrash ? <div className="ib-col"><p className="ib-p ib-faint">This content has been deleted from the Inbox.</p></div> : <div className={`ib-col${archived ? ' ib-gray' : ''}`}>
           {blk && <BlockerRow b={blk} layout="wide" onDone={() => onDone(row.key)} />}
-          {!it && <p className="ib-p ib-faint">This item was handled and is no longer open. It is kept here in Archive.</p>}
-          {it?.usage && <UsageReport r={it.usage} />}
-          {it && mail && !it.usage && <>
+          {!it && !reading && <p className="ib-p ib-faint">This item was handled and is no longer open. {content ? 'It is kept here to read.' : 'Its text was not kept.'}</p>}
+          {content?.usage && <UsageReport r={content.usage} />}
+          {content && mail && !content.usage && <>
+            <div className="ib-copyrow"><CopyMessage key={'c' + row.key} text={[mail.happened, mail.need && `What I need from you:\n\n${mail.need}`, mail.details].filter(Boolean).join('\n\n')} /></div>
             <section>
               <h3 className="ib-h3">What happened</h3>
               {renderMarkdown(mail.happened)}
@@ -74,41 +79,66 @@ export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, on
               <h3 className="ib-h3">What I need from you</h3>
               {renderMarkdown(mail.need)}
             </section>}
-            {(files.length > 0 || it.report) && <section>
+            {(files.length > 0 || report) && <section>
               <h3 className="ib-h3">Attachments</h3>
               <ul className="ib-files">
-                {it.report && <li><FileText size={15} aria-hidden="true" /><span>{it.report.file}</span><button type="button" className="ib-linkbtn" onClick={openHistory}>Open full report in History</button></li>}
+                {report && <li><FileText size={15} aria-hidden="true" /><span>{report.file}</span><button type="button" className="ib-linkbtn" onClick={openHistory}>Open full report in History</button></li>}
                 {files.map((f) => <li key={f.path}>{isPicture(f) ? <ImageIcon size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}<span title={f.path}>{f.name}</span>
                   {f.folder && <button type="button" className="ib-linkbtn" onClick={() => void api.openFolder(f.folder)}>Show in folder</button>}</li>)}
               </ul>
             </section>}
-            {(mail.details || x) && <details className="ib-details">
+            {(mail.details || content.handoff) && <details className="ib-details">
               <summary>Details</summary>
               {renderMarkdown(mail.details)}
-              {x && <p className="ib-faint">A {x.type} from {x.from} to {x.to}, {x.date}</p>}
+              {content.handoff && <p className="ib-faint">A {content.handoff.type} from {content.handoff.from} to {content.handoff.to}, {content.handoff.date}</p>}
             </details>}
           </>}
-          {it?.thread && <Thread t={it.thread} color={it.color} />}
-          {it && !inTrash && <ReplyBox key={'r' + row.key} it={it} blocker={blk?.kind} onDone={() => onDone(row.key)} />}
-        </div>
+          {thread && <Thread t={thread} color={content!.color} />}
+        </div>}
+        {it && !inTrash && !archived && <ReplyBox key={'r' + row.key} it={it} blocker={blk?.kind} onDone={() => onDone(row.key)} sendSlot={sendSlot} />}
       </div>
       <div className="ib-actions">
-        {it && !it.usage && it.project && <>
-          <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>
-          <span className="ib-vsep" aria-hidden="true" />
-        </>}
+        <span className="ib-sendslot" ref={setSendSlot} />
+        <span className="ib-vsep" aria-hidden="true" />
         {inTrash ? <>
           {icon('Restore', 'Restore', RotateCcw, onRestore)}
           {icon('Delete forever', 'Delete forever (asks first)', Trash2, onPurge)}
         </> : <>
-          {icon('Mark read', 'Mark read', MailOpen, onRead)}
+          <button type="button" className="btn ib-icon" aria-label="Move to folder" title="Move to folder" aria-haspopup="menu" onClick={(e) => onMoveMenu(e.currentTarget.getBoundingClientRect(), row.key)}><FolderInput size={15} /></button>
           {live && icon('Archive', 'Archive (e)', Archive, onArchive)}
           {live && icon('Snooze', 'Snooze until tomorrow 08:00', Clock, onSnooze)}
           {icon('Delete', 'Delete (moves to Deleted)', Trash2, onDelete)}
         </>}
+        {it && !it.usage && it.project && <button type="button" className="btn ib-openproj" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}
       </div>
     </article>
   );
+}
+
+/** V1.5.152: the live item, else the copy kept with it, else (archived earlier) rebuilt from its line or its report file. */
+function useContent(row: Row | null): { content: Kept | null; reading: boolean } {
+  const have: Kept | null = row ? row.item || row.snap.keep || fromKey(row.key, row.snap) : null;
+  const key = row && !have && row.key.startsWith('r|') ? row.key : '';
+  const [read, setRead] = useState<{ key: string; content: Kept | null }>({ key: '', content: null });
+  useEffect(() => {
+    if (!key) return;
+    let on = true;
+    const [, project, ...rest] = key.split('|'), file = rest.join('|');
+    const at = (archived: boolean) => api.reportsRead(project, file, archived).catch(() => null);
+    void at(false).then((r) => (r && r.ok ? r : at(true))).then((r) => {
+      if (!on) return;
+      let content: Kept | null = null;
+      if (r && r.ok) {
+        const result = (/^\*\*Result:\*\*\s*(.+)$/m.exec(r.text)?.[1] || '').trim();
+        const mail = Message.fromRound({ project, round: '', fail: /^FAILED/i.test(result), text: result.replace(/^\w+\s*[:.-]\s*/, ''), file, result, facts: Message.reportFacts(r.text) });
+        content = { mail, color: projectColor(project).base, report: mail.attachments.report };
+      }
+      setRead({ key, content });
+    });
+    return () => { on = false; };
+  }, [key]);
+  if (!key) return { content: have, reading: false };
+  return read.key === key ? { content: read.content, reading: false } : { content: null, reading: true };
 }
 
 const isPicture = (f: InboxFile) => !!f.image || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);

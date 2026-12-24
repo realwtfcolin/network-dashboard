@@ -31,6 +31,7 @@ import { registerNav, takeSavedView } from './nav';
 import { attentionOf, badgeText, useSeen } from './projects/attention';
 import type { PProject } from './projects/model';
 import { RunRing } from './projects/RunRing';
+import { useQueueCount, type QueueCount } from './projects/queueCount';
 import { runLabel, useRunColor } from './projects/runColor';
 import { useRestartNeeded } from './appbuild';
 
@@ -49,16 +50,18 @@ const ICON = { size: 21, strokeWidth: 1.7 };
 interface Badge { n: number; note: string; error?: boolean }
 /** V1.5.137-1: what a button's running border shows (undefined: this button never has one). */
 interface Busy { on: boolean; auto: boolean; color: string; note: string; still: boolean }
-function NavButton({ on, tip, onClick, badge, busy, children }: { on: boolean; tip: string; onClick: () => void; badge?: Badge; busy?: Busy; children: ReactNode }) {
+function NavButton({ on, tip, onClick, badge, busy, queued, children }: { on: boolean; tip: string; onClick: () => void; badge?: Badge; busy?: Busy; queued?: QueueCount; children: ReactNode }) {
   const n = badge ? badge.n : 0;
-  const full = (n > 0 && badge ? `${tip}: ${badge.note}` : tip) + (busy?.on ? ` · ${busy.note}` : '');
+  const q = queued && queued.n > 0 ? queued : undefined;
+  const full = (n > 0 && badge ? `${tip}: ${badge.note}` : tip) + (q ? ` · ${q.note}` : '') + (busy?.on ? ` · ${busy.note}` : '');
   return (
     <button type="button" data-qa="safe" className={`nav-btn ${on ? 'on' : ''}`} data-tip={full} aria-label={full} aria-pressed={on} onClick={onClick}>
       {busy && <span className={`nav-live${busy.on ? ' on' : ''}${busy.still ? ' still' : ''}`} style={{ '--rc': busy.color } as CSSProperties} aria-hidden="true"><RunRing on={busy.on} auto={busy.auto} /></span>}
       {on && <motion.span layoutId="nav-on" className="nav-on" transition={springs.slide} />}
       {on && <motion.span layoutId="nav-bar" className="nav-bar" transition={springs.slide} />}
       <span className="relative z-[1]">{children}</span>
-      {n > 0 && badge && <span className={`nav-badge${badge.error ? ' err' : ''}`} aria-hidden="true">{badgeText(n)}</span>}
+      {n > 0 && badge && <span className={`nav-badge${badge.error ? ' err' : ''}${q ? ' low' : ''}`} aria-hidden="true">{badgeText(n)}</span>}
+      {q && <span className="nav-badge queued" aria-hidden="true">{q.text}</span>}
     </button>
   );
 }
@@ -106,6 +109,7 @@ export default function App() {
     note: `${rc.auto ? 'Auto run' : 'Running'}: ${rc.running.map(runLabel).join(', ')}` };
   const seen = useSeen();
   const att = useMemo(() => attentionOf(data ? (data.projects as PProject[]) : [], seen), [data, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const queued = useQueueCount();   // V1.5.153-1
   const inbox = useInbox().counts;   // V1.5.34: the Inbox badge is its unread count (error color when an unread one blocks work)
   const badgeFor = (v: View): Badge | undefined => {
     if (v === 'Projects') return { n: att.count, note: `${att.count} report${att.count === 1 ? '' : 's'} need${att.count === 1 ? 's' : ''} you`, error: att.anyFail };
@@ -118,7 +122,7 @@ export default function App() {
       <nav className="nav glass" aria-label="Main">
         <div className="logo">ND</div>
         {MAIN.map(({ view: v, Icon }) => (
-          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} busy={v === 'Projects' || v === 'Graph' || v === 'Roles & Skills' ? busy : undefined} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
+          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} queued={v === 'Projects' ? queued : undefined} busy={v === 'Projects' || v === 'Graph' || v === 'Roles & Skills' ? busy : undefined} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
         <div className="flex-1" />
         <NavButton on={reduce} tip={reduce ? 'Reduce motion: on' : 'Reduce motion: off'} onClick={() => setReduce(!reduce)}>

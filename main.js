@@ -278,7 +278,7 @@ require('./src/main-brain').register(currentVault, notifyChanged);   // V1.3.14:
 require('./src/main-overview').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.5: Overview Updates
 require('./src/main-blockers').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) }, notifyChanged);   // V1.5.60: needs-Colin actions (local window only)
 require('./src/main-safecmd').register(currentVault);   // V1.5.76: Allow runs the one safe command (five exact shapes; local window only)
-require('./src/main-install').register(currentVault);   // the Install button (two install shapes; local window only)
+require('./src/main-install').register(currentVault, runs, notifyChanged);   // the Install button, and V1.5.158 the action button of an Inbox message (local window only)
 require('./src/main-handled').register({ read: readSettings, update: (fn) => settings().update(fn) }, notifyChanged);   // V1.5.67: the one handled/read state (local window only)
 remoteAccess.register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.6: remote access (off by default)
 if (!UI_CHECK) require('./src/main-uichecknightly').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.3.17: nightly UI check

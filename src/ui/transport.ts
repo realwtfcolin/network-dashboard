@@ -91,7 +91,6 @@ const ASK: Record<string, [string, string, string]> = {
   'priority:set': ['Change the level?', 'This project\'s Low, Medium, High or Auto level is saved on the PC.', 'Change'],
   'handoff:approve': ['Approve this handoff?', 'It is marked approved in Handoffs on the PC.', 'Approve'],
   'handoff:decline': ['Decline this handoff?', 'It is marked declined in Handoffs on the PC.', 'Decline'],
-  'brain:suggest': ['Send this suggestion?', 'One line is added to Handoffs for the Project Manager. No role or skill changes until they act on it.', 'Send'],
   'task:add': ['Queue this task?', 'The task is added to the General task list on the PC. Nothing runs yet.', 'Queue'],
   'overview:clearUpdate': ['Clear this notice?', 'It is marked as seen on the PC.', 'Clear'],
   'fanout:stop': ['Stop all workers?', 'This ends every worker and the merge now.', 'Stop all'],
@@ -188,7 +187,6 @@ function makeWebApi(): DashboardApi {
     approveHandoff: (x: HandoffRef, note?: string) => call('handoff:approve', [pick(x), note]),
     declineHandoff: (x: HandoffRef, note?: string) => call('handoff:decline', [pick(x), note]),
     // V1.4.1: small edits (each confirmed in a pop-up and logged on the PC)
-    brainSuggest: (target: string, kind: string, text: string) => call('brain:suggest', [String(target), kind === 'skill' ? 'skill' : 'role', String(text)]),
     taskAdd: (text: string, role?: string) => call('task:add', [text, role]),
     fanoutStop: () => call('fanout:stop', []),
     // V1.4.0: read-only views

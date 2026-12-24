@@ -105,6 +105,8 @@ const CHANNELS = {
   'queue:reorder': { kind: 'invoke', owner: 'src/main-queue.js', does: 'Drag to reorder the open queue: the open rounds are put in the given order and renumbered to match (src/core/queueorder.js); Handoffs, Tasks and Inbox lines that name them follow. Never while the project runs. Local window only.' },
   'install:run': { kind: 'invoke', owner: 'src/main-install.js', does: 'The Install and Download buttons: runs one npm or winget install, or saves one named https file, written for a parked round, then re-queues it. Local window only.' },
   'install:status': { kind: 'invoke', owner: 'src/main-install.js', does: 'Progress and last lines of the Install button run (read only).' },
+  'inbox:action': { kind: 'invoke', owner: 'src/main-install.js', does: 'The one exact step an Inbox message asks for (allow, install, move to _to_delete, push, publish), read from its live line, and the state of its run (read only). Local window only.' },
+  'inbox:act': { kind: 'invoke', owner: 'src/main-install.js', does: 'The action button of an Inbox message, after the window\'s confirm (confirmed must be true): does that one exact step, read again from the live line, once, and logs it in Permissions.md. Local window only.' },
   'requeue:check': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Which parked rounds and tasks the queue pop-ups can re-queue, and why not (read only).' },
   'requeue:round': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Re-queue a parked round from the queue pop-up: its parked marks come off in TWEAKS.md. A missing command is allowed first only after a confirm that names it; refused for an unchanged reason or a command the app cannot allow. Local window only.' },
   'requeue:task': { kind: 'invoke', owner: 'src/main-blockers.js', does: 'Re-queue a parked task: its parked mark comes off in Tasks.md, under the same rules. Local window only.' },
@@ -115,7 +117,6 @@ const CHANNELS = {
   'reports:all': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Round Reports and Archive reports across projects for the new Reports tab (read-only, also over the web).' },
   'reports:read': { remote: true, kind: 'invoke', owner: 'src/main-reports.js', does: 'Text of one Round Report or Archive report for the new Reports reader (read-only, also over the web).' },
   'brain:data': { remote: true, kind: 'invoke', owner: 'src/main-brain.js', does: 'Roles, vault and plugin skills, and usage estimates for the new Roles & Skills tab (read-only, also over the web).' },
-  'brain:suggest': { remote: true, kind: 'invoke', owner: 'src/main-brain.js', does: 'Suggest a change to a role or skill: one Open line in Handoffs.md for the Project Manager (browser: confirmed and logged).' },
   'admin:history': { remote: true, kind: 'invoke', owner: 'src/main-admin.js', does: 'Run timeline and the WARN, FAILED, parked and needs-you lines of the reports, grouped by cause, for the new Admin History tab (read-only, also over the web).' },
   'admin:state': { remote: true, kind: 'invoke', owner: 'src/main-admin.js', does: 'Per project: running, stale lock or none, and paused, for the new Admin Controls tab (read-only, also over the web).' },
   // V1.3.9 parallel workers (Fan Out): V1.4.2: only status (read) and stop (needs confirmed: true) work over the web; plan and start stay on the PC

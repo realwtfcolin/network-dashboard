@@ -43,8 +43,7 @@ function reply(vault, settings, raw, text) {
   const target = A.cleanTarget(raw), said = String(text).trim();
   let sent;
   if (raw.handoff) {
-    const { v, hit, needs } = find(vault, raw.handoff);
-    if (needs.chat || needs.secret) throw new Error('This one is answered in chat, not here.');
+    const { v, hit } = find(vault, raw.handoff);
     sent = save(vault, v, hit, said);
   } else {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

@@ -2,25 +2,20 @@
 // V1.3.14: the new Roles & Skills tab. Local window only (never remote).
 //  brain:data     roles (agents loader + Rules/Hands off bullets), vault skills (Claude/Skills/*.md), the plugin
 //                 skills list, and usage estimates from this week's Round Reports and Usage Log.md (src/core/brainstats.js).
-//  brain:suggest  "Suggest a change": one line under ## Open in Claude/Agents/Handoffs.md for the Project Manager,
-//                 through the same guarded writer as the Auto run summary. Never edits a role or skill note.
 const { ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { paths } = require('./core/vault');
 const { loadVault } = require('./services/vaultstore');
 const stats = require('./core/brainstats');
-const { writeOnce } = require('./main-autoall');
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 const MODES = ['Project Manager', 'Builder', 'Vault Librarian'];
 const fail = (e) => ({ ok: false, error: String((e && e.message) || e) });
 const readSafe = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 const mdFiles = (dir) => { try { return fs.readdirSync(dir).filter((n) => n.endsWith('.md')); } catch { return []; } };
-const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
-const clean = (s, max) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\|/g, '/').replace(/\s+/g, ' ').trim().slice(0, max);
 
-function register(getVault, onChanged) {
+function register(getVault) {
   ipcMain.handle('brain:data', () => {
     try {
       const v = getVault();
@@ -60,19 +55,6 @@ function register(getVault, onChanged) {
       const weekly = stats.lastWeekly(readSafe(path.join(P.BRAIN, 'notes', 'Usage Log.md')));
       const projects = (data.projects || []).filter((p) => !p.general && p.dir).map((p) => p.name);
       return { ok: true, roles, skills, usage: { ...usage, weekly }, projects };
-    } catch (e) { return fail(e); }
-  });
-
-  ipcMain.handle('brain:suggest', (_e, target, kind, text) => {
-    try {
-      const t = clean(target, 80), body = clean(text, 400);
-      if (!t || !body) throw new Error('Write what should change first.');
-      const what = kind === 'skill' ? 'skill' : 'role';
-      const line = `- ${today()} | from Colin | to Project Manager | change | Suggestion about the ${what} ${t}: ${body}`;
-      const file = path.join(paths(getVault()).AGENTS, 'Handoffs.md');
-      if (!writeOnce(file, line) && !writeOnce(file, line)) throw new Error('Handoffs.md kept changing. Nothing was written.');
-      if (onChanged) onChanged();
-      return { ok: true };
     } catch (e) { return fail(e); }
   });
 }

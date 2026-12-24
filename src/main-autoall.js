@@ -35,4 +35,4 @@ function register(getVault, onChanged) {
   });
 }
 
-module.exports = { register, writeOnce };   // writeOnce: also the hand-off writer of the Roles & Skills tab (V1.3.14)
+module.exports = { register };

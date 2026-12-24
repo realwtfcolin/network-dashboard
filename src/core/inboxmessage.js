@@ -34,8 +34,11 @@ const clip = (s, n) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '')
 
 /** One long raw line -> markdown with real paragraphs, and a list for "(1) ... (2) ...". Text that already has lines stays as it is. */
 function layOut(text) {
-  const t = String(text || '').replace(/\r\n?/g, '\n').replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, '').trim();
-  if (!t || t.includes('\n')) return t;
+  let t = String(text || '').replace(/\r\n?/g, '\n').replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, '').trim();
+  // V1.5.152: a line cut off mid-code leaves one backtick over; it would show raw
+  if (!t.includes('\n') && (t.split('`').length - 1) % 2) t = t.replace(/`(?=[^`]*$)/, '');
+  if (t.includes('\n')) return t.includes('```') ? t : t.split('\n').map((l) => (l.length > 400 && !/^\s*(?:[-*#>|]|\d+\.)/.test(l) ? layOut(l) : l)).join('\n');
+  if (!t) return t;
   const code = [];
   let s = t.replace(/`[^`]*`/g, (m) => `\u0001${code.push(m) - 1}\u0001`);
   const nums = [...s.matchAll(/(?:^|\s)\((\d+)\)\s+/g)].map((m) => +m[1]);
@@ -130,7 +133,7 @@ function fromRound(r) {
   const x = r.facts || reportFacts(''), name = `${r.project}${x.tag || r.round ? ' ' + (x.tag || r.round) : ''}`;
   const result = r.fail ? 'FAILED' : /^STOPPED/i.test(r.result || '') ? 'Stopped' : /^OK/i.test(r.result || '') ? 'OK' : 'WARN';
   const body = [`**Result:** ${result}. ${sentence(r.text)}`];
-  if (x.changed) body.push(`**What changed**\n\n${x.changed}`);
+  if (x.changed) body.push(`**What changed**\n\n${layOut(x.changed)}`);
   if (x.checked.length) body.push(`**What was checked**\n\n${x.checked.map((c) => `- ${c}`).join('\n')}`);
   if (x.left || x.parked) body.push(`**Left or parked:** ${[x.left, x.parked && `Parked: ${x.parked}`].filter(Boolean).map(sentence).join(' ')}`);
   const spent = [x.cost && `cost about ${x.cost}`, x.minutes && `time ${x.minutes} min`].filter(Boolean).join(', ');
@@ -175,6 +178,8 @@ function selfTest() {
   for (const p of ['../a.png', 'C:/a.png', '/etc/a.png', '.git/a.png', 'a/.env', 'a/b.js', 'https://x.org/a.png', '', null]) bad(cleanPath(p) === '', 'must refuse ' + p);
   bad(cleanPath('notes\\a b.PNG') === 'notes/a b.PNG' && mimeOf('a.PNG') === 'image/png' && mimeOf('a.md') === '', 'cleanPath and mimeOf');
   bad(!attachmentsIn('`Projects/X/notes/Reports/Round Report 2026-12-20 0100.md` `npm run build`').files.length, 'a report and a command are not files');
+  bad(layOut('Ran plain `npm test` and `c') === 'Ran plain `npm test` and c', 'a cut-off code mark is dropped', layOut('Ran plain `npm test` and `c'));
+  bad(layOut(`- a\n${'A sentence of text that is here. '.repeat(20)}`).split('\n\n').length > 1, 'a long line among others gets paragraphs');
   const t = Date.parse('2026-12-23T14:05:00');
   bad(/^Wed, Dec 23, 2026 at 2:05\sPM$/.test(whenText(t, false)) && whenText(t, true) === 'Wed, Dec 23, 2026' && full.dayOnly, 'no made-up time for a date-only line', whenText(t, false));
   const r = fromRound({ project: 'Px', round: 'V1.2.3 R1', fail: true, text: 'build broke', file: 'Round Report 2026-12-20 0300.md' });
@@ -185,4 +190,4 @@ function selfTest() {
   return f;
 }
 
-module.exports = { fromHandoff, fromRound, reportFacts,fromUsage, whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };
+module.exports = { fieldsOf, fromHandoff, fromRound, reportFacts, fromUsage, whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };

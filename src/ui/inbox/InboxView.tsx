@@ -10,7 +10,8 @@ import { Toast } from '../components/Toast';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import { api } from '../api';
 import { FOLDERS, answersOf, folderRows, itemMarkKey, matches, patchState, snapOf, snoozeUntil, wake, type Folder, type ItemState } from './inboxModel';
-import { QUIET, TRASH, asFolder, clearFolderPatch, customId, isCustom, movePatch, purgePatch, restorePatch, trashPatch } from './inboxorg';
+import { blockerForItem, useBlockers, type BlockerKind } from '../blockers/useBlockers';
+import { TRASH, asFolder, clearFolderPatch, customId, isCustom, movePatch, purgePatch, restorePatch, trashPatch } from './inboxorg';
 import { addFolder, removeFolder, renameFolder, useFolderDefs } from './inboxFolders';
 import { markKey } from '../projects/attention';
 import { useInbox } from './useInbox';
@@ -20,7 +21,8 @@ import './inbox.css';
 
 const ICONS: Record<string, ComponentType<LucideProps>> = { Inbox: InboxIcon, Starred: Star, Snoozed: Clock, Archive };
 const KEYS: [string, string][] = [['j / k', 'Next / previous item'], ['Enter', 'Open the item'], ['e', 'Archive'], ['s', 'Star or unstar'], ['# or Delete', 'Delete (moves to Deleted)'], ['u', 'Back to the list'], ['/', 'Search'], ['?', 'This help'], ['Right-click', 'New folder, Move to, Delete']];
-type Ask = { kind: 'delete'; keys: string[]; needs: number } | { kind: 'purge'; keys: string[] } | { kind: 'newfolder'; keys?: string[] } | { kind: 'rename'; id: string; name: string } | { kind: 'rmfolder'; id: string; name: string };
+const WAITS: Partial<Record<BlockerKind, string>> = { permission: 'a permission is not answered', parked: 'a round is parked', 'failed-build': 'a round failed' };
+type Ask = { kind: 'delete'; keys: string[]; waits: { key: string; subject: string; why: string }[] } | { kind: 'purge'; keys: string[] } | { kind: 'newfolder'; keys?: string[] } | { kind: 'rename'; id: string; name: string } | { kind: 'rmfolder'; id: string; name: string };
 
 export function InboxView() {
   const { items, state, now, counts } = useInbox();
@@ -31,11 +33,13 @@ export function InboxView() {
   const [cursor, setCursor] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [help, setHelp] = useState(false);
-  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; above?: boolean; items: MenuItem[] } | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [undo, setUndo] = useState<string[]>([]);   // V1.5.158: the messages the "moved to Deleted" toast can bring back
+  const { rows: blockers } = useBlockers();
   const [drop, setDrop] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
   // V1.5.47-2: the reading pane's default share is 1.5 times the old one (old 1 of 2.35 = 0.426; new 0.64), draggable, saved.
@@ -51,7 +55,7 @@ export function InboxView() {
   const byKey = (k: string) => items.find((i) => i.key === k);
   // V1.5.67: reading or finishing an item writes the one handled/read mark (the project card and the badges read it).
   const mark = (keys: string[], how: 'read' | 'handled') => { for (const k of keys) { const it = byKey(k); if (it) markKey(itemMarkKey(it), how); } };
-  const withSnap = (s: ItemState, k: string): ItemState => { const it = byKey(k); return { ...s, snap: s.snap || (it ? snapOf(it) : undefined) }; };
+  const withSnap = (s: ItemState, k: string): ItemState => { const it = byKey(k); return { ...s, snap: it ? snapOf(it) : s.snap }; };
   const clear = (keys: string[]) => { setPicked(new Set()); if (keys.includes(openKey)) setOpenKey(''); };
   const openItem = (k: string) => { setOpenKey(k); setCursor(Math.max(0, rows.findIndex((r) => r.key === k))); patchState([k], (s) => ({ ...s, read: true })); mark([k], 'read'); };
   // Archive keeps a snapshot of the live item, so it still lists the item after the vault drops it.
@@ -69,11 +73,16 @@ export function InboxView() {
   const snooze = (keys: string[]) => { const t = snoozeUntil(); patchState(keys, (s) => ({ ...s, snooze: t })); clear(keys); };
   const star = (k: string) => patchState([k], (s) => ({ ...s, star: !s.star }));
   const pick = (keys: string[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const k of keys) { if (on) n.add(k); else n.delete(k); } return n; });
-  // V1.5.84: folders, delete, restore. Delete only moves to Deleted (recoverable); an item that still needs Colin asks first, and its blocker stays on its project card.
+  // V1.5.84: folders, delete, restore. Delete only moves to Deleted (Undo in the toast). V1.5.158: it asks first only for a live blocker he has not answered.
   const moveKeys = (keys: string[], id: string | null) => { patchState(keys, (s, k) => movePatch(withSnap(s, k), id)); clear(keys); };
-  const doDelete = (keys: string[]) => { const t = Date.now(); patchState(keys, (s, k) => trashPatch(withSnap(s, k), t)); clear(keys); setToast(`${keys.length} moved to Deleted`); };
-  const deleteKeys = (keys: string[]) => { if (!keys.length) return; const needs = keys.filter((k) => { const i = byKey(k); return i && !QUIET.includes(i.label); }).length; if (needs) setAsk({ kind: 'delete', keys, needs }); else doDelete(keys); };
-  const restoreKeys = (keys: string[]) => { patchState(keys, (s) => restorePatch(s)); clear(keys); setToast(`${keys.length} restored`); };
+  const doDelete = (keys: string[]) => { const t = Date.now(); patchState(keys, (s, k) => trashPatch(withSnap(s, k), t)); clear(keys); setUndo(keys); setToast(`${keys.length} moved to Deleted`); };
+  const deleteKeys = (keys: string[]) => {
+    if (!keys.length) return;
+    const waits = keys.flatMap((key) => { const i = byKey(key), b = i && !i.thread ? blockerForItem(blockers, i) : null, why = b && WAITS[b.kind]; return i && why ? [{ key, subject: i.subject, why }] : []; });
+    if (waits.length) setAsk({ kind: 'delete', keys, waits }); else doDelete(keys);
+  };
+  // V1.5.152: an item the vault no longer lists comes back in Archive, where its kept text can be read
+  const restoreKeys = (keys: string[]) => { const t = Date.now(); patchState(keys, (s, k) => { const n = restorePatch(s); return byKey(k) || n.arch || n.folder ? n : { ...n, arch: t }; }); clear(keys); setToast(`${keys.length} restored`); };
   const purgeNow = async (keys: string[]) => {
     setBusy(true);
     try {
@@ -107,6 +116,14 @@ export function InboxView() {
     const it: MenuItem[] = [{ label: 'New folder…', onClick: () => newFolder() }];
     if (f && isCustom(f)) it.push({ sep: true, label: '' }, { label: 'Rename folder…', onClick: () => { setText(nameOf(f)); setAsk({ kind: 'rename', id: customId(f), name: nameOf(f) }); } }, { label: 'Delete folder', danger: true, onClick: () => setAsk({ kind: 'rmfolder', id: customId(f), name: nameOf(f) }) });
     setMenu({ x: e.clientX, y: e.clientY, items: it });
+  };
+  // V1.5.156: the open message's "Move to folder" button: every place, the current one marked; same moves as right-click > Move to
+  const folderMenu = (at: DOMRect, key: string) => {
+    const s = state[key], here = s?.arch ? 'Archive' : defs.some((d) => d.id === s?.folder) ? s?.folder : 'Inbox';
+    const place = (id: string, label: string, run: () => void): MenuItem => ({ label, checked: here === id, disabled: here === id, onClick: run });
+    setMenu({ x: at.left, y: at.top - 6, above: true, items: [{ label: 'Move to', head: true }, place('Inbox', 'Inbox', () => moveKeys([key], null)),
+      ...defs.map((d) => place(d.id, d.name, () => moveKeys([key], d.id))), place('Archive', 'Archive', () => archiveKeys([key])),
+      { sep: true, label: '' }, { label: 'New folder…', onClick: () => newFolder([key]) }] });
   };
   const rowMenu = (e: RMouseEvent, key: string) => {
     e.preventDefault(); e.stopPropagation();
@@ -177,7 +194,7 @@ export function InboxView() {
       <div className="ib-split" aria-label="Resize the reading pane" {...split.grip}><i /></div>
       <div className="ib-side glass">
         <ReadingPane row={open} folder={folder} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])}
-          onRead={markRead} onArchive={archiveKeys} onSnooze={snooze} onDelete={deleteKeys} onRestore={restoreKeys} onPurge={(keys) => setAsk({ kind: 'purge', keys })} />
+          onMoveMenu={folderMenu} onArchive={archiveKeys} onSnooze={snooze} onDelete={deleteKeys} onRestore={restoreKeys} onPurge={(keys) => setAsk({ kind: 'purge', keys })} />
       </div>
       {help && (
         <div className="ib-help glass" role="dialog" aria-label="Keyboard keys" onClick={() => setHelp(false)}>
@@ -185,12 +202,14 @@ export function InboxView() {
           <dl>{KEYS.map(([k, w]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{w}</dd></div>)}</dl>
         </div>
       )}
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} above={menu.above} items={menu.items} onClose={() => setMenu(null)} />}
       <Modal open={!!ask} onClose={() => { if (!busy) setAsk(null); }} width={440}
-        title={!ask ? '' : ask.kind === 'delete' ? 'Delete these messages?' : ask.kind === 'purge' ? 'Delete forever?' : ask.kind === 'newfolder' ? 'New folder' : ask.kind === 'rename' ? 'Rename folder' : 'Delete this folder?'}>
+        title={!ask ? '' : ask.kind === 'delete' ? (ask.keys.length === 1 ? 'Delete this message?' : 'Delete these messages?') : ask.kind === 'purge' ? 'Delete forever?' : ask.kind === 'newfolder' ? 'New folder' : ask.kind === 'rename' ? 'Rename folder' : 'Delete this folder?'}>
         {ask && ask.kind === 'delete' && <>
-          <p className="g-muted"><b className="ib-warn">{ask.needs === ask.keys.length ? (ask.needs === 1 ? 'This one still needs you' : `All ${ask.needs} still need you`) : `${ask.needs} of ${ask.keys.length} still need you`}</b> (a decision, a permission or a failed round). Deleting only moves {ask.keys.length === 1 ? 'it' : 'them'} to Deleted, where you can restore {ask.keys.length === 1 ? 'it' : 'them'}. The blocker itself stays on its project card and in Debugging tasks, so nothing that is waiting gets lost.</p>
-          <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={() => setAsk(null)}>Cancel</button><button type="button" className="btn pq-btn" onClick={() => { doDelete(ask.keys); setAsk(null); }}>Delete anyway</button></div>
+          <p className="g-muted"><b className="ib-warn">{ask.keys.length === 1 ? 'This one still needs you' : ask.waits.length === 1 ? `1 of ${ask.keys.length} still needs you` : `${ask.waits.length} of ${ask.keys.length} still need you`}</b>{ask.keys.length === 1 ? `: ${ask.waits[0].why}.` : ':'}</p>
+          {ask.keys.length > 1 && <ul className="ib-purge-list">{ask.waits.slice(0, 8).map((w) => <li key={w.key}>{w.subject}: {w.why}</li>)}{ask.waits.length > 8 && <li>and {ask.waits.length - 8} more</li>}</ul>}
+          <p className="g-muted">Deleting only moves {ask.keys.length === 1 ? 'the message' : 'the messages'} to Deleted. It does not solve what is waiting.</p>
+          <div className="bk-foot"><button type="button" className="btn" autoFocus onClick={() => setAsk(null)}>Cancel</button><button type="button" className="btn" onClick={() => { doDelete(ask.keys); setAsk(null); }}>Delete anyway</button></div>
         </>}
         {ask && ask.kind === 'purge' && <>
           <p><b>Are you sure?</b> This permanently deletes {ask.keys.length} item{ask.keys.length === 1 ? '' : 's'} from your computer. It cannot be undone.</p>
@@ -207,7 +226,7 @@ export function InboxView() {
           <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={() => setAsk(null)}>Cancel</button><button type="button" className="btn pq-btn" onClick={() => { const id = ask.id; const keys = Object.keys(state).filter((k) => state[k].folder === id); patchState(keys, (s) => clearFolderPatch(s, id)); removeFolder(id); setAsk(null); }}>Delete folder</button></div>
         </>}
       </Modal>
-      <Toast message={toast} onDone={() => setToast(null)} />
+      <Toast message={toast} onDone={() => setToast(null)} action={toast?.endsWith('moved to Deleted') ? { label: 'Undo', run: () => restoreKeys(undo) } : undefined} />
     </div>
   );
 }

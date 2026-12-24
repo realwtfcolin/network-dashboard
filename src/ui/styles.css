@@ -91,6 +91,9 @@ button:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offse
 .nav-badge { position: absolute; top: 3px; right: 3px; z-index: 2; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center;
   font-size: 10px; font-weight: 700; line-height: 1; background: var(--warn); color: #14110a; border: var(--bw) solid #0E1117; }
 .nav-badge.err { background: var(--error); color: #170b0a; }
+/* V1.5.153-1: queued count, neutral, inside the running border's two lines; a warning badge then moves to the bottom */
+.nav-badge.queued { top: 6px; right: 6px; min-width: 14px; height: 14px; background: var(--text); color: #0E1117; }
+.nav-badge.low { top: auto; bottom: 3px; }
 
 /* top bar */
 .live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
@@ -156,6 +159,8 @@ body.reduce .seg-livedot { animation: none; }
 body:has(.toast) .nt-stack { bottom: 120px; }
 .toast { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; font-size: 13px; pointer-events: auto; max-width: 100%; }
 .toast-tx { min-width: 0; overflow-wrap: anywhere; }
+.toast-act { flex: none; margin-left: auto; padding: 4px 8px; border: 0; border-radius: var(--r-pill); background: rgba(255,255,255,.1); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.toast-act:hover { background: rgba(255,255,255,.18); }
 .toast-x { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); border: 0; cursor: pointer; }
 .toast-x:hover { color: var(--text); background: rgba(255,255,255,.1); }
 .toast.urgent { border-color: var(--warn); box-shadow: none; }

@@ -1,7 +1,8 @@
 // V1.3.14: Roles & Skills tab. Top: the Assistant's 3D brain (internal: roles and vault skills) or plugin rack
 // (external), with the live run progress and the run bar. The ranked table: clicking a node selects its row and back.
 // Data: `brain:data` (src/main-brain.js), refreshed on vault changes; the brain follows the shown run's current step.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useSplit } from '../components/useSplit';
 import { api, isRemote, type BrainDataResult } from '../api';
 import { Toast } from '../components/Toast';
 import { onVaultChange, useGate, useLive } from '../graph/useLive';
@@ -44,6 +45,8 @@ export function Roles() {
   const gate = useGate();
   const { selected, setSelected } = useSelection();
   const [pick, setPick] = useState('');
+  // V1.5.154-2: the divider between the list and the graph; the graph redraws once, after the drag.
+  const split = useSplit('nd.roles.split', 0.78, 0.55, 0.8, { defer: true, minFirst: 280 });
 
   const load = useCallback(() => {
     api.brainData().then((r) => {
@@ -115,21 +118,14 @@ export function Roles() {
   }, [isExternal]);
   const onMode = useCallback((m: Mode) => { setMode(m); setSel(null); setHov(null); }, []);
 
-  const onSuggest = useCallback(async (target: string, kind: 'role' | 'skill', text: string) => {
-    const r = await api.brainSuggest(target, kind, text).catch(() => null);
-    if (!r) return 'Could not save the suggestion.';
-    if (!r.ok) return (r as { cancelled?: boolean }).cancelled ? 'Cancelled. Nothing was sent.' : r.error || 'Could not save the suggestion.';
-    setToast(`Suggestion about ${target} added to Handoffs for the Project Manager`);
-    return null;
-  }, []);
-
   const ringColors = useMemo(() => (data?.projects || []).map(colorOf), [data, colorOf]);
 
   if (!data) {
     return <div className="br-wrap"><div className="glass p-6 text-[13px]" style={{ color: 'var(--muted)' }}>{error || 'Reading roles and skills…'}</div></div>;
   }
   return (
-    <div className="br-wrap">
+    <div className="br-wrap" ref={split.box} style={{ '--br-list': `${(1 - split.frac) * 100}%` } as CSSProperties}>
+      <div className="br-grip" {...split.grip} aria-label="Resize the list" />
       <div className="br-main">
         <BrainPanel side={<RunFlow runs={runs} run={run} onPick={setPick} />} roles={roles} skills={skills} mode={mode} onMode={onMode} sel={sel} hov={hov} onSelect={onSelect}
           ring={ring} roleLine={roleLine} nextStep={nextStep} liveKey={liveKey} active={runs.length > 0} reduce={reduce || !!mql?.matches} ringColors={ringColors} />
@@ -140,7 +136,7 @@ export function Roles() {
         </div>
       </div>
       <RankTable tab={tab} onTab={(t) => { setTab(t); setSel(null); }} q={q} onQ={setQ} roles={roles} skills={skills} usage={usage} colorOf={colorOf}
-        sel={sel} onSelect={onSelect} onHover={setHov} canSuggest onSuggest={onSuggest} />
+        sel={sel} onSelect={onSelect} onHover={setHov} />
       {error && <div className="br-empty">{error}</div>}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>

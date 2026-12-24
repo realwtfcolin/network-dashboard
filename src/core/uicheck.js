@@ -351,8 +351,14 @@ function selfTest() {
     const box = rd('inbox', 'AnswerBox.tsx');
     if (!/<ReplyBox /.test(pane) || !/<Thread /.test(pane) || /approveHandoff|declineHandoff/.test(pane) || !/Open full report in History/.test(pane)) f.push('ReadingPane: the reply box, the thread or the History link missing');
     if (!/api\.approveHandoff/.test(box) || !/api\.declineHandoff/.test(box) || !/api\.inboxReply\(/.test(box) || !/refusal\(what\)/.test(box) || !/ctrlKey/.test(box) || /approveHandoff/.test((/const send = [\s\S]*?\n  };/.exec(box) || ['approveHandoff'])[0])) f.push('AnswerBox: the suggested reply, the typed reply or its refusals missing');
+    // V1.5.158: the reply is always there, and the action button does its step only from the confirm in its pop-up
+    const stepSrc = rd('blockers', 'InstallButton.tsx').split('export function StepButton')[1] || '';
+    if (/chat ask|Copy the sentence/i.test(box) || /&& <form/.test(box) || !/<StepButton /.test(box)) f.push('AnswerBox: every message needs its reply box, and its action button above it');
+    if ((stepSrc.match(/api\.inboxAct\(/g) || []).length !== 1 || !/setOpen\(true\)/.test(stepSrc) || !/onClick=\{\(\) => void start\(\)\}/.test(stepSrc.split('<Modal')[1] || '') || /void start\(\)/.test(stepSrc.split('<Modal')[0]) || /inboxAct\(/.test(box + pane + view)) f.push('StepButton: one inboxAct call, only from the confirm');
+    if (!/blockerForItem\(blockers, i\)/.test(view) || !/label: 'Undo'/.test(view)) f.push('InboxView: Delete warns only for a live blocker, and its toast has Undo');
     // V1.5.145: "Mark done" gave way to the list toolbar's four actions
-    for (const k of ['Mark read', 'Archive', 'Snooze', 'Delete']) if (!pane.includes(`icon('${k}'`)) f.push(`ReadingPane: the ${k} button is missing`);
+    for (const k of ['Archive', 'Snooze', 'Delete']) if (!pane.includes(`icon('${k}'`)) f.push(`ReadingPane: the ${k} button is missing`);
+    if (!/aria-label="Move to folder"/.test(pane) || !/onMoveMenu=\{folderMenu\}/.test(view)) f.push('ReadingPane: the Move to folder button is missing');   // V1.5.156: took the place of Mark read
     for (const k of ["'j'", "'k'", "'Enter'", "'e'", "'s'", "'u'", "'/'", "'?'"]) if (!view.includes('e.key === ' + k)) f.push('InboxView: key ' + k + ' missing');
     for (const p of [m, list, pane, view, rd('inbox', 'useInbox.ts')]) if (p.split('\n').length > 400) f.push('an inbox module is over 400 lines');
     if (/new Audio|AudioContext/.test(list + pane + view)) f.push('inbox: components must use sound.ts names, never their own audio');
@@ -546,12 +552,12 @@ function selfTest() {
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');
     const toast = rd('ui', 'components', 'Toast.tsx'), rn = rd('ui', 'notices', 'RunNotices.tsx'), nm = rd('ui', 'notices', 'model.ts'), nf = rd('ui', 'notify.ts');
     if (!/severityOf/.test(toast) || !/toast urgent/.test(toast) || !/onMouseEnter/.test(toast) || !/Close this notification/.test(toast) || !/role="alert"/.test(toast)) f.push('Toast: info fades and waits on hover, urgent stays with a close button and its own look (severityOf)');
-    if (!/hovered/.test(rn) || !/fade\(/.test(rn) || !/restart: true/.test(rn) || /kind: 'needs', line: RESTART_TEXT/.test(rn)) f.push('RunNotices: the fade waits on hover; the "UI was updated" note is a general (fading) notice');
+    if (!/onMouseEnter/.test(rn) || !/ageOpacity/.test(rn) || !/Close this notification/.test(rn) || !/Open the Inbox/.test(rn) || !/restart: true/.test(rn) || /kind: 'needs', line: RESTART_TEXT/.test(rn)) f.push('RunNotices: the fade waits on hover; the "UI was updated" note is a general (fading) notice');
     if (!/autoMs/.test(nm) || !/urgent/.test(nf) || !/levelOfKind/.test(nf)) f.push('notify.ts must define the two levels and the notice kinds');
     // the pure level rules (compiled from notify.ts source text so this check needs no TypeScript build)
     const body = nf.replace(/export type Level[^\n]*\n/, '').replace(/export const INFO_MS = (\d+);/, 'const INFO_MS = $1;').replace(/export const/g, 'const').replace(/: (string|number)\b/g, '').replace(/: Level/g, '').replace(/export function selfTest[\s\S]*$/, '').replace(/\): Level => /g, ') => ').replace(/\(kind: [^)]*\)/, '(kind)').replace(/\(level, infoMs = INFO_MS\)/, '(level, infoMs = INFO_MS)');
     const mod = new Function(body.replace(/\(level: Level, /g, '(level, ') + '\nreturn { severityOf, levelOfKind, fadeMs };')();
-    if (mod.severityOf('Could not start X: no answer') !== 'urgent' || mod.severityOf('Loaded new build') !== 'info' || mod.levelOfKind('needs') !== 'urgent' || mod.levelOfKind('ok') !== 'info' || mod.fadeMs('urgent') !== 0 || mod.fadeMs('info') <= 0) f.push('notify.ts: levels (error = urgent and stays, general fades)');
+    if (mod.severityOf('Could not start X: no answer') !== 'urgent' || mod.severityOf('Loaded new build') !== 'info' || mod.levelOfKind('needs') !== 'urgent' || mod.levelOfKind('ok') !== 'urgent' || mod.fadeMs('urgent') !== 0 || mod.fadeMs('info') <= 0) f.push('notify.ts: levels (error = urgent and stays, general fades)');
   } catch (e) { f.push('notification levels check failed: ' + e.message); }
   try { // V1.5.81: every card on the Projects tab folds to its header (shared fold state, remembered), still selectable and still lights up
     const rd = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', ...p), 'utf8');

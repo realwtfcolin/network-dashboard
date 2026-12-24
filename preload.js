@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('api', {
   debugCardStart: (id) => ipcRenderer.invoke('debugcard:start', id),
   installRun: (project, round, command) => ipcRenderer.invoke('install:run', String(project), String(round), String(command)),
   installStatus: (project, round) => ipcRenderer.invoke('install:status', String(project), String(round)),
+  inboxAction: (key) => ipcRenderer.invoke('inbox:action', String(key)),   // V1.5.158: the action button of an Inbox message
+  inboxAct: (key, shown, confirmed) => ipcRenderer.invoke('inbox:act', String(key), String(shown), confirmed === true),
   requeueCheck: (name) => ipcRenderer.invoke('requeue:check', String(name)),
   requeueRound: (name, round, allow) => ipcRenderer.invoke('requeue:round', String(name), String(round), Array.isArray(allow) ? allow.map(String) : []),
   requeueTask: (id) => ipcRenderer.invoke('requeue:task', String(id)),
@@ -103,7 +105,6 @@ contextBridge.exposeInMainWorld('api', {
   brainData: () => ipcRenderer.invoke('brain:data'),                              // V1.3.14: Roles & Skills tab
   adminHistory: () => ipcRenderer.invoke('admin:history'),
   adminState: () => ipcRenderer.invoke('admin:state'),
-  brainSuggest:(target, kind, text) => ipcRenderer.invoke('brain:suggest', String(target), kind === 'skill' ? 'skill' : 'role', String(text)),
   approveHandoff: (x, note) => ipcRenderer.invoke('handoff:approve', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   inboxReply: (msg, text) => ipcRenderer.invoke('inbox:reply', msg, String(text)),   // V1.5.148: msg = the message he replies to (checked in core/inboxanswer.js)

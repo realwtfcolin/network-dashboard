@@ -45,7 +45,9 @@ button.dbc-n:hover { background: rgba(255,255,255,.18); }
 .pcard-st.st-running { color: var(--c); }
 .pcard dl { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12.5px; align-items: center; }
 .pcard dt { color: var(--faint); }
-.pcard-time { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.pcard-time { display: inline-flex; align-items: center; gap: 6px; font: inherit; color: inherit; background: none; border: var(--bw) solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
+.pcard-time:hover { border-color: var(--accent-vault); background: color-mix(in srgb, var(--accent-vault) 16%, transparent); }
+.pcard-time:focus-visible { outline: 2px solid var(--accent-vault); outline-offset: 2px; }
 /* V1.5.111: time picker and the Vault check's Recent checks list */
 .tp { display: flex; justify-content: center; align-items: flex-start; gap: 8px; margin: 12px 0; font-family: Inter, sans-serif; font-variant-numeric: tabular-nums; }
 .tp-col { display: flex; flex-direction: column; gap: 6px; width: 72px; }

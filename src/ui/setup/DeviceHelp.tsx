@@ -2,7 +2,7 @@
 // remote allowlist in src/ipc/channels.js (`remote: true`) and the NEVER list in src/core/remote.js.
 import { Glass } from '../components/Glass';
 
-const CAN = ['View everything', 'Run or stop rounds', 'Approve or decline', 'Suggest a change', 'Stop Fan Out workers', 'Clear a notice'];
+const CAN = ['View everything', 'Run or stop rounds', 'Approve or decline','Stop Fan Out workers', 'Clear a notice'];
 const PC_ONLY = ['Open folders and apps', 'Deploy, publish and git', 'Settings', 'Setup fixes', 'Start Fan Out', 'Turn remote access on or off'];
 
 export function DeviceHelp() {

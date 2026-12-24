@@ -55,7 +55,7 @@ export function InboxList({ folder, title, rows, now, openKey, cursor, picked, q
               <button type="button" className={`ib-star${r.st.star ? ' on' : ''}`} aria-label={r.st.star ? 'Unstar' : 'Star'} title={r.st.star ? 'Unstar (s)' : 'Star (s)'}
                 onClick={(e) => { e.stopPropagation(); onStar(r.key); }}><Star size={15} fill={r.st.star ? 'currentColor' : 'none'} /></button>
               <span className="ib-from" title={[r.snap.sender, r.snap.project].filter(Boolean).join(', ')}><i className="ib-dot" style={{ background: r.item ? r.item.color : 'var(--faint)' }} />{r.snap.sender}</span>
-              <span className="ib-text"><b className="ib-subj">{r.snap.subject}</b>{r.item && <span className="ib-snip"> - {r.item.snippet}</span>}</span>
+              <span className="ib-text"><b className="ib-subj">{r.snap.subject}</b>{r.item && !inTrash && <span className="ib-snip"> - {r.item.snippet}</span>}</span>
               <span className={`ib-label ${LABEL_CLASS[r.snap.label]}`}>{r.snap.label}</span>
               <span className="ib-age" title={Message.whenText(r.snap.time, dayOnlyKey(r.key))}>{ageOf(r.snap.time, now, dayOnlyKey(r.key))}</span>
               {live && (

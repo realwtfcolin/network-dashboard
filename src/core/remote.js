@@ -9,13 +9,14 @@ const { CHANNELS } = require('../ipc/channels');
 // Never callable remotely, even if someone marks them `remote: true` by mistake (defense in depth; selfTest flags it).
 const NEVER = [/^open:/, /openClaude$/i, /^setup:/, /^settings:/, /^remote:/, /^window:/, /^gh:/, /^deploy:/, /^publish:/, /^site:/,
   /^vault:(choose|cleanReports|savePositions)$/, /^run:(clearLock|reattach)$/, /^providers:set$/, /delete/i,
-  /^report:(open|send)$/, /^usage:setResets$/, /^alert:flash$/, /^fanout:(start|plan)$/];   // V1.4.2: starting workers stays on the PC
+  /^report:(open|send)$/, /^usage:setResets$/, /^alert:flash$/, /^fanout:(start|plan)$/,   // V1.4.2: starting workers stays on the PC
+  /^install:/, /^inbox:act/];   // V1.5.158: the action buttons of an Inbox message
 // V1.4.0: the read-only channels (beyond vault:load, now:build and overview:updates) that may cross; selfTest pins the exact set.
 const READ_ONLY = ['reports:all', 'reports:read', 'brain:data', 'admin:history', 'admin:state', 'usage:overview', 'runlog:list', 'runlog:detail', 'agents:list', 'providers:status', 'fanout:status'];
 const BASE_READ = ['vault:load', 'now:build', 'overview:updates'];
 // Remote calls that change something: each one gets a line in notes/Remote Log.md and must carry `confirmed: true` (V1.4.1).
 const CHANGES = new Set(['run:start', 'run:stop', 'run:stopExternal', 'run:clearPause', 'priority:set', 'handoff:approve', 'handoff:decline',
-  'brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:stop']);
+  'task:add', 'overview:clearUpdate', 'fanout:stop']);
 
 const never = (name) => NEVER.some((re) => re.test(name));
 function isRemoteChannel(name, list = CHANNELS) {
@@ -108,7 +109,7 @@ function selfTest() {
   const readSet = Object.entries(CHANNELS).filter(([n, c]) => c.remote === true && c.kind === 'invoke' && !CHANGES.has(n)).map(([n]) => n).sort().join(',');
   if (readSet !== [...BASE_READ, ...READ_ONLY].sort().join(',')) f.push('the remote read channels are not exactly the audited list: ' + readSet);
   // V1.4.1: the confirm rule. A change channel needs `confirmed: true` in the body; a read channel never does; the never-list stays unreachable.
-  for (const n of ['brain:suggest', 'task:add', 'overview:clearUpdate', 'fanout:stop']) if (!changes(n) || !isRemoteChannel(n)) f.push(`"${n}" should be a confirmed change`);
+  for (const n of ['task:add','overview:clearUpdate', 'fanout:stop']) if (!changes(n) || !isRemoteChannel(n)) f.push(`"${n}" should be a confirmed change`);
   // V1.4.2: the remote Fan Out set is exactly stop (a change) and status (a read); start and plan are PC-only.
   const fo = Object.entries(CHANNELS).filter(([n, c]) => /^fanout:/.test(n) && c.remote === true).map(([n]) => n).sort().join(',');
   if (fo !== 'fanout:status,fanout:stop') f.push('the remote Fan Out channels must be exactly fanout:stop and fanout:status: ' + fo);

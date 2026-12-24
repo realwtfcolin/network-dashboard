@@ -1,6 +1,6 @@
 /* V1.3.14: Roles & Skills (brain + ranked table), ported from notes/mockup/R7 Mockup (brain 3D).html. */
 /* V1.5.62 (Colin 2026-12-20): Roles & Skills is a LEFT side panel (about 20% wide, min 300px) that scrolls on its own; the brain takes the rest of the width and the full height. */
-.br-wrap { height: 100%; min-height: 0; display: flex; flex-direction: row; gap: 12px; overflow: hidden; }
+.br-wrap { height: 100%; min-height: 0; display: flex; flex-direction: row; overflow: hidden; }
 .br-panel { flex: 1 1 0; min-width: 0; min-height: 270px; position: relative; overflow: hidden; padding: 0; display: flex;
   background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 62%), var(--glass); }
 
@@ -46,53 +46,50 @@
 .gl .blk { width: 8px; height: 10px; border: var(--bw) solid rgba(255,255,255,.7); background: rgba(255,255,255,.3); border-radius: 2px; }
 .gl .em { width: 8px; height: 10px; border: var(--bw) dashed rgba(255,255,255,.35); border-radius: 2px; }
 
-.br-table { order: -1; flex: none; width: clamp(300px, 20%, 380px); min-height: 0; display: flex; flex-direction: column; padding: 10px 10px 10px 12px; }
+/* V1.5.154-2: the list's width comes from the divider (--br-list, views/Roles.tsx) */
+.br-grip { order: -1; flex: none; width: 12px; position: relative; z-index: 4; cursor: col-resize; touch-action: none; }
+.br-grip::after { content: ""; position: absolute; left: 5px; top: 8px; bottom: 8px; width: var(--bw); border-radius: 2px; background: var(--line); }
+.br-grip:hover::after, .br-grip:focus-visible::after, .br-grip:active::after { left: 4px; width: var(--bw-strong); background: rgba(255,255,255,.55); }
+.br-grip:focus-visible { outline: none; }
+.br-table { order: -2; flex: none; width: var(--br-list, 22%); min-width: 280px; max-width: 45%; min-height: 0; display: flex; flex-direction: column; padding: 10px 10px 10px 12px; }
 .br-th { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 6px; flex: none; flex-wrap: wrap; }
 .br-th .hide-narrow { display: none; }
 .br-th input { flex: 1 1 100%; min-width: 0; width: 100%; background: var(--glass); border: var(--bw) solid var(--line); border-radius: 12px; padding: 7px 12px; color: var(--text); font: inherit; font-size: 13px; outline: none; transition: border-color .2s, box-shadow .2s; }
 .br-th input:focus { border-color: rgba(255,255,255,.55); box-shadow: 0 0 0 3px rgba(255,255,255,.08); }
 .br-th .hint { font-size: 12px; color: var(--faint); }
 .br-th .est { flex: 1 1 100%; font-size: 11px; color: var(--faint); }
-.br-body { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; }
+.br-body { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 10px; }
 .br-empty { padding: 10px; font-size: 12.5px; color: var(--muted); }
-/* narrow panel: icon, name and suggest button on line 1; the short usage bar on line 2; the top skill on line 3 */
-.br-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 3px 9px; align-items: center; }
-.br-head { display: none; }
-.br-row .rk { display: none; }
-.br-row .br-ic { grid-row: 1 / span 3; align-self: start; }
-.br-row .nm { grid-column: 2; }
-.br-row .btn { grid-column: 3; grid-row: 1; }
-.br-row .us { grid-column: 2 / -1; }
-.br-row .tk3 { grid-column: 2 / -1; }
-.br-row { padding: 6px 8px; border-radius: 12px; cursor: pointer; transition: background .2s; animation: br-in .4s both; }
-.br-row:hover, .br-row.hov { background: rgba(255,255,255,.06); }
-.br-row.sel { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+/* V1.5.154-1: one card per entry: icon beside name and meta line, then usage and chip rows */
+.br-row { flex: none; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 11px 12px; border-radius: 12px;
+  background: rgba(255,255,255,.03); border: var(--bw) solid var(--line); cursor: pointer; transition: background .2s, border-color .2s; animation: br-in .4s both; }
+.br-row .br-ic { grid-column: 1; grid-row: 1; }
+.br-row .nm { grid-column: 2; grid-row: 1; min-width: 0; }
+.br-row .us, .br-row .tk3 { grid-column: 1 / -1; }
+.br-row:hover, .br-row.hov { background: rgba(255,255,255,.07); }
+.br-row.sel { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.55); }
 @keyframes br-in { from { opacity: 0; transform: translateY(-8px); } }
-.br-row .rk { font-size: 12px; color: var(--faint); text-align: right; }
 .br-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; color: var(--text);
   background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.2), rgba(255,255,255,.05) 65%); border: var(--bw) solid var(--line); }
 .br-ic svg { color: var(--muted); }
-.br-row .nm b { display: block; font-size: 13px; font-weight: 600; }
-.br-row .nm span { font-size: 11.5px; color: var(--faint); }
+.br-row .nm b, .br-row .nm > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.br-row .nm b { font-size: 13px; font-weight: 600; }
+.br-row .nm > span { font-size: 13px; color: var(--faint); }
 .br-row .us { display: flex; align-items: center; gap: 10px; }
-.br-row .us .ub { flex: none; width: 88px; height: 6px; border-radius: 7px; background: rgba(255,255,255,.07); overflow: hidden; }
+.br-row .us .ub { flex: 1; min-width: 0; height: 6px; border-radius: 7px; background: rgba(255,255,255,.07); overflow: hidden; }
 .br-row .us .f { display: flex; height: 100%; border-radius: 7px; overflow: hidden; transform-origin: left; animation: br-grow .9s cubic-bezier(.2,.9,.25,1) both; }
 .br-row .us .f i { display: block; height: 100%; }
-.br-row .us span { font-size: 12.5px; font-weight: 600; min-width: 34px; text-align: left; }
+.br-row .us > span { font-size: 13px; font-weight: 600; min-width: 34px; text-align: right; }
 @keyframes br-grow { from { transform: scaleX(0); } }
-.br-row .tk3 { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.br-row .tk3 em { font-style: normal; font-size: 11px; color: var(--faint); align-self: center; }
-.br-row .tk3 span { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: var(--glass); border: var(--bw) solid var(--line); color: var(--muted); white-space: nowrap; }
+.br-row .tk3 { display: flex; gap: 6px; min-width: 0; align-items: center; }
+.br-row .tk3 em { flex: none; font-style: normal; font-size: 13px; color: var(--faint); }
+.br-row .tk3 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: 999px; font-size: 13px; background: var(--glass); border: var(--bw) solid var(--line); color: var(--muted); white-space: nowrap; }
+.br-row .tk3 .more-n { flex: none; }
 .br-row .tk3 b { color: #fff; font-weight: 600; }
-.br-row .btn { padding: 5px 11px; font-size: 11.5px; border-radius: 9px; justify-self: end; }
 .br-row .more { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); line-height: 1.5; padding: 4px 0 6px; cursor: default; }
 .br-row .more h4 { font-size: 11.5px; color: var(--faint); font-weight: 600; margin: 8px 0 3px; }
 .br-row .more ul, .br-row .more ol { padding-left: 18px; }
 .br-row .more ul { list-style: disc; } .br-row .more ol { list-style: decimal; }
-.br-sug { display: flex; gap: 8px; margin-top: 10px; align-items: flex-start; }
-.br-sug textarea { flex: 1; min-height: 54px; resize: vertical; background: rgba(0,0,0,.3); border: var(--bw) solid var(--line); border-radius: 11px; padding: 8px 11px; color: var(--text); font: inherit; font-size: 12.5px; outline: none; }
-.br-sug textarea:focus { border-color: rgba(255,255,255,.55); }
-.br-sug .btn { padding: 7px 12px; font-size: 12px; }
 /* narrow windows (1000x700): narrower overlays so both fit side by side over the brain */
 @media (max-width: 1100px) {
   .br-side { width: 220px; }
@@ -107,8 +104,8 @@
   .br-3d { flex: none; height: 320px; }
   .br-side { position: static; flex: none; width: auto; overflow: visible; -webkit-text-stroke: 0; }
   .br-leg { position: static; width: auto; max-height: none; margin: 10px; }
-  .br-table { order: 0; width: auto; flex: none; min-height: 420px; }
-  .br-row .btn { min-height: 44px; }
+  .br-grip { display: none; }
+  .br-table { order: 0; width: auto; min-width: 0; max-width: none; flex: none; min-height: 420px; }
 }
 body.reduce .br-row, body.reduce .br-row .us .f { animation: none !important; transition-duration: .01s !important; }
 @media (prefers-reduced-motion: reduce) { .br-row, .br-row .us .f { animation: none !important; transition-duration: .01s !important; } }

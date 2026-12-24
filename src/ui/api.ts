@@ -53,6 +53,9 @@ export interface QueueRow { id: string; title: string; open: number; summary?: s
 export interface InstallCmd { command: string; show: string; kind: 'npm' | 'winget' | 'download'; packages?: string[]; url?: string; size?: string; folder?: string }
 export interface InstallRun { status: 'idle' | 'running' | 'done' | 'failed'; command: string; lines: string[]; note: string }
 export type InstallReply = ({ ok: true } & InstallRun) | { ok: false; error: string } | null;
+/** V1.5.158: the one exact step an Inbox message asks for (`inbox:action`), or why there is no button for it. */
+export type InboxStep = { ok: false; kind: string; why: string } | { ok: true; kind: string; button: string; show: string; project: string; effect: string; run: InstallRun | null };
+export type InboxStepReply = { ok: true; action: InboxStep | null } | { ok: false; error: string } | null;
 export interface Requeue { why: string; reason: string; allow?: string[]; inbox?: boolean; installs?: InstallCmd[]; askInstall?: string }
 export type RequeueInfo = { ok: true; rounds: Record<string, Requeue>; tasks: Record<string, Requeue> } | { ok: false; error: string };
 export interface QueueParked { id: string; title: string; parked: number; reason: string }
@@ -196,13 +199,14 @@ export interface DashboardApi {
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;
   reportsRead(name: string, file: string, archived?: boolean): Promise<{ ok: true; text: string; raw?: string; paired?: boolean } | { ok: false; error: string } | null>;
   brainData(): Promise<BrainDataResult>;
-  brainSuggest(target: string, kind: 'role' | 'skill', text: string): Promise<ApiResult>;
   approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   declineHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   // V1.5.107, V1.5.148: reply to an Inbox message (PC only; null on the phone). Optional: the app may not be restarted yet after an update.
   inboxReply?(msg: ReplyTarget, text: string): Promise<ApiResult | null>;
   inboxThreads?(): Promise<{ ok: true; threads: ReplyThread[] } | { ok: false; error: string } | null>;
   inboxSendFile?(msg: ReplyTarget, name: string, bytes: Uint8Array): Promise<ApiResult | null>;
+  inboxAction?(key: string): Promise<InboxStepReply>;   // V1.5.158: the message's action button (PC only)
+  inboxAct?(key: string, shown: string, confirmed: boolean): Promise<InboxStepReply>;
   handoffOpenLink(x: HandoffRef): Promise<ApiResult | null>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;

@@ -97,8 +97,8 @@
   .ib-actions .btn { flex: none; }
 }
 /* V1.5.84: right-click menu, folders in the sidebar, Deleted section, drag target */
-.ctx { position: fixed; z-index: 90; min-width: 190px; max-width: 300px; padding: 6px; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
-.ctx-it { text-align: left; font: inherit; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx { position: fixed; z-index: 90; max-height: calc(100vh - 16px); overflow-y: auto; min-width: 190px; max-width: 300px; padding: 6px; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.ctx-it { flex: none; text-align: left; font: inherit; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctx-it:hover:not(:disabled), .ctx-it.cur { background: rgba(255,255,255,.1); }
 .ctx-it:disabled { color: var(--faint); cursor: default; }
 .ctx-it.danger { color: var(--bad, #f87171); }
@@ -126,6 +126,7 @@
 .ib-when .ib-dot { background: var(--ib-who); }
 .ib-mail .ib-body { padding: 20px 22px 28px; }
 .ib-col { max-width: 70ch; font-size: 14.5px; line-height: 1.6; display: flex; flex-direction: column; gap: 22px; overflow-wrap: anywhere; }
+.ib-col.ib-gray { filter: grayscale(1); opacity: .65; }
 .ib-col .ib-h3 { margin: 0 0 6px; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text); }
 .ib-col .ib-p { font-size: 14px; }
 .ib-col .rp-p { margin: 0 0 10px; }
@@ -137,8 +138,6 @@
 .ib-col .rp-code { font-family: var(--font-mono); font-size: 12.5px; background: rgba(0, 0, 0, .3); padding: 1px 5px; border-radius: 6px; }
 .ib-col .rp-pre { font-family: var(--font-mono); font-size: 12.5px; background: rgba(0, 0, 0, .3); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; overflow-x: auto; white-space: pre; }
 .ib-need { padding: 14px 16px 16px; border-radius: var(--r-btn); background: var(--glass2); }
-.ib-suggest { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
-.ib-suggest b { margin-right: 6px; font-weight: 600; color: var(--text); }
 .ib-pics { display: flex; flex-wrap: wrap; gap: 10px; }
 .ib-pics > button { max-width: 100%; border: var(--bw) solid var(--line); border-radius: var(--r-btn); overflow: hidden; cursor: zoom-in; }
 .ib-pics > button:hover, .ib-pics > button:focus-visible { border-color: var(--text); }
@@ -160,6 +159,10 @@
 .ib-tmsg header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .ib-tmsg header b { font-weight: 600; color: var(--text); }
 .ib-tmsg header time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ib-copyrow { display: flex; justify-content: flex-end; }
+.ib-copy { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.ib-tmsg header .ib-copy { margin-left: auto; }
+.ib-tmsg header time + .ib-copy { margin-left: 0; }
 .ib-avatar.sm { width: 26px; height: 26px; font-size: 13px; }
 .ib-ttext { white-space: pre-wrap; }
 .ib-tstate { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); }
@@ -167,7 +170,7 @@
 .ib-reply { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: var(--bw-hair) solid var(--line); }
 .ib-reply .ib-faint { margin: 0; font-size: 13px; }
 .ib-reply .ib-note { margin: 0; font-size: 14px; line-height: 1.5; min-height: 78px; }
-.ib-reply .ib-suggest, .ib-reply .ib-msg { margin: 0; }
+.ib-reply .ib-msg { margin: 0; }
 .ib-reply .btn { display: inline-flex; align-items: center; gap: 6px; }
 .ib-sug { display: flex; align-items: flex-start; gap: 11px; padding: 11px 14px; text-align: left; border: var(--bw) solid var(--text); border-radius: var(--r-btn); background: var(--glass2); color: var(--text); cursor: pointer; }
 .ib-sug:not(:disabled):hover, .ib-sug:focus-visible { background: rgba(255, 255, 255, .14); }
@@ -178,7 +181,17 @@
 .ib-reply .ib-drop { justify-content: center; padding: 16px; border-style: dashed; cursor: pointer; }
 .ib-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .ib-choices .ib-tool { height: auto; min-height: 28px; font-size: 13px; white-space: normal; text-align: left; }
-.ib-sendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+/* V1.5.151: the reply sits at the bottom of the card, full width; Send leads the button row, "Open the project" ends it */
+.ib-mail .ib-body { display: flex; flex-direction: column; gap: 22px; }
+.ib-mail .ib-body > * { flex: none; }
+.ib-mail .ib-reply { margin-top: auto; }
+.ib-reply .ib-sug { align-self: flex-start; max-width: 100%; }
+.ib-reply .ib-sendhint { margin-top: 8px; }
+.ib-step { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }   /* V1.5.158: the action button of a message, with its result */
+.ib-step .bk-pre { width: 100%; margin: 0; }
+.ib-sendslot { display: flex; }
+.ib-sendslot:empty, .ib-sendslot:empty + .ib-vsep { display: none; }
+.ib-actions .ib-openproj { margin-left: auto; }
 @media (max-width: 759px) {
   .ib-tmsg.mine { margin-left: 14px; }
   .ib-choices .ib-tool { padding: 0 9px; }
@@ -188,6 +201,7 @@
   .ib-when { flex: 1 1 100%; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; text-align: left; }
   .ib-mail .ib-body { padding: 16px 14px 22px; }
   .ib-files li { flex-wrap: wrap; }
+  .ib-mail .ib-actions { flex-wrap: wrap; }
 }
 /* V1.5.84: with Delete (and Restore / Delete forever) the toolbar can be wider than a narrow list: it wraps instead of cutting off */
 .ib-tools { flex-wrap: wrap; row-gap: 6px; }

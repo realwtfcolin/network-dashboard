@@ -23,6 +23,7 @@ export const Message = messageMod as unknown as {
   fromHandoff(x: HandoffLine, o: { project: string; blocked: boolean; report: Mail['attachments']['report'] }): Mail;
   fromRound(r: { project: string; round: string; fail: boolean; text: string; file: string; result?: string; facts?: RoundFacts }): Mail;
   fromUsage(title: string, summary: string): Mail;
+  reportFacts(full: string): RoundFacts;
   whenText(t: number, dayOnly: boolean): string;
   plain(s: string): string;
 };
@@ -41,7 +42,9 @@ export interface InboxItem {
   thread?: ReplyThread;   // V1.5.148: his replies to it and the answers (label Waiting or Answered)
 }
 /** What is kept of a handled item, so Archive can still list it after the vault drops it. */
-export interface Snap { subject: string; sender: string; project: string; label: Label; time: number }
+export interface Snap { subject: string; sender: string; project: string; label: Label; time: number; keep?: Kept }
+/** V1.5.152: the content kept with a handled item, so it still opens after the vault drops it. */
+export type Kept = Pick<InboxItem, 'mail' | 'color' | 'report' | 'thread' | 'usage' | 'handoff'>;
 export interface ItemState extends OrgState { star?: boolean; read?: boolean; snooze?: number; arch?: number; snap?: Snap; answers?: number /* answers seen, V1.5.148 */ }   // + trash, folder, gone (inboxorg.ts)
 export type StateMap = Record<string, ItemState>;
 
@@ -197,7 +200,18 @@ export function useInboxState(): StateMap {
   useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => version);
   return load();
 }
-export const snapOf = (i: InboxItem): Snap => ({ subject: i.subject, sender: i.sender, project: i.project, label: i.label, time: i.time });
+export const snapOf = (i: InboxItem): Snap => ({ subject: i.subject, sender: i.sender, project: i.project, label: i.label, time: i.time,
+  keep: { mail: i.mail, color: i.color, report: i.report, thread: i.thread, usage: i.usage, handoff: i.handoff } });
+
+/** V1.5.152: a message archived before its content was kept. A handoff's key holds its whole line (ownerinbox.keyOf). */
+export function fromKey(key: string, snap: Snap): Kept | null {
+  if (!key.startsWith('h|')) return null;
+  const [date, from, to, type, ...rest] = key.slice(2).split('|');
+  if (!rest.length) return null;
+  const handoff = { date, from, to, type, text: rest.join('|') } as HandoffLine, project = snap.project;
+  const report = reportRef(handoff.text, project ? [project] : []);
+  return { mail: Message.fromHandoff(handoff, { project, blocked: snap.label === 'Blocked', report }), color: colorOf(project), report, handoff };
+}
 
 /** Returns failures (same convention as the other ui selfTests). */
 export function selfTest(): string[] {
@@ -249,6 +263,8 @@ export function selfTest(): string[] {
   if (w1.length !== 5 || on?.label !== 'Waiting' || gone?.label !== 'Answered' || gone.handoff || gone.snippet !== 'Done it.' || counts(w1, {}, now).total !== 3) f.push('withThreads');
   if (!unseen(gone, { read: true, arch: 1 }) || unseen(gone, { answers: 1 }) || unseen(on, {}) || wake({ arch: 1, star: true }).arch !== undefined || !wake({ star: true }).star) f.push('a new answer wakes its message once');
   if (!replyTarget(a[0]).handoff || !on || replyTarget(on).handoff) f.push('only the first reply carries the handoff line');
+  const rebuilt = fromKey(items.find((i) => i.handoff === ask)!.key, snapOf(a[0]));
+  if (snapOf(a[0]).keep?.mail !== a[0].mail || rebuilt?.mail.title !== 'Pick an engine' || fromKey('r|Px|f.md', snapOf(a[0]))) f.push('an archived message keeps or recovers its content');
   if (commandIn('run `npm run ui:build` now') !== 'npm run ui:build') f.push('commandIn');
   return f;
 }

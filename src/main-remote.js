@@ -29,7 +29,6 @@ const SHAPE = {
   'providers:status': (a) => [!!a[0]],
   'reports:all': () => [], 'brain:data': () => [], 'admin:history': () => [], 'admin:state': () => [], 'usage:overview': () => [], 'fanout:status': () => [], 'agents:list': () => [],
   // V1.4.1: small edits (argument shaping copied from preload.js)
-  'brain:suggest': (a) => [String(a[0]), a[1] === 'skill' ? 'skill' : 'role', String(a[2])],
   'task:add': (a) => [a[0], a[1]], 'overview:clearUpdate': (a) => [String(a[0])],
   'fanout:stop': () => [],
   'run:stop': (a) => [a[0], !!a[1]], 'run:stopExternal': (a) => [a[0], !!a[1]],

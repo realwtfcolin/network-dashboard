@@ -66,14 +66,16 @@ function register(getWin, getVault) {
     return { ok: true, pid };
   }));
   // Publish live (Netlify): only where publish.can is true; the confirm happens in the renderer.
-  ipcMain.handle('publish:start', (_e, project) => safe(() => {
+  // `watch` (V1.5.158, the Publish button of an Inbox message) also gets each line and the end.
+  const publishNow = (project, watch) => {
     const all = projects(), p = all.find((x) => x.name === project);
     if (!p || !p.publish || !p.publish.can) throw new Error('This project has no Netlify setup.');
     if (p.deploy) throw new Error('This project uses the Deploy button.');
     if (p.running || p.deploying || runner.busy(project)) throw new Error('A round or deploy is running for this project.');
-    const pid = runner.startPublish(project, all.map((x) => ({ name: x.name, dir: x.dir })), (line) => send('run:line', { line, project, event: null }), (r) => send('run:exit', { ...r, project }));
+    const pid = runner.startPublish(project, all.map((x) => ({ name: x.name, dir: x.dir })), (line) => { send('run:line', { line, project, event: null }); if (watch) watch.line(line); }, (r) => { send('run:exit', { ...r, project }); if (watch) watch.exit(r); });
     return { ok: true, pid };
-  }));
+  };
+  ipcMain.handle('publish:start', (_e, project) => safe(() => publishNow(project)));
   // Take a published site offline / put it online (R5z55): same safety as Publish live; writes notes/Site State.md on success.
   const siteJob = (project, mode) => {
     const all = projects(), p = all.find((x) => x.name === project);
@@ -122,7 +124,7 @@ function register(getWin, getVault) {
     fs.unlinkSync(path.join(A(), `PAUSED-${p.slug}.txt`));
     return { ok: true };
   }));
-  return { start: startNow };   // V1.5.113: the nightly Vault check starts its run the same way as the button
+  return { start: startNow, publish: publishNow };   // V1.5.113: the nightly Vault check starts its run the same way as the button
 }
 
 module.exports = { register };
