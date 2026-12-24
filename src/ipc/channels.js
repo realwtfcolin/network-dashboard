@@ -125,7 +125,8 @@ const CHANNELS = {
   'fanout:status': { remote: true, kind: 'invoke', owner: 'src/main-fanout.js', does: 'Workers, merge step and times of the current or last fan-out.' },
   'handoff:approve': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Approve a needs-Colin handoff.' },
   'handoff:decline': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Decline a needs-Colin handoff.' },
-  'handoff:answer': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Write Colin\'s answer on a needs-Colin line and hand it to the role that asked.' },
+  'inbox:reply': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Colin\'s reply to an Inbox message: written on the needs-Colin line, which goes back to the role that asked, or queued as one task for the role that wrote the report. Never an approval, permission, install, delete, push or publish. Local window only.' },
+  'inbox:threads': { kind: 'invoke', owner: 'src/main-answer.js', does: 'The replies sent from the Inbox, each with its state in the queue and the role\'s answer (local window only).' },
   'handoff:needFile': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Copy the file Colin picked into that project\'s notes/Attachments and write its path on the line.' },
   'handoff:openLink': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Open the https link named on a needs-Colin line in the browser.' },
   // V1.3.6 remote access: local window only (never remote: true; src/core/remote.js refuses the whole remote: area)

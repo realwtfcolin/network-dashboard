@@ -6,7 +6,7 @@ const { addToNew } = require('./failreport');
 const { rewrite } = require('../services/safewrite');
 
 const clean = (s, max) => String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).replace(/\|/g, '/').trim();
-const buildTaskLine = (text, role) => { const t = clean(text, 600); if (!t) throw new Error('Nothing to add.'); const r = clean(role, 80) || 'Project Manager'; return `- ${require('./runsteps').fileLane(r, t)} | role: ${r}`; };   // V1.5.124-1: the lane is stored when filed
+const buildTaskLine = (text, role, max = 600) => { const t = clean(text, max); if (!t) throw new Error('Nothing to add.'); const r = clean(role, 80) || 'Project Manager'; return `- ${require('./runsteps').fileLane(r, t)} | role: ${r}`; };   // V1.5.124-1: the lane is stored when filed
 
 // V1.2.47-4: an open task (above "## Done") with the same role and text is never queued twice.
 const openPart = (t) => String(t || '').split(/^## Done/m)[0];
@@ -31,11 +31,11 @@ const BLOCKED_RE = /\b(was|were|is|are|got|been)\s+denied\b|\bdenied (again|the|
 const WORKED_AROUND_RE = /\bread-only\b[^\n]{0,40}?\bdenied, so I used (?:the )?(?:search|read|Grep|Glob)\b[\w ]{0,30}?\btools? instead\b/gi;
 const blocked = (text) => BLOCKED_RE.test(String(text || '').replace(WORKED_AROUND_RE, ''));
 
-function addTask(file, text, role) {
+function addTask(file, text, role, max) {
   try {
     // Audit 2026-12-18: guarded rewrite. A task that finishes (run-task.mjs moves its line to Done) while this
     // runs is no longer overwritten by our older copy of the file, which made the finished task run again.
-    const line = buildTaskLine(text, role);
+    const line = buildTaskLine(text, role, max);
     let duplicate = false;
     const vc = /\[vault-check \d{4}-\d{2}-\d{2}\]/.exec(line);   // V1.5.4: a day's Vault check is never queued again, even after it is done
     const r = rewrite(file, (raw) => { duplicate = hasOpen(raw, line) || (!!vc && raw.includes(vc[0])); return duplicate ? null : addToNew(raw, line); });

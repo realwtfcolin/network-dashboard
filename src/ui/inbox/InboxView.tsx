@@ -9,8 +9,8 @@ import { Modal } from '../components/Modal';
 import { Toast } from '../components/Toast';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import { api } from '../api';
-import { FOLDERS, folderRows, itemMarkKey, matches, patchState, snapOf, snoozeUntil, type Folder, type ItemState } from './inboxModel';
-import { TRASH, asFolder, clearFolderPatch, customId, isCustom, movePatch, purgePatch, restorePatch, trashPatch } from './inboxorg';
+import { FOLDERS, answersOf, folderRows, itemMarkKey, matches, patchState, snapOf, snoozeUntil, wake, type Folder, type ItemState } from './inboxModel';
+import { QUIET, TRASH, asFolder, clearFolderPatch, customId, isCustom, movePatch, purgePatch, restorePatch, trashPatch } from './inboxorg';
 import { addFolder, removeFolder, renameFolder, useFolderDefs } from './inboxFolders';
 import { markKey } from '../projects/attention';
 import { useInbox } from './useInbox';
@@ -58,17 +58,21 @@ export function InboxView() {
   const archiveKeys = (keys: string[]) => {
     const t = Date.now();
     mark(keys, 'handled');
-    patchState(keys, (s, k) => ({ ...withSnap(s, k), read: true, arch: t }));
+    patchState(keys, (s, k) => ({ ...withSnap(seeAnswers(s, k), k), arch: t }));
     clear(keys);
   };
-  const markRead = (keys: string[]) => { patchState(keys, (s) => ({ ...s, read: true })); mark(keys, 'read'); setPicked(new Set()); };
+  // V1.5.148: an answer counts as seen once its message is open or marked read (until then it keeps its message unread and in the Inbox)
+  const seeAnswers = (s: ItemState, k: string): ItemState => { const n = answersOf(byKey(k)); return n > (s.answers || 0) ? { ...wake(s), read: true, answers: n } : { ...s, read: true }; };
+  const newAnswer = !!open && answersOf(open.item) > (open.st.answers || 0);
+  useEffect(() => { if (openKey && newAnswer) patchState([openKey], seeAnswers); }, [openKey, newAnswer]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const markRead = (keys: string[]) => { patchState(keys, seeAnswers); mark(keys, 'read'); setPicked(new Set()); };
   const snooze = (keys: string[]) => { const t = snoozeUntil(); patchState(keys, (s) => ({ ...s, snooze: t })); clear(keys); };
   const star = (k: string) => patchState([k], (s) => ({ ...s, star: !s.star }));
   const pick = (keys: string[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const k of keys) { if (on) n.add(k); else n.delete(k); } return n; });
   // V1.5.84: folders, delete, restore. Delete only moves to Deleted (recoverable); an item that still needs Colin asks first, and its blocker stays on its project card.
   const moveKeys = (keys: string[], id: string | null) => { patchState(keys, (s, k) => movePatch(withSnap(s, k), id)); clear(keys); };
   const doDelete = (keys: string[]) => { const t = Date.now(); patchState(keys, (s, k) => trashPatch(withSnap(s, k), t)); clear(keys); setToast(`${keys.length} moved to Deleted`); };
-  const deleteKeys = (keys: string[]) => { if (!keys.length) return; const needs = keys.filter((k) => byKey(k) && !byKey(k)?.usage).length; if (needs) setAsk({ kind: 'delete', keys, needs }); else doDelete(keys); };
+  const deleteKeys = (keys: string[]) => { if (!keys.length) return; const needs = keys.filter((k) => { const i = byKey(k); return i && !QUIET.includes(i.label); }).length; if (needs) setAsk({ kind: 'delete', keys, needs }); else doDelete(keys); };
   const restoreKeys = (keys: string[]) => { patchState(keys, (s) => restorePatch(s)); clear(keys); setToast(`${keys.length} restored`); };
   const purgeNow = async (keys: string[]) => {
     setBusy(true);

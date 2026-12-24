@@ -18,6 +18,14 @@ export interface WindowReport {
   biggest: { name: string; used: number; minutes: number; outcome: string } | null;
 }
 export interface InboxFile { path: string; name: string; folder: string; bytes: number; image: string }
+/** V1.5.148: the message a reply belongs to, his replies and the role's answers (src/core/inboxanswer.js). */
+export interface ReplyMessage {
+  key: string; subject: string; sender: string; project: string; time: number; happened: string; need: string; details: string;
+  images: string[]; files: string[]; report: { project: string; file: string } | null;
+}
+export interface ReplyTarget extends ReplyMessage { handoff?: HandoffRef }
+export interface Reply { id: string; at: number; text: string; to: string; seen?: boolean; note?: string; answer: { date: string; ok: boolean; text: string } | null }
+export interface ReplyThread extends ReplyMessage { replies: Reply[] }
 export interface UsageOverview {
   windowReports?: WindowReport[];
   ok: true; points: UsagePoint[]; live: UsageLive | null;
@@ -191,9 +199,10 @@ export interface DashboardApi {
   brainSuggest(target: string, kind: 'role' | 'skill', text: string): Promise<ApiResult>;
   approveHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
   declineHandoff(x: HandoffRef, note?: string): Promise<ApiResult>;
-  // V1.5.107: answer an Inbox ask (PC only; null on the phone)
-  answerHandoff(x: HandoffRef, answer: string): Promise<ApiResult | null>;
-  handoffFile(x: HandoffRef, name: string, bytes: Uint8Array): Promise<ApiResult | null>;
+  // V1.5.107, V1.5.148: reply to an Inbox message (PC only; null on the phone). Optional: the app may not be restarted yet after an update.
+  inboxReply?(msg: ReplyTarget, text: string): Promise<ApiResult | null>;
+  inboxThreads?(): Promise<{ ok: true; threads: ReplyThread[] } | { ok: false; error: string } | null>;
+  inboxSendFile?(msg: ReplyTarget, name: string, bytes: Uint8Array): Promise<ApiResult | null>;
   handoffOpenLink(x: HandoffRef): Promise<ApiResult | null>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;

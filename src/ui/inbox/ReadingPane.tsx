@@ -1,26 +1,22 @@
-// V1.5.34: the Inbox reading pane (full screen with a back arrow on the phone). Approve and Decline go through the
-// existing handoff handlers (they write `APPROVED by Colin` / `Declined by Colin` exactly as the old inbox did).
+// V1.5.34: the Inbox reading pane (full screen with a back arrow on the phone).
 // V1.5.147: the item reads like an email: title, sender, date, a readable column, pictures, attachments (model: core/inboxmessage.js).
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, Archive, Check, Clock, FileText, FolderKanban, Image as ImageIcon, MailOpen, RotateCcw, Trash2, X } from 'lucide-react';
-import { api, type HandoffLine, type InboxFile } from '../api';
+// V1.5.148: the replies and the reply box under it (AnswerBox.tsx) took the place of Approve, Decline and the answer field.
+import { useEffect, useState, type CSSProperties } from 'react';
+import { ArrowLeft, Archive, Clock, FileText, FolderKanban, Image as ImageIcon, MailOpen, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { api, type InboxFile } from '../api';
 import { goTo } from '../nav';
 import { jumpToReport } from '../admin/jump';
 import { Modal } from '../components/Modal';
 import { RoleIcon } from '../components/RoleIcon';
 import { initials } from '../overview/model';
-import { inline, renderMarkdown } from '../reports/markdown';
+import { renderMarkdown } from '../reports/markdown';
 import { LABEL_CLASS } from './InboxList';
 import { Message, dayOnlyKey, type Folder, type Mail, type Row } from './inboxModel';
 import { TRASH } from './inboxorg';
 import { BlockerRow } from '../blockers/BlockerRow';
-import { AnswerBox } from './AnswerBox';
+import { ReplyBox, Thread } from './AnswerBox';
 import { UsageReport } from './UsageReport';
 import { blockerForItem, useBlockers } from '../blockers/useBlockers';
-
-// Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
-const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
-  ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
 
 interface Props {
   row: Row | null; folder: Folder; onBack: () => void; onDone: (key: string) => void;
@@ -29,34 +25,18 @@ interface Props {
 }
 
 export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, onSnooze, onDelete, onRestore, onPurge }: Props) {
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; err: boolean } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => { setNote(''); setBusy(false); setMsg(null); clearTimeout(timer.current); }, [row?.key]);
-  useEffect(() => () => clearTimeout(timer.current), []);
   const { rows: blockers } = useBlockers(row?.key);   // V1.5.60: the open item shows its blocker's action row
   const mail = row?.item?.mail, files = useMailFiles(mail);
 
   if (!row) return <div className="ib-pane ib-pane-empty"><p>Pick an item to read it.</p></div>;
   const it = row.item, x = it?.handoff;
-  const act = async (fn: typeof api.approveHandoff, word: string) => {
-    if (!x) return;
-    setBusy(true);
-    const res = await fn(x, note).catch((e: Error) => ({ ok: false as const, error: e.message }));
-    if (!res || !res.ok) { setMsg({ text: (res && !res.ok && res.error) || 'Could not save.', err: true }); setBusy(false); return; }
-    setMsg({ text: word, err: false });
-    timer.current = setTimeout(() => onDone(row.key), 1200);
-  };
   const openHistory = () => { if (!it?.report) return; jumpToReport(it.report.project, it.report.file, false); goTo('Admin'); };
   const blk = blockerForItem(blockers, it);
-  // a parked or permission item is answered only by its own buttons above: Approve or Decline would hide it and leave the round parked
-  const byBlocker = blk?.kind === 'parked' || blk?.kind === 'permission';
-  const when = Message.whenText(row.snap.time, dayOnlyKey(row.key));
+  const when = Message.whenText(it?.thread ? it.thread.time : row.snap.time, dayOnlyKey(row.key));   // the list shows the last reply's time, the message its own
 
   // V1.5.145: these only move the message; in Archive and Deleted only the ones that apply show (as in the list toolbar)
   const inTrash = folder === TRASH, live = folder !== 'Archive' && !inTrash;
-  const icon = (label: string, title: string, Icon: typeof X, run: (keys: string[]) => void) => (
+  const icon = (label: string, title: string, Icon: LucideIcon, run: (keys: string[]) => void) => (
     <button type="button" className="btn ib-icon" aria-label={label} title={title} onClick={() => run([row.key])}><Icon size={15} /></button>
   );
 
@@ -90,14 +70,10 @@ export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, on
               {renderMarkdown(mail.happened)}
             </section>
             <MailImages key={'i' + row.key} files={files} />
-            <section className="ib-need">
+            {mail.need && <section className="ib-need">
               <h3 className="ib-h3">What I need from you</h3>
               {renderMarkdown(mail.need)}
-              {mail.reply && <p className="ib-suggest"><b>Suggested reply</b> {inline(mail.reply.text)}</p>}
-              {x && /^colin$/i.test(x.to.trim()) && x.needsColin && <AnswerBox key={row.key} x={x} subject={row.snap.subject} onDone={() => onDone(row.key)} />}
-              {x && !byBlocker && <textarea className="ib-note" rows={2} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note for the Project Manager (max 200 characters)" />}
-              {msg && <div className={`ib-msg${msg.err ? ' err' : ''}`} role="status">{msg.text}</div>}
-            </section>
+            </section>}
             {(files.length > 0 || it.report) && <section>
               <h3 className="ib-h3">Attachments</h3>
               <ul className="ib-files">
@@ -112,13 +88,13 @@ export function ReadingPane({ row, folder, onBack, onDone, onRead, onArchive, on
               {x && <p className="ib-faint">A {x.type} from {x.from} to {x.to}, {x.date}</p>}
             </details>}
           </>}
+          {it?.thread && <Thread t={it.thread} color={it.color} />}
+          {it && !inTrash && <ReplyBox key={'r' + row.key} it={it} blocker={blk?.kind} onDone={() => onDone(row.key)} />}
         </div>
       </div>
       <div className="ib-actions">
-        {it && !it.usage && ((x && !byBlocker) || it.project) && <>
-          {x && !byBlocker && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void act(api.approveHandoff, approvedMsg(x))}><Check size={15} />Approve</button>}
-          {x && !byBlocker && <button type="button" className="btn ib-decline" disabled={busy} onClick={() => void act(api.declineHandoff, 'Declined. It was moved to Done.')}><X size={15} />Decline</button>}
-          {it.project && <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>}
+        {it && !it.usage && it.project && <>
+          <button type="button" className="btn" onClick={() => goTo('Projects')}><FolderKanban size={15} />Open the project</button>
           <span className="ib-vsep" aria-hidden="true" />
         </>}
         {inTrash ? <>

@@ -17,7 +17,11 @@
     const dm = /Details:\s*(.*)$/i.exec(t);
     return { hop: +hm[1], round: rm[1], ids, why: dm ? dm[1] : '' };
   };
-  const keyOf = (h) => { let x = 5381; const hi = hopInfo(h); const s = hi ? one(h.from) + '>' + one(h.to) + ':hop' + hi.hop + ':' + hi.round + ':' + hi.ids.join(',') : one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
+  // V1.5.148-2: a line Colin replied to in the Inbox goes back to the role that asked, one task per reply (never merged by its hop).
+  const REPLY_RULE = 'A reply is no approval: it never allows a permission, install, delete, push or publish. Start your final reply with your answer to Colin in plain words.';
+  const answerOf = (h) => (/^colin$/i.test(one(h && h.from)) ? (/^.*\bColin answered \d{4}-\d{2}-\d{2}: (.*)$/.exec(one(h.text)) || [, ''])[1] : '');
+  const cut = (s, n) => (s.length <= n ? s : s.slice(0, n).replace(/&[^;\s]{0,6}$/, '').trimEnd() + '…').replace(/"/g, "'");
+  const keyOf = (h) => { let x = 5381; const hi = answerOf(h) ? null : hopInfo(h); const s = hi ? one(h.from) + '>' + one(h.to) + ':hop' + hi.hop + ':' + hi.round + ':' + hi.ids.join(',') : one(h.from) + '>' + one(h.to) + ':' + one(h.text); for (let i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); };
   const kindOf = (h) => (KINDS.includes(h && h.tag) ? h.tag : 'finding');
   const kindOfTask = (text) => { const m = String(text || '').match(MARK); return m ? m[1] : 'other'; };
   // V1.2.56-1: THE one rule for "open": under ## Open, text not starting DONE/APPROVED, addressed to a role (not Colin: that is the Owner Inbox).
@@ -29,13 +33,14 @@
   // 2026-12-21: the Debugger saying "still parked after the Debugger's try" is its own second stop: the blocker has not changed, so it is
   // never queued back to it. The round stays in the queue's Parked section.
   const spent = (h) => /^debugger$/i.test(one(h && h.from)) && /still parked after the Debugger/i.test(one(h && h.text));
-  const queueable = (h) => open(h) && hopOf(h) <= HOPS && !spent(h);
+  const queueable = (h) => open(h) && (hopOf(h) <= HOPS || !!answerOf(h)) && !spent(h);
 
   // Lessons go to the Vault Librarian, changes to the Project Manager (V1.2.61: or the Debugger when addressed to it),
   // findings to their role (research -> Researcher).
   const DEBUG_TEXT = /\b(fix a report|failed and was parked|parked item|denied|bugs?|errors?|exceptions?|crash(es|ed)?|regression|broken|build (check )?failed|tests? (failed|denied)|exit 1|stack trace)\b/i;
   function roleFor(h) {
     const k = kindOf(h);
+    if (answerOf(h)) return one(h.to);
     if (k === 'lesson') return 'Vault Librarian';
     // V1.5.80 (Colin): debugging, bugs and coding failures go to the Debugger, never to General tasks (the Project Manager). That is every change to or from the Debugger
     // (its hop 2/2 follow-ups too: a failed second try goes to Colin, not round again) and any change whose text is about a failure, a parked item, a denied command or a bug.
@@ -43,7 +48,12 @@
     return /\b(research|look up|web search|search the web)\b/i.test(h.text || '') ? 'Researcher' : one(h.to);
   }
   function taskFor(h) {
-    const k = kindOf(h), hi = hopInfo(h), role = roleFor(h);
+    const k = kindOf(h), hi = hopInfo(h), role = roleFor(h), said = answerOf(h);
+    if (said) {
+      const title = (/\bTitle:\s*(.*?)\s*(?=Asking you to|Suggested (?:decision|reply):|Choices:|Needs file:|Details:|Hand step:|Colin answered|$)/.exec(one(h.text)) || [])[1] || one(h.summary || h.text);
+      const about = hi ? `Fix a Report: round ${hi.round} has parked items ${cut(hi.ids.join(', '), 60)} (hop ${hi.hop}/2, from Colin). Colin replied` : `Act on Colin's reply to your message "${cut(title, 80)}"`;
+      return { role, kind: k, key: keyOf(h), text: `${about}: "${cut(said, 140)}" (all of it: the end of that line in [[Handoffs]]). ${REPLY_RULE} [reply ${keyOf(h)}] [hq ${k} ${keyOf(h)}]` };
+    }
     if (hi && role === 'Debugger') return { role, kind: k, key: keyOf(h),
       text: `Fix a Report: round ${hi.round} has parked items ${hi.ids.join(', ')} (hop ${hi.hop}/2, from ${one(h.from) || 'a role'}). Reason: ${hi.why.slice(0, 260) || 'see the handoff'} (see [[Handoffs]]) [hq ${k} ${keyOf(h)}]` };
     return { role, kind: k, key: keyOf(h),
@@ -163,6 +173,6 @@
     return f;
   }
 
-  const api = { hopInfo, open, closedText, keyOf, openList, countOpen, badgeFor, KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
+  const api = { REPLY_RULE, hopInfo, open, closedText, keyOf, openList, countOpen, badgeFor, KINDS, LABEL, kindOfTask, roleFor, taskFor, toQueue, staleLines, groupDupes, badgeText, countKinds, activeKinds, pickIndex, chipView, runView, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HQueue = api;
 })(typeof window !== 'undefined' ? window : globalThis);

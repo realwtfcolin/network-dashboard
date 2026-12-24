@@ -5,10 +5,10 @@
 import { useSyncExternalStore } from 'react';
 import { OwnerInbox } from '../core';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
-import type { HandoffLine, WindowReport } from '../api';
+import type { HandoffLine, Reply, ReplyTarget, ReplyThread, WindowReport } from '../api';
 import { reportOf, type PProject } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
-import { liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
+import { QUIET, liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
 import messageMod from '../../core/inboxmessage.js';
 
 /** V1.5.147: the one message model of every item (built in src/core/inboxmessage.js). Bodies are markdown. */
@@ -27,7 +27,7 @@ export const Message = messageMod as unknown as {
   plain(s: string): string;
 };
 
-export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you' | 'Report';
+export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you' | 'Report' | 'Waiting' | 'Answered';
 // V1.5.84: also Deleted (trash) and Colin's own folders (`f:<id>`); the rules for which item shows where are in inboxorg.ts
 export type Folder = string;
 export const FOLDERS: Folder[] = ['Inbox', 'Starred', 'Snoozed', 'Archive'];
@@ -38,10 +38,11 @@ export interface InboxItem {
   time: number; error: boolean; decide: boolean; command: string;
   handoff?: HandoffLine; report?: { project: string; file: string } | null;
   usage?: WindowReport;   // V1.5.115: a 5-hour window report (label Report)
+  thread?: ReplyThread;   // V1.5.148: his replies to it and the answers (label Waiting or Answered)
 }
 /** What is kept of a handled item, so Archive can still list it after the vault drops it. */
 export interface Snap { subject: string; sender: string; project: string; label: Label; time: number }
-export interface ItemState extends OrgState { star?: boolean; read?: boolean; snooze?: number; arch?: number; snap?: Snap }   // + trash, folder, gone (inboxorg.ts)
+export interface ItemState extends OrgState { star?: boolean; read?: boolean; snooze?: number; arch?: number; snap?: Snap; answers?: number /* answers seen, V1.5.148 */ }   // + trash, folder, gone (inboxorg.ts)
 export type StateMap = Record<string, ItemState>;
 
 const ARCHIVE_CAP = 200;
@@ -91,6 +92,35 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
   return out.sort((a, b) => b.time - a.time);
 }
 
+// ---- V1.5.148: replies ----
+/** Sent = saved, not in the queue yet; Waiting = in the queue for the role; Answered = its task ended. */
+export const replyState = (r: Reply): 'Sent' | 'Waiting' | 'Answered' => (r.answer ? 'Answered' : r.seen ? 'Waiting' : 'Sent');
+/** The message as it is sent with a reply. The handoff line goes along only for the first reply: after that it is no longer his. */
+export const replyTarget = (i: InboxItem): ReplyTarget => (i.thread ? { ...i.thread } : {
+  key: i.key, subject: i.subject, sender: i.sender, project: i.project, time: i.time, happened: i.mail.happened, need: i.mail.need, details: i.mail.details,
+  images: i.mail.attachments.images, files: i.mail.attachments.files, report: i.mail.attachments.report,
+  ...(i.handoff ? { handoff: { date: i.handoff.date, from: i.handoff.from, to: i.handoff.to, type: i.handoff.type, text: i.handoff.text } } : {}),
+});
+/** Put each thread on its message. A handoff he replied to has left the vault's list, so its message comes back from the thread. */
+export function withThreads(items: InboxItem[], threads: ReplyThread[]): InboxItem[] {
+  if (!threads.length) return items;
+  const left = new Map(threads.filter((t) => t.replies.length).map((t) => [t.key, t]));
+  const look = (t: ReplyThread) => {
+    const r = t.replies[t.replies.length - 1], label: Label = r.answer ? 'Answered' : 'Waiting';
+    return { thread: t, label, time: Math.max(r.at, r.answer ? dayMs(r.answer.date) : 0), error: false, decide: false, snippet: firstWords(Message.plain(r.answer ? r.answer.text : `You: ${r.text}`), 24) };
+  };
+  const out = items.map((i) => { const t = left.get(i.key); left.delete(i.key); return t ? { ...i, ...look(t) } : i; });
+  for (const t of left.values()) {
+    const mail: Mail = { from: t.sender, to: 'Colin', project: t.project, title: t.subject, dayOnly: dayOnlyKey(t.key), happened: t.happened, need: t.need, details: t.details, attachments: { images: t.images, files: t.files, report: t.report }, reply: null };
+    out.push({ key: t.key, sender: t.sender, project: t.project, color: colorOf(t.project), subject: t.subject, mail, command: '', report: t.report, ...look(t) });
+  }
+  return out.sort((a, b) => b.time - a.time);
+}
+export const answersOf = (i: InboxItem | null | undefined) => (i?.thread ? i.thread.replies.filter((r) => r.answer).length : 0);
+/** A new answer makes its message unread again and brings it back from Archive or Snoozed. */
+export const unseen = (i: InboxItem | null | undefined, s: ItemState | undefined) => answersOf(i) > (s?.answers || 0);
+export const wake = (s: ItemState | undefined): ItemState => { const n = { ...(s || {}), read: false }; delete n.arch; delete n.snooze; return n; };
+
 /** V1.5.67: the key of an item in the one handled/read state: `project|file` for a round report (the same key the project
  *  card uses), else the item key itself (a handoff). A newer report has a new file name, so it flags again. */
 export const itemMarkKey = (i: { key: string; report?: { project: string; file: string } | null }) =>
@@ -124,7 +154,7 @@ export function folderRows(items: InboxItem[], state: StateMap, folder: Folder, 
 
 /** Inbox folder counts: all that need Colin, the unread ones (the nav badge), and whether an unread one blocks work. */
 export function counts(items: InboxItem[], state: StateMap, now = Date.now()) {
-  const inbox = folderRows(items, state, 'Inbox', now).filter((r) => r.snap.label !== 'Report');   // V1.5.115: a report never needs Colin
+  const inbox = folderRows(items, state, 'Inbox', now).filter((r) => !QUIET.includes(r.snap.label));   // V1.5.115: a report never needs Colin; V1.5.148: nor does a message he replied to
   const unread = inbox.filter((r) => !r.st.read);
   return { total: inbox.length, unread: unread.length, error: unread.some((r) => !!r.item && r.item.error) };
 }
@@ -209,6 +239,12 @@ export function selfTest(): string[] {
   if (ar.length !== 200 || ar[0].key !== 'x204') f.push('Archive keeps the newest 200, newest first');
   if (ageOf(now - 2 * 3600000, now) !== '2h' || ageOf(now - 86400000, now) !== 'Yesterday' || ageOf(Date.parse('2026-12-18T10:00:00'), now) !== 'Dec 18') f.push('ageOf');
   if (ageOf(now, now, true) !== 'Today' || !a[0]?.mail.dayOnly || a[0]?.subject !== 'Pick an engine') f.push('a handoff keeps its date without a time, and its written title');
+  // V1.5.148: a thread sits on its message, or brings it back once the vault dropped it; it never counts as waiting on Colin
+  const th = (key: string, answer: Reply['answer']): ReplyThread => ({ ...replyTarget({ ...items[0], key, handoff: undefined }), replies: [{ id: 'a1', at: now, text: 'ok', to: 'Builder', seen: true, answer }] });
+  const w1 = withThreads(items, [th(k[0], null), th('h|gone', { date: '2026-12-20', ok: true, text: 'Done it.' })]), on = w1.find((i) => i.key === k[0]), gone = w1.find((i) => i.key === 'h|gone');
+  if (w1.length !== 5 || on?.label !== 'Waiting' || gone?.label !== 'Answered' || gone.handoff || gone.snippet !== 'Done it.' || counts(w1, {}, now).total !== 3) f.push('withThreads');
+  if (!unseen(gone, { read: true, arch: 1 }) || unseen(gone, { answers: 1 }) || unseen(on, {}) || wake({ arch: 1, star: true }).arch !== undefined || !wake({ star: true }).star) f.push('a new answer wakes its message once');
+  if (!replyTarget(a[0]).handoff || !on || replyTarget(on).handoff) f.push('only the first reply carries the handoff line');
   if (commandIn('run `npm run ui:build` now') !== 'npm run ui:build') f.push('commandIn');
   return f;
 }

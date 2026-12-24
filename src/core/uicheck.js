@@ -347,7 +347,10 @@ function selfTest() {
     if (!/n: inbox\.unread/.test(app)) f.push('App: the Inbox badge must be the unread count');
     if (!/export function selfTest/.test(m) || !/OwnerInbox\.ownerItems/.test(m) || !/r\.kind !== 'needs' && r\.kind !== 'fail'/.test(m) || !/localStorage/.test(m) || !/try \{/.test(m)) f.push('inboxModel.ts: items from ownerItems and failed or needs-you rounds only, state in localStorage with try/catch, selfTest');
     if (!/All clear: nothing needs you\./.test(list) || !/Select all/.test(list)) f.push('InboxList: empty state or Select all missing');
-    if (!/api\.approveHandoff/.test(pane) || !/api\.declineHandoff/.test(pane) || !/Open full report in History/.test(pane)) f.push('ReadingPane: Approve, Decline or the History link missing');
+    // V1.5.148: one suggested reply and the reply box took the place of Approve and Decline; a typed reply goes only through inboxReply, never approveHandoff
+    const box = rd('inbox', 'AnswerBox.tsx');
+    if (!/<ReplyBox /.test(pane) || !/<Thread /.test(pane) || /approveHandoff|declineHandoff/.test(pane) || !/Open full report in History/.test(pane)) f.push('ReadingPane: the reply box, the thread or the History link missing');
+    if (!/api\.approveHandoff/.test(box) || !/api\.declineHandoff/.test(box) || !/api\.inboxReply\(/.test(box) || !/refusal\(what\)/.test(box) || !/ctrlKey/.test(box) || /approveHandoff/.test((/const send = [\s\S]*?\n  };/.exec(box) || ['approveHandoff'])[0])) f.push('AnswerBox: the suggested reply, the typed reply or its refusals missing');
     // V1.5.145: "Mark done" gave way to the list toolbar's four actions
     for (const k of ['Mark read', 'Archive', 'Snooze', 'Delete']) if (!pane.includes(`icon('${k}'`)) f.push(`ReadingPane: the ${k} button is missing`);
     for (const k of ["'j'", "'k'", "'Enter'", "'e'", "'s'", "'u'", "'/'", "'?'"]) if (!view.includes('e.key === ' + k)) f.push('InboxView: key ' + k + ' missing');

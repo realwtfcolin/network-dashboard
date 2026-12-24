@@ -267,7 +267,7 @@ require('./src/main-live').register(currentVault);   // V1.5.116: the Clip N Far
 require('./src/main-appstatus').register(() => win, __dirname);   // V1.5.76: newest UI build id, "restart to update", whole-window reload
 require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);
-require('./src/main-answer').register(currentVault, notifyChanged);   // V1.5.107: answer an Inbox ask (local window only)
+require('./src/main-answer').register(currentVault, notifyChanged, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.5.107, V1.5.148: replies from the Inbox (local window only)
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
 require('./src/main-inbox').register(currentVault, notifyChanged);   // V1.5.84: Inbox Delete forever (confirmed, report files only)
