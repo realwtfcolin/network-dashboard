@@ -11,6 +11,7 @@ import { RoleIcon } from '../components/RoleIcon';
 import { initials } from '../overview/model';
 import { renderMarkdown } from '../reports/markdown';
 import answerMod from '../../core/inboxanswer.js';
+import replyRunMod from '../../core/replyrun.js';
 import { Message, replyState, replyTarget, type InboxItem } from './inboxModel';
 import { reloadThreads } from './useInbox';
 
@@ -20,7 +21,8 @@ const { parseNeeds, refusal, MAX_FILE, MAX_REPLY } = answerMod as unknown as { p
 // Same rule as the old Overview inbox (V1.2.58-2): a `to Colin` finding or note stays with Colin; a change goes to the Project Manager.
 const approvedMsg = (x: HandoffLine) => (/^colin$/i.test(String(x.to).trim()) && /^(finding|note)$/i.test(String(x.type).trim())
   ? 'Approved. It stays with you and was moved to Done.' : 'Approved. The Project Manager will apply it at the start of its next run.');
-const RESTART = 'Restart the dashboard first: this window is newer than the running app.';
+const { label: runLabel } = replyRunMod as unknown as { label: (run: NonNullable<Reply['run']>) => string };
+const RESTART ='Restart the dashboard first: this window is newer than the running app.';
 const EXACT = 'Please name the one exact step in backticks (the command, or the path of the file) and the project, so this message gets a button for it.';
 
 export function ReplyBox({ it, blocker, onDone, sendSlot }: { it: InboxItem; blocker?: BlockerKind; onDone: () => void; sendSlot: HTMLElement | null }) {
@@ -132,12 +134,25 @@ export function Thread({ t, color }: { t: ReplyThread; color: string }) {
 }
 
 function ThreadPair({ r, color }: { r: Reply; color: string }) {
-  const state = replyState(r), a = r.answer;
+  const state = replyState(r), a = r.answer, running = a ? undefined : r.run;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState('');
+  const runNow = async () => {
+    if (busy) return;
+    setBusy(true); setFailed('');
+    const res = api.inboxRunNow ? await api.inboxRunNow(r.id).catch((e: Error) => ({ ok: false as const, error: e.message })) : null;
+    if (!res || !res.ok) setFailed(!api.inboxRunNow ? RESTART : !res ? 'Do this one on the PC.' : res.error || 'Could not start it.');
+    await reloadThreads();
+    setBusy(false);
+  };
   return <>
     <article className="ib-tmsg mine">
       <header><b>You</b><span>to {r.to}</span><time>{Message.whenText(r.at, false)}</time></header>
       <p className="ib-ttext">{r.text}</p>
-      <p className="ib-tstate" title={STATE_TIP[state]}>{state === 'Waiting' ? <Clock size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}{state}{state === 'Waiting' && ` for ${r.to}`}{r.note && `. The task is parked: ${r.note}`}</p>
+      {running ? <p className="ib-tstate" role="status">{running.state === 'started' ? <Check size={13} aria-hidden="true" /> : <Clock size={13} aria-hidden="true" />}{runLabel(running)}
+        {running.state === 'blocked' && <button type="button" className="btn" disabled={busy} onClick={() => void runNow()}>Run now</button>}</p>
+        : <p className="ib-tstate" title={STATE_TIP[state]}>{state === 'Waiting' ? <Clock size={13} aria-hidden="true" /> : <Check size={13} aria-hidden="true" />}{state}{state === 'Waiting' && ` for ${r.to}`}{r.note && `. The task is parked: ${r.note}`}</p>}
+      {failed && <p className="ib-msg err" role="status">{failed}</p>}
     </article>
     {a && <article className="ib-tmsg" style={{ '--ib-who': color } as CSSProperties}>
       <header><RoleIcon className="ib-avatar sm" role={r.to} size={20} fallback={initials(r.to)} /><b>{r.to}</b><span>to Colin</span>{a.date && <time>{Message.whenText(Date.parse(`${a.date}T12:00:00`), true)}</time>}<CopyMessage text={a.text} /></header>

@@ -4,11 +4,11 @@
 const { CONFIG } = require('./config');
 const R = require('./remote');
 
-const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Inbox', 'Admin', 'Setup'];   // V1.5.34: Reports -> Inbox
+const VIEWS = ['Overview', 'Projects', 'Graph', 'Roles & Skills', 'Agents', 'Inbox', 'Admin', 'Settings'];   // V1.5.34: Reports -> Inbox
 // The only invoke channels the hidden window may call. Anything else is refused and recorded.
 const READ_ONLY = new Set(['vault:load', 'now:build', 'setup:check', 'setup:git', 'setup:projgit', 'obsidian:status', 'report:list', 'runlog:list',
   'runlog:detail', 'usage:model', 'usage:overview','overview:updates', 'reports:all', 'reports:read', 'brain:data',
-  'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'providers:status', 'remote:status',
+  'admin:history', 'admin:state', 'fanout:plan', 'fanout:status', 'autoall:summary', 'agents:list', 'agents:board', 'providers:status', 'remote:status',
   'usage:tokens', 'vaultcheck:view', 'debugcard:list', 'queue:list',
   'blockers:list', 'handled:list', 'safecmd:status', 'app:status', 'queue:tasks', 'hive:status', 'live:status']);   // 2026-12-21: the five read-only channels the new views call on load   // 2026-12-20: read-only channels the views call (runlog:list was already allowed)
 /** True when the check may let this channel through (never a changing or NEVER-listed channel). */
@@ -88,7 +88,7 @@ function selfTest() {
   if (unsafeMarks('<button data-qa="safe" onClick={x}>Zoom in</button>').length) f.push('safe control flagged');
   if (!unsafeMarks('<button data-qa="safe" onClick={x}>Run round</button>').length) f.push('Run round not flagged');
   if (!unsafeMarks('<button data-qa="safe" aria-label="Stop">x</button>').length) f.push('Stop label not flagged');
-  if (!/All 7 views opened and 3 buttons worked/.test(headline(VIEWS.map((v) => ({ view: v, ok: true, clicked: v === 'Graph' ? 3 : 0 })))))
+  if (!/All 8 views opened and 3 buttons worked/.test(headline(VIEWS.map((v) => ({ view: v, ok: true, clicked: v === 'Graph' ? 3 : 0 })))))
     f.push('headline all good');
   if (!/^1 problem: Graph /.test(headline([{ view: 'Graph', ok: false, errors: ['boom'] }]))) f.push('headline problem');
   if (!/tried to change/.test(headline([], ['run:start']))) f.push('headline refused');
@@ -327,10 +327,10 @@ function selfTest() {
     const stack = (rd('notices', 'notices.css').match(/\.nt-stack\s*\{([^}]*)\}/) || [])[1] || '';
     if (!/position:\s*fixed/.test(stack) || !/right:/.test(stack) || !/bottom:/.test(stack)) f.push('notices.css: .nt-stack must be position: fixed with right and bottom');
     const nt = rd('notices', 'RunNotices.tsx'), app = rd('App.tsx');
-    if (!/className="nt-stack"/.test(nt)) f.push('notices: RunNotices must render the .nt-stack card stack');
+    if (!/noticeSlot\(/.test(nt) || !/'nt-stack'/.test(rd('notices', 'column.ts'))) f.push('notices: RunNotices must render into the .nt-stack column');
     if (!/role=\{n\.kind === 'failed' \? 'alert' : 'status'\}/.test(nt)) f.push('notices: failures need role="alert", others role="status"');
     if (!/Live<\/span>\s*<div className="flex-1" \/>/.test(app)) f.push('App: the spacer between Live and the Claude chip is missing');
-    if (!/\.toast-stack\s*\{[^}]*position:\s*fixed[^}]*right:[^}]*bottom:/.test(rd("styles.css"))) f.push("styles.css: the toast stack must be fixed at the bottom right");
+    if (!/noticeSlot\('stay'\)/.test(rd('components', 'Toast.tsx')) || !/noticeSlot\('temp'\)/.test(rd('components', 'Toast.tsx'))) f.push('Toast: toasts must sit in the shared notification column');
     if (!/export function selfTest/.test(rd('notices', 'model.ts')) || !/HISTORY = 20/.test(rd('notices', 'model.ts'))) f.push('notices/model.ts: selfTest or the 20-item history cap missing');
   } catch (e) { f.push('notice slot check failed: ' + e.message); }
   try { // V1.5.34: the sidebar Reports tab is now the owner Inbox; reports live in Admin > History (inboxModel.ts selfTest runs in the UI harness)

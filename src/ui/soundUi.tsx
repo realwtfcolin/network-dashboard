@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { Glass } from './components/Glass';
 import { playAll, setSoundSettings, useSoundSettings } from './sound';
+import { useMotionPrefs } from './motionPrefs';
 
 export function SoundMute() {
   const s = useSoundSettings();
@@ -39,6 +40,17 @@ function VolumeControl({ text, name, value, onChange }: { text: string; name: st
       {arrow(`Raise ${name} by 10%`, <ChevronRight size={14} />, Math.floor(pct / 10) * 10 + 10, pct >= 100)}
       <span className="w-9 text-muted">{pct}%</span>
     </div>
+  );
+}
+
+// V1.6.3-1: the Reduce motion switch (was a sidebar button); same saved value, so the earlier choice is kept.
+export function MotionSetup() {
+  const { reduce, setReduce } = useMotionPrefs();
+  return (
+    <Glass className="p-6">
+      <h2 className="text-[17px] font-semibold">Motion</h2>
+      <div className="mt-3 flex flex-wrap items-center gap-3"><Switch on={reduce} label="Reduce motion" onChange={setReduce} /></div>
+    </Glass>
   );
 }
 

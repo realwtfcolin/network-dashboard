@@ -35,6 +35,6 @@ export function ConnectionBanner() {
   if (!isRemote || c === 'connected') return null;
   const text = c === 'reconnecting' ? 'Lost the connection to the PC; trying again quietly. Nothing is lost.'
     : c === 'offline' ? 'The PC cannot be reached. Check that the dashboard is open on the PC and that Tailscale is running there.'
-      : 'This link has expired. Make a new one in Setup on the PC.';
+      : 'This link has expired. Make a new one in Settings on the PC.';
   return <div className="chip" role="status" style={{ borderRadius: 10, justifyContent: 'center', fontSize: 12.5 }}>{text}</div>;
 }

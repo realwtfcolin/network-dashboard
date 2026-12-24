@@ -18,8 +18,10 @@ function register(getWin, getVault) {
   const send = (ch, msg) => { bus.emit(ch, msg); const w = getWin(); if (w && !w.isDestroyed()) w.webContents.send(ch, msg); };
   const projects = () => loadVault(getVault()).projects;
   const names = () => projects().map((p) => p.name);
-  const stopNames = () => names().concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(Lanes.laneKey), QS.KEYS.debug, QS.KEYS.vault);   // Stop also accepts a lane key or a queue's slot key
+  const stopNames = () => names().concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(Lanes.laneKey), QS.KEYS.debug, QS.KEYS.vault, handoffKeys());   // Stop also accepts a lane, queue slot or hand-off key
   const A = () => paths(getVault()).AUTOMATION;
+  // V1.6.1-2: one key per hand-off that holds a lock ("Handoff env-<date>-<time>-<hex>").
+  const handoffKeys = () => { try { return fs.readdirSync(A()).map((f) => /^\.lock-Handoff_env_(\d{8})_(\d{6})_([0-9a-f]{6})$/.exec(f)).filter(Boolean).map((m) => `Handoff env-${m[1]}-${m[2]}-${m[3]}`); } catch { return []; } };
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, error: String(e && e.message || e) }; } };
 
   const startNow = (raw) => safe(() => {
@@ -46,7 +48,7 @@ function register(getWin, getVault) {
     const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;
     const opts = { project: raw && raw.project, dryRun: !!(raw && raw.dryRun), rounds: isTask || untilDone ? undefined : raw && raw.rounds, untilDone, fivePerDollar,
       // Auto: the run script picks a level per step. Manual levels pass the level plus the overrides (forced for every step).
-      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane, queue: raw.queue } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
+      ...(isTask ? { priority: level === 'auto' ? '' : level, kinds: Array.isArray(raw.kinds) ? raw.kinds : [], role: taskRole, lane, queue: raw.queue, reply: raw.reply } : level === 'auto' ? { priority: 'auto' } : { priority: level, ...priority.overridesFor(level, v.priorityTable, role('Project Manager'), role('Builder')) }) };
     const project = isTask ? runner.jobKey(opts) : opts.project;   // events of a lane or queue slot carry its own key, so they never mix
     const auto = untilDone && !opts.dryRun;
     const pid = runner.startRun(opts, v.projects.map((p) => p.name), A(), (line) => send('run:line', { line, project, event: parseLine(line) }), (r) => {

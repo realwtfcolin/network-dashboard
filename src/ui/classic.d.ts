@@ -36,10 +36,13 @@ declare module '*/core/usagelog.js' { const m: unknown; export default m; }
 declare module '*/art/avatars.js' { const m: unknown; export default m; }
 declare module '*/core/ownerinbox.js' { const m: unknown; export default m; }
 declare module '*/core/inboxanswer.js' { const m: unknown; export default m; }
-declare module '*/core/inboxmessage.js' { const m: unknown; export default m; }
+declare module '*/core/replyrun.js' { const m: unknown; export default m; }
+declare module '*/core/inboxmessage.js'{ const m: unknown; export default m; }
 declare module '*/core/soundrules.js' { const m: unknown; export default m; }
 declare module '*/core/gtauto.js' { const m: unknown; export default m; }
 declare module '*/core/qslots.js' { const m: unknown; export default m; }
+declare module '*/core/noticecolumn.js' { const m: unknown; export default m; }
 declare module '*/core/runcolor.js' { const m: unknown; export default m; }
+declare module '*/core/sitemenu.js' { const m: unknown; export default m; }
 declare module '*/core/runstate.js' { const m: unknown; export default m; }
 declare module '*/core/colinnotice.js' { const m: unknown; export default m; }

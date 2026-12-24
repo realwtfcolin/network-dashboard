@@ -127,9 +127,9 @@ body.reduce .gnode-ripple { display: none; }
 @media (min-width: 760px) {
   /* V1.5.20: offsets follow the real column height (--dock-stack, written by RunDock) instead of fixed numbers */
   .g-view:has(.run-meter) .fo-chips { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 12px); }
-  .g-view:has(.fo-chips) .toast { bottom: 140px; }
-  .g-view:has(.run-meter) .toast { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 28px); }
-  .g-view:has(.run-meter):has(.fo-chips) .toast { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 68px); }
+  body:has(.g-view .fo-chips) .nt-stack { bottom: 158px; }
+  body:has(.g-view .run-meter) .nt-stack { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 46px); }
+  body:has(.g-view .run-meter):has(.g-view .fo-chips) .nt-stack { bottom: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 86px); }
   .g-view .fo-panel { max-height: calc(50% - var(--fo-b, 96px) - 14px); overflow-y: auto; }
   .g-view:has(.fo-chips) .fo-panel { --fo-b: 150px; }
   .g-view:has(.run-meter) .fo-panel { --fo-b: calc(var(--dock-bottom) + var(--dock-stack, 126px) + 16px); }

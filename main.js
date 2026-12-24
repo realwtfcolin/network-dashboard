@@ -214,7 +214,7 @@ function createWindow() {
     ...(ok(sw.x) && ok(sw.y) ? { x: sw.x, y: sw.y } : {}),
     minWidth: 1000, minHeight: 650,
     title: 'Network Dashboard', backgroundColor: '#14121c',
-    ...(fs.existsSync(path.join(__dirname, 'assets', 'dashboard.ico')) ? { icon: path.join(__dirname, 'assets', 'dashboard.ico') } : {}),
+    ...(fs.existsSync(path.join(__dirname, 'assets', 'app-icon.ico')) ? { icon: path.join(__dirname, 'assets', 'app-icon.ico') } : {}),
     ...(newUi ? { ...mainWindow.newUiOptions(__dirname), show: false } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
@@ -267,7 +267,7 @@ require('./src/main-live').register(currentVault);   // V1.5.116: the Clip N Far
 require('./src/main-appstatus').register(() => win, __dirname);   // V1.5.76: newest UI build id, "restart to update", whole-window reload
 require('./src/main-fanout').register(currentVault);   // V1.3.9: parallel workers (local window only)
 require('./src/main-handoff').register(currentVault, notifyChanged);
-require('./src/main-answer').register(currentVault, notifyChanged, { read: readSettings, update: (fn) => settings().update(fn) });   // V1.5.107, V1.5.148: replies from the Inbox (local window only)
+require('./src/main-answer').register(currentVault, notifyChanged, { read: readSettings, update: (fn) => settings().update(fn) }, UI_CHECK ? null : runs);   // V1.5.107, V1.5.148: replies from the Inbox (local window only); V1.5.159: each runs its task
 require('./src/main-autoall').register(currentVault, notifyChanged);   // V1.2.35
 require('./src/main-agents').register(currentVault, { read: readSettings, update: (fn) => settings().update(fn) });   // Subagents tab + provider status
 require('./src/main-inbox').register(currentVault, notifyChanged);   // V1.5.84: Inbox Delete forever (confirmed, report files only)

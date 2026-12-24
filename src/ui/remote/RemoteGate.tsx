@@ -13,7 +13,7 @@ export function RemoteGate({ children }: { children: ReactNode }) {
         <div className="glass max-w-[460px] p-6 text-center">
           <h1 className="text-[17px] font-semibold">Signed out</h1>
           <p className="mt-2 text-[14px] text-muted">
-            {out === 'expired' ? 'This link has expired. Make a new one in Setup on the PC.'
+            {out === 'expired' ? 'This link has expired. Make a new one in Settings on the PC.'
               : out === 'idle' ? 'You were signed out after 12 hours without use. Open the link from the dashboard on your PC again.'
                 : 'You signed out. Open the link from the dashboard on your PC again.'}
           </p>

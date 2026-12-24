@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useMotionPrefs } from '../motionPrefs';
 import { Toast } from '../components/Toast';
+import { runExitToast } from '../notices/column';
 import { projectColor } from '../tokens';
 import { colorOfRun } from '../projects/runColor';
 import { useRunState } from '../projects/runState';
@@ -29,10 +30,7 @@ export function Graph() {
   const reduce = flag || osReduce;
   const [toast, setToast] = useState<string | null>(null);
   const live = useLive({
-    onExit: (r) => {
-      const name = String(r.project || 'Run');
-      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : `${name}: ended (exit ${String(r.code)})`);
-    },
+    onExit: (r) => runExitToast(r, setToast),   // V1.5.160-2: no toast when a run card says it
   });
   const gate = useGate();
   const { data, steps: stepMap } = live;

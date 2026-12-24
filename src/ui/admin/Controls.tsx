@@ -97,7 +97,7 @@ export function Controls() {
 
       <Glass className="ad-card">
         <h2>Self-checks</h2>
-        <p className="ad-note">The same startup checks as the Setup tab.</p>
+        <p className="ad-note">The same startup checks as the Settings tab.</p>
         <div className="ad-row"><Button onClick={() => void selfChecks()} disabled={checking || isRemote} title={isRemote ? LOCAL_ONLY_NOTE : undefined}>{checking ? 'Checking…' : 'Run self-checks'}</Button></div>
         {checks && <p className="ad-status" role="status">{bad.length ? `${checks.length - bad.length} of ${checks.length} fine.` : `All ${checks.length} checks are fine.`}</p>}
         {bad.length > 0 && <ul className="ad-bad">{bad.map((c) => <li key={c.id}><b>{c.label}</b>{c.text ? `: ${c.text}` : ''}</li>)}</ul>}

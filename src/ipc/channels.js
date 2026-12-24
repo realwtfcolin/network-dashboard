@@ -128,6 +128,7 @@ const CHANNELS = {
   'handoff:decline': { remote: true, kind: 'invoke', owner: 'src/main-handoff.js', does: 'Decline a needs-Colin handoff.' },
   'inbox:reply': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Colin\'s reply to an Inbox message: written on the needs-Colin line, which goes back to the role that asked, or queued as one task for the role that wrote the report. Never an approval, permission, install, delete, push or publish. Local window only.' },
   'inbox:threads': { kind: 'invoke', owner: 'src/main-answer.js', does: 'The replies sent from the Inbox, each with its state in the queue and the role\'s answer (local window only).' },
+  'inbox:runNow': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Run now for a reply whose task did not start: the same one-task run, no extra permission (local window only).' },
   'handoff:needFile': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Copy the file Colin picked into that project\'s notes/Attachments and write its path on the line.' },
   'handoff:openLink': { kind: 'invoke', owner: 'src/main-answer.js', does: 'Open the https link named on a needs-Colin line in the browser.' },
   // V1.3.6 remote access: local window only (never remote: true; src/core/remote.js refuses the whole remote: area)
@@ -138,6 +139,7 @@ const CHANNELS = {
   'autoall:summary': { kind: 'invoke', owner: 'src/main-autoall.js', does: 'Write the Auto run summary line.' },
   // Subagents tab and agent providers (src/main-agents.js)
   'agents:list': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Roles, what each is doing, running work, provider status.' },
+  'agents:board': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Agents tab: in-queue, running, review and failed cards (read only).' },
   'providers:status': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Status of every agent provider (Claude Code, Codex).' },
   'providers:set': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Switch an optional provider on or off.' },
 };

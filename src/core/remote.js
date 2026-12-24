@@ -12,7 +12,7 @@ const NEVER = [/^open:/, /openClaude$/i, /^setup:/, /^settings:/, /^remote:/, /^
   /^report:(open|send)$/, /^usage:setResets$/, /^alert:flash$/, /^fanout:(start|plan)$/,   // V1.4.2: starting workers stays on the PC
   /^install:/, /^inbox:act/];   // V1.5.158: the action buttons of an Inbox message
 // V1.4.0: the read-only channels (beyond vault:load, now:build and overview:updates) that may cross; selfTest pins the exact set.
-const READ_ONLY = ['reports:all', 'reports:read', 'brain:data', 'admin:history', 'admin:state', 'usage:overview', 'runlog:list', 'runlog:detail', 'agents:list', 'providers:status', 'fanout:status'];
+const READ_ONLY = ['reports:all', 'reports:read', 'brain:data', 'admin:history', 'admin:state', 'usage:overview', 'runlog:list', 'runlog:detail', 'agents:list', 'agents:board', 'providers:status', 'fanout:status'];
 const BASE_READ = ['vault:load', 'now:build', 'overview:updates'];
 // Remote calls that change something: each one gets a line in notes/Remote Log.md and must carry `confirmed: true` (V1.4.1).
 const CHANGES = new Set(['run:start', 'run:stop', 'run:stopExternal', 'run:clearPause', 'priority:set', 'handoff:approve', 'handoff:decline',
@@ -40,7 +40,7 @@ function checkToken(given, storedHash) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 /** V1.4.2: the link's token also expires `hours` after it was made (madeAt = ms). A missing madeAt counts as expired. */
-const EXPIRED_MESSAGE = 'This link has expired. Make a new one in Setup on the PC.';
+const EXPIRED_MESSAGE = 'This link has expired. Make a new one in Settings on the PC.';
 function tokenExpired(madeAt, hours, now = Date.now()) {
   const h = Number(hours), m = Number(madeAt);
   return !Number.isFinite(m) || !(h > 0) || now - m >= h * 3600 * 1000 || now < m - 60000;

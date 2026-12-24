@@ -24,7 +24,7 @@ export interface ReplyMessage {
   images: string[]; files: string[]; report: { project: string; file: string } | null;
 }
 export interface ReplyTarget extends ReplyMessage { handoff?: HandoffRef }
-export interface Reply { id: string; at: number; text: string; to: string; seen?: boolean; note?: string; answer: { date: string; ok: boolean; text: string } | null }
+export interface Reply { id: string; at: number; text: string; to: string; seen?: boolean; note?: string; answer: { date: string; ok: boolean; text: string } | null; run?: { state: 'waiting' | 'started' | 'blocked'; why: string } }
 export interface ReplyThread extends ReplyMessage { replies: Reply[] }
 export interface UsageOverview {
   windowReports?: WindowReport[];
@@ -204,12 +204,14 @@ export interface DashboardApi {
   // V1.5.107, V1.5.148: reply to an Inbox message (PC only; null on the phone). Optional: the app may not be restarted yet after an update.
   inboxReply?(msg: ReplyTarget, text: string): Promise<ApiResult | null>;
   inboxThreads?(): Promise<{ ok: true; threads: ReplyThread[] } | { ok: false; error: string } | null>;
+  inboxRunNow?(id: string): Promise<ApiResult | null>;   // V1.5.159
   inboxSendFile?(msg: ReplyTarget, name: string, bytes: Uint8Array): Promise<ApiResult | null>;
   inboxAction?(key: string): Promise<InboxStepReply>;   // V1.5.158: the message's action button (PC only)
   inboxAct?(key: string, shown: string, confirmed: boolean): Promise<InboxStepReply>;
   handoffOpenLink(x: HandoffRef): Promise<ApiResult | null>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;
+  agentsBoard(): Promise<unknown>;
   providersStatus(force?: boolean): Promise<unknown>;
   providerSet(id: string, enabled: boolean): Promise<unknown>;
   remoteStatus(): Promise<RemoteResult>;

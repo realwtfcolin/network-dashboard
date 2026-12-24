@@ -29,7 +29,9 @@ function collapseDupes(text) {
 const BLOCKED_RE = /\b(was|were|is|are|got|been)\s+denied\b|\bdenied (again|the|my|\w*shell)|permission denied|no way to approve|(could not|couldn'?t) (run|do|complete|write|edit)|unable to (run|do|complete)/i;
 // A denied read-only command that was replaced by the search or read tools lost no work.
 const WORKED_AROUND_RE = /\bread-only\b[^\n]{0,40}?\bdenied, so I used (?:the )?(?:search|read|Grep|Glob)\b[\w ]{0,30}?\btools? instead\b/gi;
-const blocked = (text) => BLOCKED_RE.test(String(text || '').replace(WORKED_AROUND_RE, ''));
+// So did a denied write script when the reply says the file editor finished the job.
+const EDITOR_FALLBACK_RE = /\b(?:using|used) the (?:file editor|Edit tool)(?: instead)? after (?:a|the|one) (?:vault )?script was denied\b/gi;
+const blocked = (text) => BLOCKED_RE.test(String(text || '').replace(WORKED_AROUND_RE, '').replace(EDITOR_FALLBACK_RE, ''));
 
 function addTask(file, text, role, max) {
   try {
@@ -100,6 +102,8 @@ function selfTest() {
   if (blocked('I filed the lesson under Session habits. Nothing else changed.')) f.push('false blocked');
   if (blocked('One read-only shell command was denied, so I used the search and read tools instead.')) f.push('worked-around read flagged');
   if (!blocked('`npm run build` was denied, so I used the read tool instead.')) f.push('denied build not blocked');
+  if (blocked('I moved the handoff to Done, using the file editor after a script was denied.')) f.push('editor fallback flagged');
+  if (!blocked('I could not write the note, using the file editor after a script was denied.')) f.push('failed fallback not blocked');
   // V1.2.3-4: a queued line for every role parses back with that role.
   const { parseTasks } = require('./tasks');
   const roles = ['Project Manager', 'Builder', 'Spec Writer', 'QA Reviewer', 'Researcher', 'Art Director', 'Production Director', 'Vault Librarian'];

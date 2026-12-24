@@ -29,7 +29,7 @@
     ],
     "win": {
       "target": "portable",
-      "icon": "assets/dashboard.ico",
+      "icon": "assets/app-icon.ico",
       "artifactName": "Network Dashboard.${ext}"
     }
   },

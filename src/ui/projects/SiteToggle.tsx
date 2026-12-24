@@ -1,8 +1,8 @@
-// V1.5.119-1: "Take offline" / "Put online" on a published site's card. Same publish code as the old view (site:offline / site:online);
+// V1.5.119-1: "Take offline" / "Put online" for a published site. Same publish code as the old view (site:offline / site:online);
 // only Colin's click plus a confirm starts it. The job and its output live outside the card, so they survive a tab change.
+// V1.5.161-1: asked from the picture's right-click menu (LiveSiteTile.tsx); the card only shows the job.
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { api, isRemote, LOCAL_ONLY_NOTE } from '../api';
-import { Button } from '../components/Button';
+import { api } from '../api';
 import { onRunExitEvent, onRunLineEvent } from '../graph/useLive';
 
 interface Job { busy: boolean; title: string; lines: string[] }
@@ -32,34 +32,34 @@ async function startJob(name: string, offline: boolean, onStart: () => void, onR
   finish(`${verb}: failed, nothing changed`);
 }
 
-interface Props {
+export interface SiteToggleProps {
   name: string; siteState?: string; busy: boolean;
   confirm: (title: string, body: ReactNode, ok: string) => Promise<boolean>;
   onStart: () => void; onRefused: () => void;
 }
 
-export function SiteToggle({ name, siteState, busy, confirm, onStart, onRefused }: Props) {
-  const job = useSyncExternalStore(subscribe, () => jobs.get(name));
+export const useSiteJob = (name: string) => useSyncExternalStore(subscribe, () => jobs.get(name));
+
+export async function askSiteToggle({ name, siteState, confirm, onStart, onRefused }: SiteToggleProps) {
   const offline = siteState === 'offline';
   const label = offline ? 'Put online' : 'Take offline';   // same words as core/sitestate buttonLabel (that module needs Node)
-  async function click() {
-    const ok = await confirm(offline ? `Put ${name} back online?` : `Take ${name} offline?`, <>
-      <p>{offline
-        ? 'This publishes the code in the project folder as it is now, including changes not yet live.'
-        : 'This publishes an offline page over clipnfarm.netlify.app; visitors will not reach the app.'}</p>
-      <p className="g-muted">Each deploy also uses a few Netlify credits.</p>
-    </>, label);
-    if (ok) await startJob(name, offline, onStart, onRefused);
-  }
+  const ok = await confirm(offline ? `Put ${name} back online?` : `Take ${name} offline?`, <>
+    <p>{offline
+      ? 'This publishes the code in the project folder as it is now, including changes not yet live.'
+      : 'This publishes an offline page over clipnfarm.netlify.app; visitors will not reach the app.'}</p>
+    <p className="g-muted">Each deploy also uses a few Netlify credits.</p>
+  </>, label);
+  if (ok) await startJob(name, offline, onStart, onRefused);
+}
+
+/** The progress and result of the job on the card; nothing while there is none. */
+export function SiteJob({ name }: { name: string }) {
+  const job = useSiteJob(name);
+  if (!job) return null;
   return (
-    <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
-      <Button disabled={isRemote || busy || !!job?.busy} title={isRemote ? LOCAL_ONLY_NOTE : busy ? 'A run is going for this project' : undefined} onClick={() => void click()}>{label}</Button>
-      {job && (
-        <div role="status" style={{ marginTop: 6 }}>
-          <div className="g-muted">{job.title}{!job.busy && <button type="button" style={{ marginLeft: 8, textDecoration: 'underline' }} onClick={() => put(name, null)}>Dismiss</button>}</div>
-          <pre style={{ maxHeight: 120, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11, margin: '4px 0 0' }}>{job.lines.join('\n')}</pre>
-        </div>
-      )}
+    <div role="status" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>
+      <div className="g-muted">{job.title}{!job.busy && <button type="button" style={{ marginLeft: 8, textDecoration: 'underline' }} onClick={() => put(name, null)}>Dismiss</button>}</div>
+      <pre style={{ maxHeight: 120, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 11, margin: '4px 0 0' }}>{job.lines.join('\n')}</pre>
     </div>
   );
 }

@@ -1,0 +1,37 @@
+/* V1.6.0-2: the Agents tab. Existing tokens and borders (notes/Art Brief.md V1.5.16). */
+.ag-root { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; font-size: 13px; }
+.ag-root h2, .ag-root h3, .ag-panel h2, .ag-panel h3 { font-weight: 600; font-size: 14px; }
+.ag-muted { color: var(--muted); }
+.ag-error { color: var(--error); }
+.ag-empty { color: var(--muted); padding: 8px 0; text-align: center; }
+.ag-accounts { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+.ag-account { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ag-limit { display: grid; grid-template-columns: 56px 48px 1fr; gap: 8px; font-variant-numeric: tabular-nums; }
+/* V1.6.2-1: the panels and divider are the Roles & Skills ones (brain.css); only the order and contents differ. */
+.ag-split { flex: 1; height: auto; min-height: 300px; }
+.ag-split > .br-panel.ag-frame { flex-direction: column; padding: 12px; gap: 8px; }
+.ag-split > .br-grip, .ag-split > .br-table { order: 0; }
+.ag-board { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; }
+.ag-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; overflow-y: auto; }
+.ag-col > * { flex: none; }
+.ag-row { width: 100%; text-align: left; color: inherit; font: inherit; }
+.ag-row.ag-sub { margin-left: 20px; width: calc(100% - 20px); }
+.ag-col h2 span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ag-card { --c: var(--run-ring); display: flex; flex-direction: column; gap: 4px; padding: 12px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ag-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ag-step { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ag-wait { font-style: normal; color: var(--warn); }
+.ag-back { position: fixed; inset: 0; z-index: 55; background: rgba(5, 6, 10, .5); backdrop-filter: blur(var(--modal-blur)); display: flex; justify-content: flex-end; }
+.ag-panel { width: min(460px, 100%); height: 100%; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 12px; background: #0E1117; font-size: 13px; overflow-wrap: anywhere; }
+.ag-panel pre { font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: #07090D; border: var(--bw) solid var(--line); border-radius: var(--r-btn); padding: 12px; max-height: 40vh; overflow: auto; flex: none; }
+.ag-btn { align-self: flex-start; border: var(--bw) solid var(--line); border-radius: var(--r-btn); padding: 6px 14px; }
+.ag-head > .ag-btn { align-self: center; }
+.ag-stop { color: var(--error); border-color: var(--error); }
+
+@media (max-width: 759px) {
+  .ag-accounts, .ag-board { grid-template-columns: minmax(0, 1fr); }
+  .ag-root { height: auto; }
+  .ag-split { flex: none; min-height: 0; overflow: visible; gap: 16px; }
+  .ag-board { flex: none; grid-template-rows: none; }
+  .ag-col { max-height: 60vh; }
+}

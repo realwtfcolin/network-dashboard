@@ -27,7 +27,7 @@ const SHAPE = {
   // V1.4.0: read-only views (argument shaping copied from preload.js)
   'reports:read': (a) => [String(a[0]), String(a[1]), a[2] === true],
   'providers:status': (a) => [!!a[0]],
-  'reports:all': () => [], 'brain:data': () => [], 'admin:history': () => [], 'admin:state': () => [], 'usage:overview': () => [], 'fanout:status': () => [], 'agents:list': () => [],
+  'reports:all': () => [], 'brain:data': () => [], 'admin:history': () => [], 'admin:state': () => [], 'usage:overview': () => [], 'fanout:status': () => [], 'agents:list': () => [], 'agents:board': () => [],
   // V1.4.1: small edits (argument shaping copied from preload.js)
   'task:add': (a) => [a[0], a[1]], 'overview:clearUpdate': (a) => [String(a[0])],
   'fanout:stop': () => [],

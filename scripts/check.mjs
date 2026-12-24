@@ -92,10 +92,12 @@ try {
   for (const msg of rr.selfTest()) failures.push(`selfTest round-repeat: ${msg}`);
 } catch (e) { failures.push(`load: round-repeat: ${e.message}`); }
 // V1.5.38-5: a report is a summary + "(raw)" pair; writing, archiving and deleting keep the pair together.
-for (const n of ['report-pair', 'archive-reports', 'delete-old']) {
+// V1.5.162-2: verify-step (the hub's check: line, one fix attempt).
+// V1.6.1: handoff (each refusal, a malformed outbox, the start decision; starts no process).
+for (const n of ['report-pair', 'archive-reports', 'delete-old', 'verify-step', 'handoff']) {
   try {
     const m = await import(pathToFileURL(join(ROOT, '..', '..', 'Claude', 'Automation', n + '.mjs')).href);
-    for (const msg of m.selfTest()) failures.push(`selfTest ${n}: ${msg}`);
+    for (const msg of await m.selfTest())failures.push(`selfTest ${n}: ${msg}`);
   } catch (e) { failures.push(`load: ${n}: ${e.message}`); }
 }
 // V1.5.62: failures never repeat. An end-to-end simulation in a throw-away temp vault with a stub `claude` (never the real vault,

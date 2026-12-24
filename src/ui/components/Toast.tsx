@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { noticeSlot } from '../notices/column';
 import { AlertTriangle, X } from 'lucide-react';
 import { springs } from '../tokens';
 import { useMotionPrefs } from '../motionPrefs';
@@ -40,8 +42,8 @@ export function Toast({ message, onDone, ms = INFO_MS, action }: ToastProps) {
   const from = { opacity: 0, y: 20 };
   const exit = reduce ? { opacity: 0, transition: { duration: 0 } } : from;
   return (
-    <div className="toast-stack" aria-live="polite">
-      <AnimatePresence initial={false}>
+    <>
+      {createPortal(<AnimatePresence initial={false}>
         {urgent.map((u) => (
           <motion.div key={'u' + u.id} role="alert" title={u.text} className="glass toast urgent" initial={reduce ? false : from} animate={{ opacity: 1, y: 0 }} exit={exit} transition={springs.pop}>
             <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
@@ -49,6 +51,8 @@ export function Toast({ message, onDone, ms = INFO_MS, action }: ToastProps) {
             <button type="button" className="toast-x" aria-label="Close this notification" onClick={() => setUrgent((xs) => xs.filter((x) => x.id !== u.id))}><X size={14} aria-hidden="true" /></button>
           </motion.div>
         ))}
+      </AnimatePresence>, noticeSlot('stay'))}
+      {createPortal(<AnimatePresence initial={false}>
         {info && (
           <motion.div key={'i' + info.text} role="status" title={info.text} className="glass toast" initial={reduce ? false : from} animate={{ opacity: 1, y: 0 }} exit={exit} transition={springs.pop}
             onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
@@ -57,7 +61,7 @@ export function Toast({ message, onDone, ms = INFO_MS, action }: ToastProps) {
             <button type="button" className="toast-x" aria-label="Close this notification" onClick={() => setInfo(null)}><X size={14} aria-hidden="true" /></button>
           </motion.div>
         )}
-      </AnimatePresence>
-    </div>
+      </AnimatePresence>, noticeSlot('temp'))}
+    </>
   );
 }

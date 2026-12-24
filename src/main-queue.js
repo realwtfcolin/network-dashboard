@@ -179,4 +179,4 @@ function register(getVault, notifyChanged) {
   });
 }
 
-module.exports = { register, queueOf };
+module.exports = { register, queueOf, tagsOf, automation };

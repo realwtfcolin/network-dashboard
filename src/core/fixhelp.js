@@ -18,7 +18,7 @@
           'Open the folder (button below).',
           'Run the commands below in a terminal opened there. Or use Git Manage in the dashboard for the first commit.',
           'To connect GitHub: create an empty repo on github.com, then run: git remote add origin <repo url>  and  git push -u origin main',
-          'Click Re-check in Setup to see the line turn green.',
+          'Click Re-check in Settings to see the line turn green.',
         ],
         command: `cd ${q(dir)}\ngit init\ngit add .\ngit commit -m "First commit"`,
       };

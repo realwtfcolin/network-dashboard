@@ -109,11 +109,13 @@ contextBridge.exposeInMainWorld('api', {
   declineHandoff: (x, note) => ipcRenderer.invoke('handoff:decline', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }, note),
   inboxReply: (msg, text) => ipcRenderer.invoke('inbox:reply', msg, String(text)),   // V1.5.148: msg = the message he replies to (checked in core/inboxanswer.js)
   inboxThreads: () => ipcRenderer.invoke('inbox:threads'),
+  inboxRunNow: (id) => ipcRenderer.invoke('inbox:runNow', String(id)),   // V1.5.159: a reply that did not start
   inboxSendFile: (msg, name, bytes) => ipcRenderer.invoke('handoff:needFile', msg, String(name), bytes),
   handoffOpenLink: (x) => ipcRenderer.invoke('handoff:openLink', { date: x.date, from: x.from, to: x.to, type: x.type, text: x.text }),
   autoAllSummary: (st) => ipcRenderer.invoke('autoall:summary', st),   // V1.2.35
   agentsList: () => ipcRenderer.invoke('agents:list'),                      // Subagents tab: roles + what each is doing
-  providersStatus: (force) => ipcRenderer.invoke('providers:status', !!force), // agent providers (Claude Code, Codex)
+  agentsBoard: () => ipcRenderer.invoke('agents:board'),                    // V1.6.0: the Agents tab
+  providersStatus: (force) =>ipcRenderer.invoke('providers:status', !!force), // agent providers (Claude Code, Codex)
   providerSet: (id, enabled) => ipcRenderer.invoke('providers:set', id, !!enabled),
   remoteStatus: () => ipcRenderer.invoke('remote:status'),                 // V1.3.6: remote access (local window only)
   remoteSet: (on) => ipcRenderer.invoke('remote:set', on === true),

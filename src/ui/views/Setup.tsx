@@ -4,16 +4,17 @@ import { isRemote } from '../api';
 import { RemotePanel } from '../remote/RemotePanel';
 import { DeviceHelp } from '../setup/DeviceHelp';
 import { SetupChecks } from '../setup/SetupChecks';
-import { SoundSetup } from '../soundUi';
+import { MotionSetup, SoundSetup } from '../soundUi';
 
 export function Setup() {
   if (isRemote) {
     return (
       <div className="flex max-w-[760px] flex-col gap-4">
         <Glass className="p-6">
-          <h2 className="text-[17px] font-semibold">Setup</h2>
-          <p className="mt-2 text-[13px] text-muted">Setup and remote access can only be used on the PC.</p>
+          <h2 className="text-[17px] font-semibold">Settings</h2>
+          <p className="mt-2 text-[13px] text-muted">Setup checks and remote access can only be used on the PC.</p>
         </Glass>
+        <MotionSetup />
       </div>
     );
   }
@@ -23,6 +24,7 @@ export function Setup() {
       <div className="flex min-w-0 flex-col gap-4">
         <SetupChecks />
         <SoundSetup />
+        <MotionSetup />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <RemotePanel />

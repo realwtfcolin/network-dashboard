@@ -37,6 +37,11 @@ function buildRunArgs(opts, projects) {
     // V1.5.124-1: every run names its lane (Run, Auto, queued and restart all come through here). Assistant lanes go by role only.
     const queue = QS.queueFor(opts);
     if (queue) { if (!['general', 'debug', 'vault'].includes(queue)) throw new Error('Bad queue value.'); t.push('--queue', queue); }
+    // V1.5.159: the one task of an Inbox reply (a generated id, never typed text).
+    if (opts.reply != null && opts.reply !== '') {
+      if (!/^[\w-]+$/.test(String(opts.reply))) throw new Error('Bad reply id.');
+      t.push('--reply', String(opts.reply));
+    }
     // V1.2.54: assistant lane 1 to 9 (own lock, Stop file and live log); a lane always names one role.
     if (opts.lane != null && opts.lane !== '') {
       if (!/^[1-9]$/.test(String(opts.lane))) throw new Error('Bad lane number.');

@@ -10,7 +10,7 @@ const { CONFIG } = require('./core/config');
 
 /** BrowserWindow options for the themed frame (native caption buttons in the app's colors). */
 function newUiOptions(root) {
-  const ico = path.join(root, 'assets', 'dashboard-new.ico');
+  const ico = path.join(root, 'assets', 'app-icon.ico');
   return {
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#0B0D12', symbolColor: '#E8EAF0', height: 44 },

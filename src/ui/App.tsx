@@ -1,12 +1,14 @@
-// V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Inbox; Reduce motion and Setup at the bottom),
+// V1.3.0 (R7a): app shell. Slim icon sidebar (Overview, Projects, Graph, Roles & Skills, Agents; Inbox, Admin, Settings at the bottom),
 // top bar (view title, Live, Claude presence placeholder, usage placeholder) and animated view switching.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { api, isRemote } from './api';
+import appIcon from '../../assets/app-icon.svg';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
 import { Admin } from './views/Admin';
-import { Brain, Inbox, TerminalSquare, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings, Waves, type LucideProps } from 'lucide-react';
+import { Bot, Brain, Inbox,TerminalSquare, FolderKanban, LayoutDashboard, Maximize2, Minimize2, Network, Settings,type LucideProps } from 'lucide-react';
 import { Roles } from './views/Roles';
+import { Agents } from './views/Agents';
 import { useMotionPrefs } from './motionPrefs';
 import { Placeholder } from './Placeholder';
 import { Graph } from './views/Graph';
@@ -35,14 +37,19 @@ import { useQueueCount, type QueueCount } from './projects/queueCount';
 import { runLabel, useRunColor } from './projects/runColor';
 import { useRestartNeeded } from './appbuild';
 
-type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Inbox' | 'Admin' | 'Setup';
+type View = 'Overview' | 'Projects' | 'Graph' | 'Roles & Skills' | 'Agents' | 'Inbox' | 'Admin' | 'Settings';
 const MAIN: { view: View; Icon: ComponentType<LucideProps> }[] = [
   { view: 'Overview', Icon: LayoutDashboard },
   { view: 'Projects', Icon: FolderKanban },
   { view: 'Graph', Icon: Network },
   { view: 'Roles & Skills', Icon: Brain },   // V1.3.14
+  { view: 'Agents', Icon: Bot },             // V1.6.0
+];
+// V1.6.3-1: the bottom group, in this order (Settings is last).
+const FOOT: typeof MAIN = [
   { view: 'Inbox', Icon: Inbox },            // V1.5.34: the owner Inbox (reports live in Admin > History)
   { view: 'Admin', Icon: TerminalSquare },   // V1.3.15: Console, History, Controls
+  { view: 'Settings', Icon: Settings },
 ];
 const ICON = { size: 21, strokeWidth: 1.7 };
 
@@ -96,9 +103,9 @@ function FullscreenButton() {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>(() => (takeSavedView() as View) || 'Overview');   // V1.5.76: the tab survives a Refresh that loads a new build
+  const [view, setView] = useState<View>(() => { const v = takeSavedView(); return ((v === 'Setup' ? 'Settings' : v) as View) || 'Overview'; });   // V1.5.76: the tab survives a Refresh that loads a new build
   const viewNow = useRef<View>(view); viewNow.current = view;
-  const { reduce, setReduce } = useMotionPrefs();
+  const { reduce } = useMotionPrefs();
   const isFull = useIsFull();
   useEffect(() => { registerNav((v) => setView(v as View), () => viewNow.current); return () => registerNav(null); }, []);
   // V1.5.23: sidebar dots from the existing live data: reports that need you (not opened yet) and Owner Inbox decisions.
@@ -120,15 +127,14 @@ export default function App() {
     <>
     <div className="app-shell relative z-[1] grid h-full grid-cols-[72px_1fr]">
       <nav className="nav glass" aria-label="Main">
-        <div className="logo">ND</div>
+        <img className="logo" src={appIcon} alt="Network Dashboard" />
         {MAIN.map(({ view: v, Icon }) => (
           <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} queued={v === 'Projects' ? queued : undefined} busy={v === 'Projects' || v === 'Graph' || v === 'Roles & Skills' ? busy : undefined} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
         <div className="flex-1" />
-        <NavButton on={reduce} tip={reduce ? 'Reduce motion: on' : 'Reduce motion: off'} onClick={() => setReduce(!reduce)}>
-          <Waves {...ICON} />
-        </NavButton>
-        <NavButton on={view === 'Setup'} tip="Setup" onClick={() => setView('Setup')}><Settings {...ICON} /></NavButton>
+        {FOOT.map(({ view: v, Icon }) => (
+          <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
+        ))}
       </nav>
 
       <main className="app-main relative flex min-w-0 flex-col gap-3 pt-[14px] pr-[18px] pb-[18px] pl-[14px]">
@@ -165,7 +171,7 @@ export default function App() {
               transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
             >
               <ViewBoundary name={view} needsCore={view === 'Graph' || view === 'Projects'}>
-                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Setup' ? <Setup /> : view === 'Inbox' ? <InboxView /> : view === 'Roles & Skills' ? <Roles /> : view === 'Admin' ? <Admin /> : <Placeholder view={view} />}
+                {view === 'Graph' ? <Graph /> : view === 'Projects' ? <Projects /> : view === 'Overview' ? <Overview /> : view === 'Settings' ? <Setup /> : view === 'Inbox' ? <InboxView /> : view === 'Roles & Skills' ? <Roles /> : view === 'Agents' ? <Agents /> :view === 'Admin' ? <Admin /> : <Placeholder view={view} />}
               </ViewBoundary>
             </motion.section>
           </AnimatePresence>

@@ -6,6 +6,7 @@ import { Check, ChevronDown, Pin } from 'lucide-react';
 import { useMotionPrefs } from '../motionPrefs';
 import { api, isRemote, LOCAL_ONLY_NOTE } from '../api';
 import { Toast } from '../components/Toast';
+import { runExitToast } from '../notices/column';
 import { Modal } from '../components/Modal';
 import { Button } from '../components/Button';
 import { RunDock, useConfirm } from '../components/RunDock';
@@ -34,7 +35,7 @@ import { useRunState } from '../projects/runState';
 import { VAULT_CARD, DEBUG_CARD, VAULT_ROLE, DEBUG_ROLE, roleOfCard, QSlots, type RoleTarget } from '../projects/taskRole';
 import { HiveAvatar } from '../projects/HiveTile';
 import { LiveSiteAvatar } from '../projects/LiveSiteTile';
-import { SiteToggle } from '../projects/SiteToggle';
+import { SiteJob } from '../projects/SiteToggle';
 import { DebuggerCard } from '../projects/DebuggerCard';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { blockFor, useBlockers } from '../blockers/useBlockers';
@@ -68,10 +69,7 @@ export function Projects() {
   const reduce = flag || osReduce;
   const [toast, setToast] = useState<string | null>(null);
   const live = useLive({
-    onExit: (r) => {
-      const name = String(r.project || 'Run');
-      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : r.code === 3 ? '' : `${name}: ended (exit ${String(r.code)})`);   // exit 3 = a round parked items: not an alert (Colin, 2026-12-21)
-    },
+    onExit: (r) => runExitToast(r, setToast),   // V1.5.160-2: no toast when a run card says it
   });
   const gate = useGate();
   const { res } = useUsage();
@@ -137,7 +135,7 @@ export function Projects() {
         onClick={() => setSelected(p.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(p.name); } }}>
         {ver && <span className="pcard-ver">{ver}</span>}
         <div className="pcard-hd">
-          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : p.name === 'Clip N Farm' ? <LiveSiteAvatar name={p.name} offline={site.siteState === 'offline'} icon={<CardIcon name={p.name} />} toast={setToast} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
+          {p.name === 'The Hive' ? <HiveAvatar icon={<CardIcon name={p.name} />} toast={setToast} /> : p.name === 'Clip N Farm' ? <LiveSiteAvatar name={p.name} offline={site.siteState === 'offline'} icon={<CardIcon name={p.name} />} toast={setToast} site={site.publish?.can && !site.deploy ? { siteState: site.siteState, busy: st === 'Running' || !!site.deploying, confirm, onStart: () => live.markStarted(p.name, 'publish'), onRefused: () => live.markEnded(p.name) } : undefined} /> : <div className="pcard-ic"><CardIcon name={p.name} /></div>}
           <div className="min-w-0 pcard-tt">
             <h3>{p.name}</h3>
             <div className={`pcard-st st-${st.replace(' ', '-').toLowerCase()}`} title={st === 'Paused' && why ? `Paused: ${why}` : st}>{st}{st === 'Paused' && why ? `: ${why}` : ''}</div>
@@ -167,8 +165,7 @@ export function Projects() {
           <dt>Avg per 5-hour window</dt><dd title={usageTip(u)}>{pct(u?.avgFive)}</dd>
         </dl>
         {bk && <BlockerRow b={bk} layout="stack" slim running={!!p.running} />}
-        {p.name === 'Clip N Farm' && site.publish?.can && !site.deploy && <SiteToggle name={p.name} siteState={site.siteState} busy={st === 'Running' || !!site.deploying} confirm={confirm}
-          onStart={() => live.markStarted(p.name, 'publish')} onRefused={() => live.markEnded(p.name)} />}
+        {p.name === 'Clip N Farm' && <SiteJob name={p.name} />}
         {p.general && ((p as { tasks?: { text: string }[] }).tasks || []).filter((t) => /\bSplit:/i.test(t.text)).slice(0, 1).map((t, k) => (
           <div key={'split-' + k} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><SplitButton task={t.text} /></div>
         ))}

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useSplit } from '../components/useSplit';
 import { api, isRemote, type BrainDataResult } from '../api';
 import { Toast } from '../components/Toast';
+import { runExitToast } from '../notices/column';
 import { onVaultChange, useGate, useLive } from '../graph/useLive';
 import { Legend } from '../graph/Panels';
 import { RunDock } from '../components/RunDock';
@@ -36,10 +37,7 @@ export function Roles() {
   const [toast, setToast] = useState<string | null>(null);
   const { reduce } = useMotionPrefs();
   const live = useLive({
-    onExit: (r) => {
-      const name = String(r.project || 'Run');
-      setToast(r.error ? `${name}: failed to run` : r.code === 0 ? `${name}: finished OK` : r.code === 4 || r.stopped ? `${name}: stopped` : r.code === 3 ? '' : `${name}: ended (exit ${String(r.code)})`);
-    },
+    onExit: (r) => runExitToast(r, setToast),   // V1.5.160-2: no toast when a run card says it
   });
   const { running, progress } = useActivity();
   const gate = useGate();

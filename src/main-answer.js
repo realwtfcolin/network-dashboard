@@ -5,12 +5,19 @@
 // one task in Tasks.md for its writer. The thread (his replies and the answers) is kept in the settings file.
 //  inbox:reply    (message, text)  -> { ok }      message = { key, subject, sender, ..., handoff? }
 //  inbox:threads  ()               -> { ok, threads }
+//  inbox:runNow   (id)             -> { ok }      V1.5.159: a reply's task starts by itself (core/replyrun.js); this retries one
 const { ipcMain, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { paths, loadVault } = require('./core/vault');
 const { addTask } = require('./core/tasknote');
 const A = require('./core/inboxanswer');
+const RR = require('./core/replyrun');
+const runner = require('./core/runner');
+const bus = require('./services/bus');
+const priority = require('./core/priority');
+const QS = require('./core/qslots');
+const { MAX_FIVE } = require('./core/usagelimit');
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const lineOf = (h) => `- ${h.date} | from ${h.from} | to ${h.to} | ${h.type} | ${h.text}`;
@@ -53,6 +60,52 @@ function reply(vault, settings, raw, text) {
     sent = { to, id };
   }
   keep(settings, target, sent, said);
+  return sent.id;
+}
+
+// ---- V1.5.159: each reply starts its own task through the same start path as run:start ----
+let auto = null;   // { getVault, settings, runs, changed }; stays null in the UI check, so nothing ever starts there
+
+function usageWhy(vault) {   // the latest 5-hour reading, only while its window has not reset
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(paths(vault).BRAIN, 'notes', 'usage-live.json'), 'utf8'));
+    return j.fiveResets > Date.now() && Number(j.five) >= MAX_FIVE ? `usage is at ${Math.round(j.five)}% of the 5-hour window (limit about ${MAX_FIVE}%)` : '';
+  } catch { return ''; }
+}
+const storeRuns = (list) => auto.settings.update((s) => { s.replyRuns = list; });
+
+/** Start whatever may start now. `ended` = the lane whose run has just ended. */
+function pump(ended) {
+  const vault = auto && auto.getVault();
+  if (!vault) return;
+  const saved = auto.settings.read() || {}, before = RR.clean(saved.replyRuns);
+  if (!before.length) return;
+  const gt = (loadVault(vault).projects || []).find((p) => p.general) || {};
+  const r = RR.step(before, {
+    tasksText: fs.readFileSync(tasksFile(vault), 'utf8'), laneOf: require('./core/runsteps').laneOfTask, ended,
+    busy: (lane) => runner.busy(QS.KEYS[lane]) || !!(gt.slots && gt.slots[lane]), paused: !!gt.paused, usage: usageWhy(vault),
+  });
+  if (JSON.stringify(r.list) === JSON.stringify(before)) return;
+  storeRuns(r.list);   // stored before the start, so no restart ever starts one a second time
+  const level = priority.migrate((saved.priorities || {})['General tasks']);
+  for (const s of r.start) {
+    const res = auto.runs.start({ project: QS.KEYS[s.lane], dryRun: false, level, kinds: [], queue: s.lane, reply: s.id });
+    if (!res || !res.ok) storeRuns(RR.block(auto.settings.read().replyRuns, s.id, res && res.error));
+  }
+  auto.changed();
+}
+// A failure here never looks like a failed send: the reply is delivered and its task stays queued.
+const safePump = (ended) => { try { pump(ended); } catch { /* tried again on the next tick */ } };
+
+/** A handoff reply is queued by the vault sync, so sync once; then this reply's task may start. */
+function runReply(vault, id) {
+  if (!auto) return;
+  try {
+    require('./main-tasks').syncHandoffs(vault, loadVault(vault));
+    require('./services/vaultstore').invalidate();
+    storeRuns(RR.add((auto.settings.read() || {}).replyRuns, id));
+  } catch { return; /* delivered; the task is queued by the next vault load */ }
+  safePump();
 }
 
 // The reply is delivered by now, so a thread that cannot be kept must not look like a failed send (he would send it twice).
@@ -66,7 +119,8 @@ function threads(vault, settings) {
   try { tasks = fs.readFileSync(tasksFile(vault), 'utf8'); } catch { return list; }   // unreadable just now: nothing is concluded from it
   const r = A.resolveThreads(list, tasks);
   if (r.changed) settings.update((s) => { s.inboxThreads = A.resolveThreads(s.inboxThreads, tasks).list; });
-  return r.list;
+  const runs = (settings.read() || {}).replyRuns;
+  return r.list.map((t) => ({ ...t, replies: t.replies.map((x) => { const run = x.answer ? null : RR.view(runs, x.id); return run ? { ...x, run } : x; }) }));
 }
 
 // The new file never replaces one: a taken name gets -2, -3, ...
@@ -94,20 +148,36 @@ function upload(vault, settings, raw, name, bytes) {
   fs.mkdirSync(dir, { recursive: true });
   const written = writeNew(dir, safe, data);
   const answer = `file at Projects/${path.basename(project.dir)}/notes/Attachments/${written}`;
-  keep(settings, target, save(vault, v, hit, answer), answer);
+  const sent = save(vault, v, hit, answer);
+  keep(settings, target, sent, answer);
+  return sent.id;
 }
 
-function register(getVault, onChanged, settings) {
+function register(getVault, onChanged, settings, runs) {
+  if (runs) {
+    auto = { getVault, settings, runs, changed: () => { if (onChanged) onChanged(); } };
+    bus.on('run:exit', (m) => { const lane = QS.queueOf(m && m.project); setTimeout(() => safePump(lane), 500).unref(); });
+    setInterval(safePump, 30000).unref();
+    setTimeout(safePump, 15000).unref();
+  }
   const run = (fn, changes) => async (_e, ...args) => {
     try { await fn(getVault(), ...args); if (changes && onChanged) onChanged(); return { ok: true }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   };
-  ipcMain.handle('inbox:reply', run((vault, raw, text) => reply(vault, settings, raw, text), true));
+  ipcMain.handle('inbox:reply', run((vault, raw, text) => runReply(vault, reply(vault, settings, raw, text)), true));
+  ipcMain.handle('inbox:runNow', run((vault, id) => {
+    if (!auto) throw new Error('Runs are off in this window.');
+    const list = RR.clean((settings.read() || {}).replyRuns);
+    if (!list.some((e) => e.id === id && e.state === 'blocked')) return;   // a second click starts nothing
+    require('./main-tasks').syncHandoffs(vault, loadVault(vault));
+    storeRuns(RR.retry(list, id));
+    pump();
+  }, true));
   ipcMain.handle('inbox:threads', () => {
     try { const v = getVault(); if (!v) throw new Error('No vault.'); return { ok: true, threads: threads(v, settings) }; }
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   });
-  ipcMain.handle('handoff:needFile', run((vault, raw, name, bytes) => upload(vault, settings, raw, name, bytes), true));
+  ipcMain.handle('handoff:needFile', run((vault, raw, name, bytes) => runReply(vault, upload(vault, settings, raw, name, bytes)), true));
   // The link is read from the line again, never taken from the window.
   ipcMain.handle('handoff:openLink', run((vault, raw) => {
     const { needs } = find(vault, raw);

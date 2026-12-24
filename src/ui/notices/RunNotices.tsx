@@ -2,7 +2,9 @@
 // runs started elsewhere. When a run ends: a toast with the plain sentence and a pass/fail icon (informational, needs
 // no approval, fades by itself), the soft finish chime and the window flash (same `alert` settings as the old UI).
 // A needs-you finish is calm, never red. A failed or parked run also offers "Fix this issue" (FixIssue.tsx).
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Column, markCard, noticeSlot } from './column';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Hand, Inbox, RotateCw, TriangleAlert, X } from 'lucide-react';
 import { api, type ReportItem } from '../api';
@@ -87,6 +89,7 @@ export function RunNotices() {
       };
       if (!alive) return;
       setNotes((xs) => addNote(xs, n));
+      markCard(name);   // V1.5.160-2: the card says it, so the views show no toast
       const a = d.alert || {};
       if (a.sound !== false) finishSound(kind);
       api.flash();
@@ -128,12 +131,12 @@ export function RunNotices() {
   }, []);
 
   const dismiss = (id: number) => setNotes((xs) => goneNote(xs, id));
-  // V1.5.37: the original card stack, fixed at the bottom right (undoes the V1.5.24 top-bar pill).
+  // V1.5.37: cards at the bottom right. V1.5.160: in the one shared column (column.ts), split by whether they stay.
   return (
     <>
-      <div className="nt-stack" aria-live="polite">
+      {(['stay', 'temp'] as const).map((group) => createPortal(
         <AnimatePresence initial={false}>
-          {shownNotes(notes).map((n) => (
+          {shownNotes(notes).filter((n) => Column.groupOf(autoMs(n.kind)) === group).map((n) => (
             <motion.div key={n.id}
               initial={reduce ? false : { opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 40 }} transition={springs.pop}>
@@ -152,8 +155,7 @@ export function RunNotices() {
               </NoticeCard>
             </motion.div>
           ))}
-        </AnimatePresence>
-      </div>
+        </AnimatePresence>, noticeSlot(group), group))}
       <FixIssue issue={issue} from={from} onClose={() => setIssue(null)} />
     </>
   );
