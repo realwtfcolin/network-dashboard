@@ -59,7 +59,7 @@ export function decisionRows(handoffs: HandoffLine[] | undefined, names: string[
 /** Run result -> icon kind (the "Pass/fail status icons" set) and its words. */
 export function runStatus(e: { result: string; summary?: string }): { kind: StatusKind; label: string } {
   const r = String(e.result || '').toUpperCase(), s = String(e.summary || '');
-  if (/NEEDS YOU|\bparked\b/i.test(`${r} ${s}`)) return { kind: 'needs', label: 'Needs you' };
+  if (r !== 'OK' && r !== 'WARN' && /NEEDS YOU|\bparked\b/i.test(`${r} ${s}`)) return { kind: 'needs', label: 'Needs you' };   // V1.5.149: a finished round with parked items waits on nobody
   if (r === 'OK') return { kind: 'pass', label: 'Passed' };
   if (r === 'WARN') return { kind: 'note', label: 'Passed with a note' };
   if (r === 'FAILED') return { kind: 'fail', label: 'Failed' };

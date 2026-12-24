@@ -108,12 +108,36 @@ function fromHandoff(x, o = {}) {
   };
 }
 
-/** A Round Report that failed or needs Colin. */
-function fromRound(r) {
-  const name = `${r.project}${r.round ? ' ' + r.round : ''}`;
+/** V1.5.149: what the full Round Report says, for its Report message. Missing lines are ''. */
+function reportFacts(full) {
+  const t = String(full || '').replace(/\r\n?/g, '\n');
+  const line = (name) => (new RegExp(`^\\*\\*${name}[^*\\n]*:\\*\\*[ \\t]*(.+)$`, 'm').exec(t) || [, ''])[1].trim();
+  const steps = (t.split(/^## Steps[ \t]*$/m)[1] || '').split(/^## /m)[0].split(/^### /m).slice(1).map((s) => {
+    const [head, ...body] = s.split('\n');
+    return { head: head.trim(), body: body.join('\n').trim() };
+  });
+  const isBuild = (s) => /^\w+: Builder\b/.test(s.head), built = steps.filter(isBuild);
   return {
-    from: 'Builder', to: 'Colin', project: r.project, dayOnly: false, title: r.fail ? `${name} failed` : `${name} needs you`,
-    happened: layOut(sentence(r.text)), need: r.fail ? 'Look at why it failed, then fix it or queue the Debugger.' : 'Do what the round left for you, then archive this message.',
+    tag: (/^# (.*?)\s*Round Report /m.exec(t) || [, ''])[1],
+    changed: clip((built.length ? built : steps).map((s) => s.body).filter(Boolean).join('\n\n'), 1200),
+    checked: steps.filter((s) => !isBuild(s)).map((s) => s.head),
+    left: line('Left'), parked: line('Parked'), cost: (/\$[\d.,]*\d/.exec(line('Estimated cost')) || [''])[0], minutes: line('Minutes'),
+  };
+}
+
+/** The one Report message of a finished round; a failed run keeps its own title and suggested reply. */
+function fromRound(r) {
+  const x = r.facts || reportFacts(''), name = `${r.project}${x.tag || r.round ? ' ' + (x.tag || r.round) : ''}`;
+  const result = r.fail ? 'FAILED' : /^STOPPED/i.test(r.result || '') ? 'Stopped' : /^OK/i.test(r.result || '') ? 'OK' : 'WARN';
+  const body = [`**Result:** ${result}. ${sentence(r.text)}`];
+  if (x.changed) body.push(`**What changed**\n\n${x.changed}`);
+  if (x.checked.length) body.push(`**What was checked**\n\n${x.checked.map((c) => `- ${c}`).join('\n')}`);
+  if (x.left || x.parked) body.push(`**Left or parked:** ${[x.left, x.parked && `Parked: ${x.parked}`].filter(Boolean).map(sentence).join(' ')}`);
+  const spent = [x.cost && `cost about ${x.cost}`, x.minutes && `time ${x.minutes} min`].filter(Boolean).join(', ');
+  if (spent) body.push(sentence(spent));
+  return {
+    from: 'Builder', to: 'Colin', project: r.project, dayOnly: false, title: r.fail ? `${name} failed` : `${name}: ${result}`,
+    happened: body.join('\n\n'), need: r.fail ? 'Look at why it failed, then fix it or queue the Debugger.' : '',
     details: '', attachments: { ...attachmentsIn(r.text), report: { project: r.project, file: r.file } },
     reply: r.fail ? { action: 'text', text: 'Ask the Debugger to find the cause and fix it.' } : null,
   };
@@ -154,8 +178,11 @@ function selfTest() {
   const t = Date.parse('2026-12-23T14:05:00');
   bad(/^Wed, Dec 23, 2026 at 2:05\sPM$/.test(whenText(t, false)) && whenText(t, true) === 'Wed, Dec 23, 2026' && full.dayOnly, 'no made-up time for a date-only line', whenText(t, false));
   const r = fromRound({ project: 'Px', round: 'V1.2.3 R1', fail: true, text: 'build broke', file: 'Round Report 2026-12-20 0300.md' });
-  bad(r.title === 'Px V1.2.3 R1 failed' && r.happened === 'Build broke.' && r.attachments.report.file && fromUsage('a', 'b').reply === null, 'round and usage messages', r);
+  bad(r.title === 'Px V1.2.3 R1 failed' && r.happened === '**Result:** FAILED. Build broke.' && r.attachments.report.file && fromUsage('a', 'b').reply === null, 'round and usage messages', r);
+  const facts = reportFacts('# V1.2.3 R1 Round Report 2026-12-20 0300\n\n**Result:** WARN. x\n**Parked (with the Debugger):** V1.2.3-2.\n**Left:** 0 rounds.\n**Estimated cost:** $0.25 (estimate)\n**Minutes:** 4\n\n## Steps\n### OK: Builder V1.2.3\nAdded a button.\n### OK: Build check\nfine\n\n## Your turn\n- test\n');
+  const w = fromRound({ project: 'Px', round: '', result: 'WARN. x', fail: false, text: 'one parked', file: 'f.md', facts });
+  bad(w.title === 'Px V1.2.3 R1: WARN' && w.need === '' && /Added a button\./.test(w.happened) && /- OK: Build check/.test(w.happened) && /Parked: V1\.2\.3-2\./.test(w.happened) && /Cost about \$0\.25, time 4 min\./.test(w.happened) && !/test/.test(w.happened), 'the report of a finished round', w);
   return f;
 }
 
-module.exports = { fromHandoff, fromRound, fromUsage, whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };
+module.exports = { fromHandoff, fromRound, reportFacts,fromUsage, whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };

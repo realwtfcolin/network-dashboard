@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { OwnerInbox } from '../core';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
 import type { HandoffLine, Reply, ReplyTarget, ReplyThread, WindowReport } from '../api';
-import { reportOf, type PProject } from '../projects/model';
+import { reportOf, type PProject, type RoundFacts } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
 import { QUIET, liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
 import messageMod from '../../core/inboxmessage.js';
@@ -21,7 +21,7 @@ export interface Mail {
 }
 export const Message = messageMod as unknown as {
   fromHandoff(x: HandoffLine, o: { project: string; blocked: boolean; report: Mail['attachments']['report'] }): Mail;
-  fromRound(r: { project: string; round: string; fail: boolean; text: string; file: string }): Mail;
+  fromRound(r: { project: string; round: string; fail: boolean; text: string; file: string; result?: string; facts?: RoundFacts }): Mail;
   fromUsage(title: string, summary: string): Mail;
   whenText(t: number, dayOnly: boolean): string;
   plain(s: string): string;
@@ -79,13 +79,13 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
   for (const p of projects || []) {
     if (p.general) continue;
     const r = reportOf(p);
-    if (!r || (r.kind !== 'needs' && r.kind !== 'fail') || !r.file) continue;
+    if (!r || !r.file) continue;   // V1.5.149: every finished round sends one Report; only a failed one is Failed
     const info: NonNullable<PProject['lastReportInfo']> = p.lastReportInfo || {};
-    const plain = String(info.result || '').replace(/^\s*(FAILED|NEEDS YOU|STOPPED)\s*[:.-]?\s*/i, '').trim() || r.word;
-    const fail = r.kind === 'fail', mail = Message.fromRound({ project: p.name, round: r.round || '', fail, text: plain, file: r.file });
+    const plain = String(info.result || '').replace(/^\s*(OK|WARN|FAILED|NEEDS YOU|STOPPED)\s*[:.-]?\s*/i, '').trim() || r.word;
+    const fail = r.kind === 'fail', mail = Message.fromRound({ project: p.name, round: r.round || '', fail, text: plain, file: r.file, result: info.result, facts: info.facts });
     out.push({
-      key: `r|${p.name}|${r.file}`, label: fail ? 'Failed' : 'Needs you', sender: mail.from, project: p.name, color: colorOf(p.name),
-      subject: mail.title, snippet: firstWords(Message.plain(mail.happened), 24), mail,
+      key: `r|${p.name}|${r.file}`, label: fail ? 'Failed' : 'Report', sender: mail.from, project: p.name, color: colorOf(p.name),
+      subject: mail.title, snippet: firstWords(Message.plain(plain), 24), mail,
       time: fileTime(r.file), error: fail, decide: false, command: commandIn(plain), report: mail.attachments.report,
     });
   }
@@ -211,17 +211,21 @@ export function selfTest(): string[] {
     P('Px3', 'FAILED: build broke', 'Round Report 2026-12-20 0300.md'), P('Px4', 'NEEDS YOU: pick', 'Round Report 2026-12-20 0400.md'),
     { name: 'General tasks', id: 'g', general: true, lastReportInfo: { result: 'FAILED', name: 'Round Report 2026-12-20 0500.md' } } as unknown as PProject];
   const items = buildItems([ask, fin, blk], projects, ['Px1', 'Px2', 'Px3', 'Px4']);
-  if (items.some((i) => /^r\|Px[12]\|/.test(i.key)) || items.some((i) => i.handoff === fin)) f.push('a passed or note-only report or a follow-up check made an item');
-  if (items.filter((i) => i.key.startsWith('r|Px3|')).length !== 1 || items.filter((i) => i.key.startsWith('r|Px4|')).length !== 1) f.push('a failed or needs-you round must make exactly one item');
+  if (items.some((i) => i.handoff === fin)) f.push('a follow-up check made an item');
+  const labels = ['Px1', 'Px2', 'Px3', 'Px4'].map((n) => items.filter((i) => i.key.startsWith(`r|${n}|`)).map((i) => i.label).join());
+  if (labels.join('|') !== 'Report|Report|Failed|Report') f.push('every finished round makes exactly one Report, a failed one stays Failed: ' + labels.join('|'));
   const a = items.filter((i) => i.handoff === ask);
   if (a.length !== 1 || !a[0].decide || a[0].label !== 'Decision') f.push('an ask handoff must make one Decision item with Approve and Decline');
   if (!items.some((i) => i.handoff === blk && i.label === 'Blocked' && i.error)) f.push('a blocker must be a Blocked item');
   if (items.some((i) => i.sender === 'General tasks')) f.push('General tasks never make a round item');
-  if (items.length !== 4) f.push('expected 4 items, got ' + items.length);
+  if (items.length !== 6) f.push('expected 6 items, got ' + items.length);
   for (let i = 1; i < items.length; i++) if (items[i - 1].time < items[i].time) f.push('items must be newest first');
   const now = Date.parse('2026-12-20T12:00:00');
+  if (counts(items, {}, now).total !== 3) f.push('a Report never counts as waiting on Colin');
+  items.splice(0, items.length, ...items.filter((i) => i.label !== 'Report'), ...items.filter((i) => i.label === 'Report' && i.project === 'Px4'));   // 4 for the folder checks
   let s: StateMap = {};
   const k = items.map((i) => i.key);
+  items[3] = { ...items[3], label: 'Needs you' };
   if (counts(items, s, now).unread !== 4) f.push('all start unread');
   s = applyPatch(s, [k[0]], (x) => ({ ...x, read: true }));
   s = applyPatch(s, [k[1]], (x) => ({ ...x, star: true }));

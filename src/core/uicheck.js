@@ -345,7 +345,7 @@ function selfTest() {
     const app = rd('App.tsx'), m = rd('inbox', 'inboxModel.ts'), list = rd('inbox', 'InboxList.tsx'), pane = rd('inbox', 'ReadingPane.tsx'), view = rd('inbox', 'InboxView.tsx');
     if (!/\{ view: 'Inbox', Icon: Inbox \}/.test(app) || !/import \{[^}]*\bInbox\b[^}]*\} from 'lucide-react'/.test(app) || !/<InboxView \/>/.test(app)) f.push('App: the Inbox entry with the lucide Inbox icon is missing');
     if (!/n: inbox\.unread/.test(app)) f.push('App: the Inbox badge must be the unread count');
-    if (!/export function selfTest/.test(m) || !/OwnerInbox\.ownerItems/.test(m) || !/r\.kind !== 'needs' && r\.kind !== 'fail'/.test(m) || !/localStorage/.test(m) || !/try \{/.test(m)) f.push('inboxModel.ts: items from ownerItems and failed or needs-you rounds only, state in localStorage with try/catch, selfTest');
+    if (!/export function selfTest/.test(m) || !/OwnerInbox\.ownerItems/.test(m) || !/fail \? 'Failed' : 'Report'/.test(m) || !/localStorage/.test(m) || !/try \{/.test(m)) f.push('inboxModel.ts: items from ownerItems and one Report per finished round (failed stays Failed), state in localStorage with try/catch, selfTest');
     if (!/All clear: nothing needs you\./.test(list) || !/Select all/.test(list)) f.push('InboxList: empty state or Select all missing');
     // V1.5.148: one suggested reply and the reply box took the place of Approve and Decline; a typed reply goes only through inboxReply, never approveHandoff
     const box = rd('inbox', 'AnswerBox.tsx');

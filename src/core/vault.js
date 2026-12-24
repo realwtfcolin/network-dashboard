@@ -105,7 +105,8 @@ function readReport(rd, n) {
     result: (t.match(/\*\*Result:\*\*\s*(.+)/) || [, ''])[1].trim(),
     cost: (t.match(/\*\*Estimated cost:\*\*\s*(\$[\d.,]+)/) || [, ''])[1],
     round: (t.match(/^###\s+[^:\n]*:\s*Builder (\S+)/m) || [, ''])[1],
-    date: m ? m[1] : '', time: m ? `${m[2]}:${m[3]}` : '',
+    facts: require('./inboxmessage').reportFacts(t),   // V1.5.149: for the Report message
+    date:m ? m[1] : '', time: m ? `${m[2]}:${m[3]}` : '',
   };
 }
 

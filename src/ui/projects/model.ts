@@ -7,11 +7,14 @@ import { runStatus, type StatusKind } from '../overview/model';
 import type { UsageOverview } from '../api';
 import type { Project } from '../graph/model';
 
+/** V1.5.149: what a Round Report says (core/inboxmessage.js reportFacts). */
+export interface RoundFacts { tag: string; changed: string; checked: string[]; left: string; parked: string; cost: string; minutes: string }
+
 export type PProject = Project & {
   pauseText?: string | null; waiting?: number; ownWaiting?: number; vaultWaiting?: number; queuedNew?: number;
   gitVer?: { version?: string; changed?: number; dirty?: boolean } | null;
   gh?: { hasRemote: boolean; ahead: number; repoUrl: string } | null; dir?: string;
-  lastReportInfo?: { result?: string; round?: string; time?: string; name?: string } | null;
+  lastReportInfo?: { result?: string; round?: string; time?: string; name?: string; facts?: RoundFacts } | null;
   /** V1.5.30: "V1.3.4 R5" labels from src/core/roundlabel.js ('' for old R-names) and the last round's title */
   roundTag?: string; lastRoundTag?: string; lastRoundTitle?: string;
 };
