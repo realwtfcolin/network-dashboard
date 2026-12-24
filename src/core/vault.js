@@ -64,7 +64,7 @@ const tagOf = (type) => { const t = String(type).toLowerCase(); return t.include
 function splitSummary(text) {
   const t = String(text || '').trim();
   const m = t.match(/In short:\s*([\s\S]*?)\s*Details:\s*([\s\S]*)$/i);
-  if (m) return { summary: m[1].split(/\s*(?:Title:|Asking you to(?: decide)?:|Suggested decision:)/i)[0].trim(), details: m[2].replace(/\s*needs Colin\.?\s*$/i, '').trim() };
+  if (m) return { summary: m[1].split(/\s*(?:Title:|Asking you to(?: decide)?:|Suggested (?:decision|reply):)/i)[0].trim(), details: m[2].replace(/\s*needs Colin\.?\s*$/i, '').trim() };
   const s = t.match(/^[\s\S]*?[.!?](?=\s|$)/);
   let summary = s ? s[0] : t;
   if (summary.length > 160) summary = summary.slice(0, 160).trimEnd();
@@ -74,9 +74,9 @@ function splitSummary(text) {
 // V1.0.1: "Asking you to: ..." / "Suggested decision: Approve|Decline: reason" lines; missing parts give nulls.
 function askParts(text) {
   const t = String(text || '');
-  const a = t.match(/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Suggested decision:|Title:|What this is|In short:|Details:|Choices:|Needs file:|Open: https|Hand step:)|$)/i);
-  const d =t.match(/Suggested decision:\s*(Approve|Decline)\b[:.,\s-]*([\s\S]*?)(?=\s*(?:Title:|What this is|In short:|Details:)|$)/i);
-  const ti = t.match(/Title:\s*([\s\S]*?)(?=\s*(?:Asking you to|Suggested decision:|What this is|In short:|Details:)|$)/i);
+  const a = t.match(/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Suggested (?:decision|reply):|Title:|What this is|In short:|Details:|Choices:|Needs file:|Open: https|Hand step:)|$)/i);
+  const d =t.match(/Suggested decision:\s*(Approve|Decline)\b[:.,\s-]*([\s\S]*?)(?=\s*(?:Suggested reply:|Title:|What this is|In short:|Details:|Choices:|Needs file:|Open: https|Hand step:)|$)/i);
+  const ti = t.match(/Title:\s*([\s\S]*?)(?=\s*(?:Asking you to|Suggested (?:decision|reply):|What this is|In short:|Details:)|$)/i);
   // V1.0.10: a suggestion always exists; a missing one becomes Decline and is marked incomplete.
   return { ask: a && a[1].trim() ? a[1].trim() : null, title: ti && ti[1].trim() ? ti[1].trim() : null,
     decision: d ? d[1][0].toUpperCase() + d[1].slice(1).toLowerCase() : 'Decline',
@@ -293,6 +293,8 @@ function selfTest() {
   if (a.ask !== null || a.decision !== 'Decline' || !a.incomplete || !/no reason/.test(a.reason)) f.push('askParts missing');
   a = askParts('In short: x Title: Move old notes Asking you to: go. Suggested decision: Approve: ok. Details: y');
   if (a.title !== 'Move old notes' || a.ask !== 'go.' || a.incomplete) f.push('askParts title');
+  a = askParts('In short: x Title: T Asking you to: go. Suggested decision: Approve - ok. Suggested reply: Yes, go. Choices: A | B Details: y');   // V1.5.147
+  if (a.title !== 'T' || a.ask !== 'go.' || a.reason !== 'Ok.') f.push('askParts must stop at Suggested reply');
   return f;
 }
 

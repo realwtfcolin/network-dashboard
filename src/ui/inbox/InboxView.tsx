@@ -124,7 +124,7 @@ export function InboxView() {
       const t = e.target as HTMLElement | null;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) { if (e.key === 'Escape') t.blur(); return; }
-      if (ask || menu) return;
+      if (ask || menu || document.querySelector('.modal-back')) return;   // V1.5.147: also while an image is open
       const cur = rows[cursor];
       if (e.key === 'j') setCursor((c) => Math.min(rows.length - 1, c + 1));
       else if (e.key === 'k') setCursor((c) => Math.max(0, c - 1));

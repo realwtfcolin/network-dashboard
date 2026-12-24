@@ -17,6 +17,7 @@ export interface WindowReport {
   runs: { name: string; project: string; role: string; outcome: string; minutes: number; used: number }[];
   biggest: { name: string; used: number; minutes: number; outcome: string } | null;
 }
+export interface InboxFile { path: string; name: string; folder: string; bytes: number; image: string }
 export interface UsageOverview {
   windowReports?: WindowReport[];
   ok: true; points: UsagePoint[]; live: UsageLive | null;
@@ -180,6 +181,8 @@ export interface DashboardApi {
   queueTask(action: 'up' | 'down' | 'remove', ids: string[]): Promise<{ ok: true } | { ok: false; error: string } | null>;
   queueList(full?: boolean): Promise<{ ok: true; items: Record<string, QueueInfo> } | { ok: false; error: string } | null>;
   queueNext(name: string): Promise<{ ok: true; round: string } | { ok: false; error: string } | null>;
+  /** V1.5.147: the files a message names, only those found inside the vault; `image` is a data URL (null on the phone). */
+  inboxFiles(project: string, files: string[]): Promise<{ ok: true; files: InboxFile[] } | { ok: false; error: string } | null>;
   inboxPurge(items: { project: string; file: string }[], confirmed: boolean): Promise<{ ok: true; deleted: string[]; bytes: number; missing: number } | { ok: false; error: string } | null>;   // V1.5.84
   queueReorder(name: string, order: string[]): Promise<{ ok: true; changed: boolean; map?: Record<string, string>; order?: string[]; warn?: string } | { ok: false; error: string } | null>;   // V1.5.83
   reportsAll(): Promise<{ ok: true; items: ReportItem[] } | { ok: false; error: string } | null>;

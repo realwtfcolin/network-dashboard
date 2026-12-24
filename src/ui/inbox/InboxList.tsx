@@ -3,7 +3,7 @@
 import type { DragEvent, MouseEvent as RMouseEvent, RefObject } from 'react';
 import { Archive, Clock, MailOpen, RotateCcw, Search, Star, Trash2 } from 'lucide-react';
 import { TRASH } from './inboxorg';
-import { ageOf, type Folder, type Label, type Row } from './inboxModel';
+import { Message, ageOf, dayOnlyKey, type Folder, type Label, type Row } from './inboxModel';
 
 export const LABEL_CLASS: Record<Label, string> = { Decision: 'ib-l-dec', Blocked: 'ib-l-blk', Failed: 'ib-l-fail', 'Needs you': 'ib-l-need', Report: 'ib-l-rep' };
 
@@ -54,10 +54,10 @@ export function InboxList({ folder, title, rows, now, openKey, cursor, picked, q
                 onClick={(e) => e.stopPropagation()} onChange={(e) => onPick([r.key], e.target.checked)} />
               <button type="button" className={`ib-star${r.st.star ? ' on' : ''}`} aria-label={r.st.star ? 'Unstar' : 'Star'} title={r.st.star ? 'Unstar (s)' : 'Star (s)'}
                 onClick={(e) => { e.stopPropagation(); onStar(r.key); }}><Star size={15} fill={r.st.star ? 'currentColor' : 'none'} /></button>
-              <span className="ib-from" title={r.snap.sender}><i className="ib-dot" style={{ background: r.item ? r.item.color : 'var(--faint)' }} />{r.snap.sender}</span>
+              <span className="ib-from" title={[r.snap.sender, r.snap.project].filter(Boolean).join(', ')}><i className="ib-dot" style={{ background: r.item ? r.item.color : 'var(--faint)' }} />{r.snap.sender}</span>
               <span className="ib-text"><b className="ib-subj">{r.snap.subject}</b>{r.item && <span className="ib-snip"> - {r.item.snippet}</span>}</span>
               <span className={`ib-label ${LABEL_CLASS[r.snap.label]}`}>{r.snap.label}</span>
-              <span className="ib-age">{ageOf(r.snap.time, now)}</span>
+              <span className="ib-age" title={Message.whenText(r.snap.time, dayOnlyKey(r.key))}>{ageOf(r.snap.time, now, dayOnlyKey(r.key))}</span>
               {live && (
                 <span className="ib-quick" onClick={(e) => e.stopPropagation()}>
                   <button type="button" aria-label="Archive" title="Archive" onClick={() => onArchive([r.key])}><Archive size={14} /></button>

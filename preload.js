@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld('api', {
   queueTasks: () => ipcRenderer.invoke('queue:tasks'),
   queueTask: (action, ids) => ipcRenderer.invoke('queue:task', String(action), Array.isArray(ids) ? ids.map(String) : []),
   queueNext: (name) => ipcRenderer.invoke('queue:next', String(name)),
+  inboxFiles: (project, files) => ipcRenderer.invoke('inbox:files', String(project || ''), Array.isArray(files) ? files.map(String) : []),   // V1.5.147
   inboxPurge: (items, confirmed) => ipcRenderer.invoke('inbox:purge', Array.isArray(items) ? items.map((x) => ({ project: String(x && x.project), file: String(x && x.file) })) : [], confirmed === true),   // V1.5.84
   queueReorder: (name, order) => ipcRenderer.invoke('queue:reorder', String(name), Array.isArray(order) ? order.map(String) : []),   // V1.5.83
   reportsAll: () => ipcRenderer.invoke('reports:all'),                            // V1.3.11: Reports tab list

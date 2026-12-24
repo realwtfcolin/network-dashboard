@@ -9,6 +9,23 @@ import type { HandoffLine, WindowReport } from '../api';
 import { reportOf, type PProject } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
 import { liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
+import messageMod from '../../core/inboxmessage.js';
+
+/** V1.5.147: the one message model of every item (built in src/core/inboxmessage.js). Bodies are markdown. */
+export interface Mail {
+  from: string; to: string; project: string; title: string;
+  dayOnly: boolean;   // a handoff line has a date but no time
+  happened: string; need: string; details: string;
+  attachments: { images: string[]; files: string[]; report: { project: string; file: string } | null };
+  reply: { action: 'approve' | 'decline' | 'text'; text: string } | null;
+}
+export const Message = messageMod as unknown as {
+  fromHandoff(x: HandoffLine, o: { project: string; blocked: boolean; report: Mail['attachments']['report'] }): Mail;
+  fromRound(r: { project: string; round: string; fail: boolean; text: string; file: string }): Mail;
+  fromUsage(title: string, summary: string): Mail;
+  whenText(t: number, dayOnly: boolean): string;
+  plain(s: string): string;
+};
 
 export type Label = 'Decision' | 'Blocked' | 'Failed' | 'Needs you' | 'Report';
 // V1.5.84: also Deleted (trash) and Colin's own folders (`f:<id>`); the rules for which item shows where are in inboxorg.ts
@@ -17,7 +34,7 @@ export const FOLDERS: Folder[] = ['Inbox', 'Starred', 'Snoozed', 'Archive'];
 
 export interface InboxItem {
   key: string; label: Label; sender: string; project: string; color: string;
-  subject: string; snippet: string; happened: string; need: string; details: string;
+  subject: string; snippet: string; mail: Mail;
   time: number; error: boolean; decide: boolean; command: string;
   handoff?: HandoffLine; report?: { project: string; file: string } | null;
   usage?: WindowReport;   // V1.5.115: a 5-hour window report (label Report)
@@ -51,13 +68,11 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
     const project = projectIn(`${x.text} ${x.from} ${x.to}`, names);
     const parked = (/parked/i.test(x.text) && /V\d+\.\d+\.\d+-\d+/.exec(x.text)?.[0]) || '';
     if (parked) { if (seen.has(parked)) continue; seen.add(parked); }
-    const text = String(it.summary || x.text || '');
+    const report = reportRef(`${x.text || ''} ${x.summary || ''}`, names), mail = Message.fromHandoff(x, { project, blocked: !decide, report });
     out.push({
-      key: 'h|' + OwnerInbox.keyOf(x), label: decide ? 'Decision' : 'Blocked', sender: x.from || 'Unknown', project, color: colorOf(project),
-      subject: firstWords(it.title || text, 10), snippet: firstWords(text, 24), happened: text,
-      need: it.ask || (decide ? `Approve or decline${it.decision ? ` (suggested: ${it.decision})` : ''}.` : 'Clear the blocker so work can go on.'),
-      details: String(it.details || x.text || ''), time: dayMs(x.date), error: !decide, decide, command: commandIn(`${it.ask || ''} ${x.text || ''}`),
-      handoff: x, report: reportRef(`${x.text || ''} ${x.summary || ''}`, names),
+      key: 'h|' + OwnerInbox.keyOf(x), label: decide ? 'Decision' : 'Blocked', sender: mail.from, project, color: colorOf(project),
+      subject: mail.title, snippet: firstWords(Message.plain(mail.happened), 24), mail,
+      time: dayMs(x.date), error: !decide, decide, command: commandIn(`${it.ask || ''} ${x.text || ''}`), handoff: x, report,
     });
   }
   for (const p of projects || []) {
@@ -66,12 +81,11 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
     if (!r || (r.kind !== 'needs' && r.kind !== 'fail') || !r.file) continue;
     const info: NonNullable<PProject['lastReportInfo']> = p.lastReportInfo || {};
     const plain = String(info.result || '').replace(/^\s*(FAILED|NEEDS YOU|STOPPED)\s*[:.-]?\s*/i, '').trim() || r.word;
-    const fail = r.kind === 'fail';
+    const fail = r.kind === 'fail', mail = Message.fromRound({ project: p.name, round: r.round || '', fail, text: plain, file: r.file });
     out.push({
-      key: `r|${p.name}|${r.file}`, label: fail ? 'Failed' : 'Needs you', sender: p.name, project: p.name, color: colorOf(p.name),
-      subject: `${r.round ? r.round + ': ' : ''}${fail ? 'the round failed' : 'the round needs you'}`, snippet: firstWords(plain, 24), happened: plain,
-      need: fail ? 'Look at why it failed, then fix it or queue the Debugger.' : 'Do what the round left for you, then mark it done.',
-      details: String(info.result || ''), time: fileTime(r.file), error: fail, decide: false, command: commandIn(plain), report: { project: p.name, file: r.file },
+      key: `r|${p.name}|${r.file}`, label: fail ? 'Failed' : 'Needs you', sender: mail.from, project: p.name, color: colorOf(p.name),
+      subject: mail.title, snippet: firstWords(Message.plain(mail.happened), 24), mail,
+      time: fileTime(r.file), error: fail, decide: false, command: commandIn(plain), report: mail.attachments.report,
     });
   }
   return out.sort((a, b) => b.time - a.time);
@@ -82,11 +96,13 @@ export function buildItems(handoffs: HandoffLine[] | undefined, projects: PProje
 export const itemMarkKey = (i: { key: string; report?: { project: string; file: string } | null }) =>
   i.key.startsWith('r|') && i.report ? `${i.report.project}|${i.report.file}` : i.key;
 
-/** Age at the right of a row: "2h", "Yesterday", "Dec 18". */
-export function ageOf(t: number, now = Date.now()): string {
+/** A handoff line has only a date: its row and message never show a time (true for kept snapshots too). */
+export const dayOnlyKey = (key: string) => key.startsWith('h|');
+/** Age at the right of a row: "2h", "Yesterday", "Dec 18"; "Today" when only the date is known. */
+export function ageOf(t: number, now = Date.now(), dayOnly = false): string {
   if (!t) return '';
   const d = new Date(t), n = new Date(now);
-  if (d.toDateString() === n.toDateString()) { const h = Math.floor((now - t) / 3600000); return h >= 1 ? `${h}h` : 'now'; }
+  if (d.toDateString() === n.toDateString()) { if (dayOnly) return 'Today'; const h = Math.floor((now - t) / 3600000); return h >= 1 ? `${h}h` : 'now'; }
   const y = new Date(now - 86400000);
   if (d.toDateString() === y.toDateString()) return 'Yesterday';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -192,6 +208,7 @@ export function selfTest(): string[] {
   const ar = folderRows([], big, 'Archive', now);
   if (ar.length !== 200 || ar[0].key !== 'x204') f.push('Archive keeps the newest 200, newest first');
   if (ageOf(now - 2 * 3600000, now) !== '2h' || ageOf(now - 86400000, now) !== 'Yesterday' || ageOf(Date.parse('2026-12-18T10:00:00'), now) !== 'Dec 18') f.push('ageOf');
+  if (ageOf(now, now, true) !== 'Today' || !a[0]?.mail.dayOnly || a[0]?.subject !== 'Pick an engine') f.push('a handoff keeps its date without a time, and its written title');
   if (commandIn('run `npm run ui:build` now') !== 'npm run ui:build') f.push('commandIn');
   return f;
 }

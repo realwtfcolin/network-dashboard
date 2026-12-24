@@ -2,7 +2,7 @@
 // V1.5.107: what a `to Colin` line asks for (`Choices:`, `Needs file:`, `Open:`) and how his answer is written back. Pure, plain Node.
 // The window imports this file and has no require(): never require at top level (the page goes blank).
 
-const END = '(?=\\s*(?:Choices:|Needs file:|Open:|Details:|Hand step:|Title:|Asking you to|Suggested decision:|In short:|needs Colin|APPROVED by|Colin answered|$))';
+const END = '(?=\\s*(?:Choices:|Needs file:|Open:|Details:|Hand step:|Title:|Asking you to|Suggested decision:|Suggested reply:|In short:|needs Colin|APPROVED by|Colin answered|$))';
 const field = (t, label) => ((new RegExp(`\\b${label}:\\s*([\\s\\S]*?)${END}`).exec(t) || [, ''])[1]).trim();
 // A button never widens a tool list, installs, deletes, pushes or publishes: those stay an ask in chat.
 const CHAT = /\b(push|publish|deploy|delete|install|uninstall|allow(?:ed-tools|list| list)?|permissions?|commit|sign[ -]?in|web access|tool access)\b/i;
@@ -16,7 +16,7 @@ const looksSecret = (s) => SECRET_VALUE.test(String(s || ''));
 
 function parseNeeds(text) {
   const t = String(text || '');
-  const ask = ((/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Choices:|Needs file:|Open:|Suggested decision:|Title:|Details:|Hand step:|In short:|needs Colin|$))/i.exec(t) || [, ''])[1]).trim();
+  const ask = ((/Asking you to(?: decide)?:\s*([\s\S]*?)(?=\s*(?:Choices:|Needs file:|Open:|Suggested decision:|Suggested reply:|Title:|Details:|Hand step:|In short:|needs Colin|$))/i.exec(t) || [, ''])[1]).trim();
   const choices = field(t, 'Choices').split('|').map((c) => c.trim().replace(/[.;]+$/, '')).filter((c) => c && c.length <= 80).slice(0, 6);
   const what = field(t, 'Needs file').replace(/[.;]+$/, '');
   const url = ((/\bOpen:\s*(https:\/\/[^\s"'<>`|]+)/.exec(t) || [, ''])[1]).replace(/[.,;)\]]+$/, '');
