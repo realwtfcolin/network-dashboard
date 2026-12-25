@@ -149,6 +149,15 @@ function fromRound(r) {
 /** A 5-hour usage report: nothing is asked. */
 const fromUsage = (title, summary) => ({ from: 'Usage', to: 'Colin', project: '', dayOnly: false, title, happened: summary, need: '', details: '', attachments: { images: [], files: [], report: null }, reply: null });
 
+/** V1.6.5: the one Report message of the latest debugging run (a run log entry); nothing is asked. */
+function fromDebugRun(e) {
+  const known = (v) => (v && v !== 'n/a' ? v : '');
+  const result = String(e.result || '').trim(), kind = (/^(OK|WARN|FAILED|STOPPED|NEEDS YOU)/i.exec(result) || [''])[0].toUpperCase();
+  const spent = [known(e.model), known(e.effort), known(e.minutes) && `${e.minutes} min`, known(e.cost)].filter(Boolean).join(' · ');
+  const body = [`**When:** ${e.stamp}`, `**Result:** ${result}`, `**What it did:** ${layOut(e.summary)}`, spent];
+  return { ...fromUsage(kind ? `Debugging run: ${kind}` : 'Debugging run', body.filter(Boolean).join('\n\n')), from: 'Debugger' };
+}
+
 /** "Wed, Dec 23, 2026 at 2:05 PM"; without the time when only the date is known. */
 function whenText(t, dayOnly) {
   if (!t) return '';
@@ -187,7 +196,9 @@ function selfTest() {
   const facts = reportFacts('# V1.2.3 R1 Round Report 2026-12-20 0300\n\n**Result:** WARN. x\n**Parked (with the Debugger):** V1.2.3-2.\n**Left:** 0 rounds.\n**Estimated cost:** $0.25 (estimate)\n**Minutes:** 4\n\n## Steps\n### OK: Builder V1.2.3\nAdded a button.\n### OK: Build check\nfine\n\n## Your turn\n- test\n');
   const w = fromRound({ project: 'Px', round: '', result: 'WARN. x', fail: false, text: 'one parked', file: 'f.md', facts });
   bad(w.title === 'Px V1.2.3 R1: WARN' && w.need === '' && /Added a button\./.test(w.happened) && /- OK: Build check/.test(w.happened) && /Parked: V1\.2\.3-2\./.test(w.happened) && /Cost about \$0\.25, time 4 min\./.test(w.happened) && !/test/.test(w.happened), 'the report of a finished round', w);
+  const d = fromDebugRun({ stamp: '2026-12-23 14:05', result: 'OK. fine', summary: 'Fixed it.', model: 'Sonnet', effort: 'n/a', minutes: '4', cost: '$0.20' });
+  bad(d.title === 'Debugging run: OK' && d.from === 'Debugger' && d.need === '' && d.reply === null && d.happened === '**When:** 2026-12-23 14:05\n\n**Result:** OK. fine\n\n**What it did:** Fixed it.\n\nSonnet · 4 min · $0.20', 'the debugging run message', d);
   return f;
 }
 
-module.exports = { fieldsOf, fromHandoff, fromRound, reportFacts, fromUsage, whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };
+module.exports = { fieldsOf, fromHandoff, fromRound, reportFacts, fromUsage, fromDebugRun,whenText, plain, cleanPath, mimeOf, MAX_FILES, MAX_IMAGE, selfTest };

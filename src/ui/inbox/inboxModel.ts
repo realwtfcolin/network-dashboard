@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { OwnerInbox } from '../core';
 import { NEUTRAL_COLOR, projectColor } from '../tokens';
-import type { HandoffLine, Reply, ReplyTarget, ReplyThread, WindowReport } from '../api';
+import type { HandoffLine, Reply, ReplyTarget, ReplyThread, RunLogEntry, WindowReport } from '../api';
 import { reportOf, type PProject, type RoundFacts } from '../projects/model';
 import { projectIn, reportRef } from '../overview/model';
 import { QUIET, liveIn, snapFolder, sortTime, type OrgState } from './inboxorg';
@@ -23,6 +23,7 @@ export const Message = messageMod as unknown as {
   fromHandoff(x: HandoffLine, o: { project: string; blocked: boolean; report: Mail['attachments']['report'] }): Mail;
   fromRound(r: { project: string; round: string; fail: boolean; text: string; file: string; result?: string; facts?: RoundFacts }): Mail;
   fromUsage(title: string, summary: string): Mail;
+  fromDebugRun(e: RunLogEntry): Mail;
   reportFacts(full: string): RoundFacts;
   whenText(t: number, dayOnly: boolean): string;
   plain(s: string): string;

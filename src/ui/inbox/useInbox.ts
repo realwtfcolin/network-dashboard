@@ -9,6 +9,7 @@ import { stillNeeds } from './inboxorg';
 import { useMarks } from '../projects/attention';
 import { useWindowReports } from '../usage/UsageProvider';
 import { reportItems } from './reportItems';
+import { debugItems, useDebugRun } from './debugReport';
 
 // V1.5.148: one shared copy of the reply threads (kept by src/main-answer.js); read again on every vault change, on Refresh and after a reply.
 let threads: ReplyThread[] = [];
@@ -56,10 +57,11 @@ export function useInbox() {
   const marks = useMarks();   // V1.5.67: the one handled / read state
   const windows = useWindowReports();   // V1.5.115
   const replies = useThreads();
-  const built = useMemo(() => withThreads([...vaultItems(data), ...reportItems(windows)].sort((a, b) => b.time - a.time), replies), [data, windows, replies]);
+  const debugRun = useDebugRun();   // V1.6.5
+  const built = useMemo(() => withThreads([...vaultItems(data), ...reportItems(windows), ...debugItems(debugRun)].sort((a, b) => b.time - a.time), replies), [data, windows, replies, debugRun]);
   // A handled item leaves the list at once; a read one stays but counts as read (also after a restart). A message he replied to stays
   // for its answer: only its own state (Archive, Deleted) moves it.
-  const items = useMemo(() => built.filter((i) => i.thread || marks.get(itemMarkKey(i))?.how !== 'handled'), [built, marks]);
+  const items = useMemo(() => built.filter((i) => i.thread || i.key.startsWith('d|') || marks.get(itemMarkKey(i))?.how !== 'handled'), [built, marks]);
   const merged = useMemo(() => {
     const out: StateMap = { ...state };
     for (const i of items) if (unseen(i, out[i.key])) out[i.key] = wake(out[i.key]);

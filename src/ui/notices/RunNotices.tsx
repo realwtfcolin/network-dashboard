@@ -1,7 +1,7 @@
 // V1.3.13-2: run-end notice. Follows `running` in the vault data (like src/renderer/alert.js), so it also works for
 // runs started elsewhere. When a run ends: a toast with the plain sentence and a pass/fail icon (informational, needs
 // no approval, fades by itself), the soft finish chime and the window flash (same `alert` settings as the old UI).
-// A needs-you finish is calm, never red. A failed or parked run also offers "Fix this issue" (FixIssue.tsx).
+// A needs-you finish is calm, never red. A failed or parked run also offers "Fix this issue" (opens its Inbox message).
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Column, markCard, noticeSlot } from './column';
@@ -10,12 +10,11 @@ import { Check, Hand, Inbox, RotateCw, TriangleAlert, X } from 'lucide-react';
 import { api, type ReportItem } from '../api';
 import { isVault, type VaultData } from '../graph/model';
 import { onVaultChange } from '../graph/useLive';
-import { originOf, type Origin } from '../components/Modal';
+import { jumpToMessage, reportMessageKey } from '../inbox/jumpMessage';
 import { useMotionPrefs } from '../motionPrefs';
 import { springs } from '../tokens';
 import { beepIfOn, tabNotice } from '../remote/TabNotice';
 import { play } from '../sound';
-import { FixIssue, type IssueRef } from './FixIssue';
 import { finishLine, kindOf, plainSentence, type RunKind } from './report';
 import { needsRestart, RESTART_TEXT } from './restartRule';
 import { goTo } from '../nav';
@@ -23,7 +22,7 @@ import { OwnerInbox } from '../core';
 import { addNote, ageOpacity, autoMs, goneNote, shownNotes, type Note } from './model';
 import './notices.css';
 
-interface Notice extends Note { text: string; line: string; issue: IssueRef | null; restart?: boolean; open?: boolean; inbox?: boolean }
+interface Notice extends Note { text: string; line: string; issue: { project: string; file: string } | null; restart?: boolean; open?: boolean; inbox?: boolean }
 const decisionKeys = (d: VaultData) => OwnerInbox.ownerItems<{ date: string; from: string; to: string; type: string; text: string; ask?: { title?: string | null } | null }>((d.handoffs || []) as never[]).items;
 let seq = 0;
 const STARTED = performance.timeOrigin || Date.now();   // V1.5.11-3: when this window (page) started
@@ -62,8 +61,6 @@ function NoticeCard({ life, reduce, onExpire, className, role, title, children }
 export function RunNotices() {
   const { reduce } = useMotionPrefs();
   const [notes, setNotes] = useState<Notice[]>([]);
-  const [issue, setIssue] = useState<IssueRef | null>(null);
-  const [from, setFrom] = useState<Origin | null>(null);
   const prev = useRef<Map<string, boolean> | null>(null);
   const before = useRef(new Map<string, string>());   // project -> newest report key when its run was seen starting
   const inboxKeys = useRef<Set<string> | null>(null);   // V1.5.34: Owner Inbox item keys already seen
@@ -84,7 +81,7 @@ export function RunNotices() {
         id: ++seq, kind, line: finishLine(name, kind),
         // V1.5.38-4: a needs-you finish names what needs him ("Needs you: run ui:build, screenshots")
         text: kind === 'needs' && rep && rep.needs ? `${name}: Needs you: ${rep.needs}.` : plainSentence(name, kind, rep ? rep.plain : ''),
-        issue: fixable && rep ? { project: name, file: rep.file, archived: false, kind } : null,
+        issue: fixable && rep ? { project: name, file: rep.file } : null,
         open: !!rep,
       };
       if (!alive) return;
@@ -146,7 +143,7 @@ export function RunNotices() {
                 </span>
                 <div className="nt-body">
                   <div>{n.text}</div>
-                  {n.issue && <button type="button" className="nt-link" onClick={(e) => { setFrom(originOf(e.currentTarget)); setIssue(n.issue); dismiss(n.id); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
+                  {n.issue && <button type="button" className="nt-link" onClick={() => { jumpToMessage(reportMessageKey(n.issue!.project, n.issue!.file)); goTo('Inbox'); dismiss(n.id); }}>{n.kind === 'needs' ? 'See what is left' : 'Fix this issue'}</button>}
                 </div>
                 <div className="nt-acts">
                   <button type="button" className="nt-btn" title="Close this notification" aria-label="Close this notification" onClick={() => dismiss(n.id)}><X size={14} aria-hidden="true" /></button>
@@ -155,8 +152,6 @@ export function RunNotices() {
               </NoticeCard>
             </motion.div>
           ))}
-        </AnimatePresence>, noticeSlot(group), group))}
-      <FixIssue issue={issue} from={from} onClose={() => setIssue(null)} />
-    </>
+        </AnimatePresence>, noticeSlot(group), group))}    </>
   );
 }

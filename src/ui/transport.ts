@@ -200,7 +200,7 @@ function makeWebApi(): DashboardApi {
     runLogList: (name: string) => call('runlog:list', [name]),
     runLogDetail: (name: string, file: string) => call('runlog:detail', [name, file]),
     agentsList: () => call('agents:list', []),
-    agentsBoard: () => call('agents:board', []),
+    agentsBoard: (take?: unknown) => call('agents:board', take ? [take] : []),
     providersStatus: (force?: boolean) => call('providers:status', [!!force]),
     fanoutStatus: () => call('fanout:status', []),
     onVaultChanged: (cb: () => void) => listen('vault:changed', () => cb()),

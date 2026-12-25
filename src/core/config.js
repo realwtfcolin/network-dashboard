@@ -37,6 +37,8 @@ const CONFIG = {
     },
     needs: { color: '#FF5A36', icon: '⚠', label: 'NEEDS YOUR OK' },
   },
+  // V1.6.14-3: an agent's colour is its AI provider's: Claude orange, ChatGPT mint green, Gemini light blue.
+  AGENT_COLORS: { claude: '#FF9A4D', chatgpt: '#74E8B8', gemini: '#8FD0FF' },
   GRAPH: { agentR: 26, colinR: 30, assistantR: 36, toolR: 20, projectR: 26, minZoom: 0.2, maxZoom: 3, fitPad: 90, ringMin: 240, ringPer: 42, curveMax: 40, fan: 22, avoidStep: 28, clearance: 14, tipGap: 1.2, badgeOff: 18 },
 };
 

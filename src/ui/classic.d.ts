@@ -8,6 +8,19 @@ declare module '*/core/layout.js' { const m: unknown; export default m; }
 declare module '*/core/tidy.js' { const m: unknown; export default m; }
 declare module '*/core/gate.js' { const m: unknown; export default m; }
 declare module '*/core/handled.js' { const m: unknown; export default m; }   // V1.5.67: cast in projects/attention.ts
+declare module '*/core/config.js' {
+  const m: { CONFIG: { AGENT_COLORS: Record<string, string>; COLORS: { agent: string } } };
+  export default m;
+}
+declare module '*/core/agentstart.js' {   // V1.6.15-2
+  const m: {
+    startBlock(facts: {
+      card: { key: string; project: string; round: string }; first?: string; gate: { unlocked: boolean; line: string }; busy: number; count: number; usage: string;
+      run: { running: boolean; paused: boolean; pauseText: string; blocked: string; can: boolean; why: string; round: string } | null;
+    }): string;
+  };
+  export default m;
+}
 declare module '*/core/livelevel.js' {
   const m: {
     liveLevel(selected: string, running: boolean, effort?: string): 'low' | 'medium' | 'high' | null;

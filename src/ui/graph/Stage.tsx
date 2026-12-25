@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, type PointerEvent } from 'reac
 import { Density, Physics, Tidy, type GraphArea, type Sim } from '../core';
 import type { ProjectColor } from '../tokens';
 import { GraphNode } from './GraphNode';
+import { AgentDot, createPlacer, type Dot } from './agentDots';
 import { taskNodeId, type GEdge, type GNode, type LiveStep } from './model';
 import type { RunState } from '../projects/runState';
 
@@ -21,7 +22,8 @@ interface StageProps {
   rings?: Map<string, number>;
   hl?: Map<string, string>;   // V1.5.57-5: node id -> ring colour of the role working now
   reduce: boolean;
-  onSelect: (id: string | null, el: HTMLElement | null) => void;
+  agents: Dot[];   // V1.6.14: the robot circles
+  onSelect:(id: string | null, el: HTMLElement | null) => void;
   onHover: (id: string | null, el: HTMLElement | null) => void;
 }
 
@@ -39,6 +41,8 @@ export function Stage(p: StageProps) {
   const lineEls = useRef(new Map<string, SVGPathElement>());
   const pulseEls = useRef(new Map<string, SVGCircleElement>());
   const sim = useRef<Sim | null>(null);
+  const agentEls = useRef(new Map<string, HTMLDivElement>());
+  const placer = useRef(createPlacer());
   const cam = useRef({ tx: 0, ty: 0, k: 1 });
   const drag = useRef<{ id: string; sx: number; sy: number; moved: boolean } | null>(null);
   const pan = useRef<{ sx: number; sy: number; tx: number; ty: number; moved: boolean } | null>(null);
@@ -159,6 +163,16 @@ export function Stage(p: StageProps) {
           if (!el) continue;
           const at = `translate3d(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px,0)`;
           if (wrote.get(el) !== at) { wrote.set(el, at); el.style.transform = at; }
+        }
+        const spot = (label: string) => {
+          const nd = L.nodes.find((x) => x.label === label), at = nd && s.byId.get(nd.id);
+          return nd && at ? { x: at.x, y: at.y, r: nd.r } : null;
+        };
+        for (const [name, m] of placer.current(L.agents, spot, now, L.reduce)) {
+          const el = agentEls.current.get(name);
+          if (!el) continue;
+          const to = `translate3d(${m.x.toFixed(1)}px,${m.y.toFixed(1)}px,0)`;
+          if (wrote.get(el) !== to) { wrote.set(el, to); el.style.transform = to; }
         }
         for (const e of L.edges) { const el = lineEls.current.get(e.id); if (el) put(el, seg(s, e.from, e.to, 7)); }
         for (const t of lv.tmp) { const el = lineEls.current.get(t.key); if (el) put(el, seg(s, t.from, t.to, 7)); }
@@ -296,6 +310,7 @@ export function Stage(p: StageProps) {
           <GraphNode key={n.id} n={n} work={live.work.get(n.id) || null} dim={!!keep && !keep.has(n.id)} sel={p.selected === n.id}
             ripple={live.ripple.get(n.id) || ''} progress={p.rings ? p.rings.get(n.id) : undefined} hl={p.hl ? p.hl.get(n.id) : undefined} reduce={p.reduce} register={register} onDown={onNodeDown} onHover={onNodeHover} onPick={onPick} />
         ))}
+        {p.agents.map((a) => <AgentDot key={a.name} dot={a} register={(el) => { if (el) agentEls.current.set(a.name, el); else agentEls.current.delete(a.name); }} />)}
       </div>
     </div>
   );

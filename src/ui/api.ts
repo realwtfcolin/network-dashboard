@@ -211,7 +211,8 @@ export interface DashboardApi {
   handoffOpenLink(x: HandoffRef): Promise<ApiResult | null>;
   autoAllSummary(st: unknown): Promise<unknown>;
   agentsList(): Promise<unknown>;
-  agentsBoard(): Promise<unknown>;
+  agentsBoard(take?: { key: string; n: number }): Promise<unknown>;
+  agentsCount?(provider: string, change: { add: true } | { remove: number }, confirmed: boolean): Promise<ApiResult | null>;   // V1.6.17: PC only
   providersStatus(force?: boolean): Promise<unknown>;
   providerSet(id: string, enabled: boolean): Promise<unknown>;
   remoteStatus(): Promise<RemoteResult>;

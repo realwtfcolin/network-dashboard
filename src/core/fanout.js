@@ -26,11 +26,12 @@ function plan(input) {
   const pieces = Array.isArray(x.pieces) ? x.pieces : [];
   const now = Number.isFinite(Number(x.now)) ? Number(x.now) : Date.now();
   const why = [];
+  const most = Number(x.maxWorkers) > 0 ? Math.min(6, Math.floor(Number(x.maxWorkers))) : MAX_WORKERS;   // V1.6.12: the agent count
   const asked = x.workers == null ? pieces.length : Number(x.workers);
 
   if (!clean(x.task)) why.push('There is no task to split.');
   if (pieces.length < MIN_WORKERS) why.push(`Splitting needs at least ${MIN_WORKERS} separate pieces; this task has ${pieces.length}.`);
-  if (!Number.isFinite(asked) || asked > MAX_WORKERS || pieces.length > MAX_WORKERS) why.push(`At most ${MAX_WORKERS} workers can run at once (${Number.isFinite(asked) ? Math.max(asked, pieces.length) : '?'} were asked for).`);
+  if (!Number.isFinite(asked) || asked > most || pieces.length > most) why.push(`At most ${most} workers can run at once (${Number.isFinite(asked) ? Math.max(asked, pieces.length) : '?'} were asked for).`);
 
   // Files: no two pieces may write the same file, and no piece may read a file another writes (or its own).
   const writes = pieces.map((p) => norm(p && p.writes));

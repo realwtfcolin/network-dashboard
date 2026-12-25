@@ -42,7 +42,7 @@ function register(getVault) {
     const A = P().AUTOMATION, has = (n) => fs.existsSync(path.join(A, n));
     let model = null;
     try { const U = require('./main-usage'), pts = require('./services/vaultstore').loadVault(getVault()).usagePoints || []; model = U.scaledModel(pts); } catch { model = null; }
-    return { task: taskTitle(x.task), pieces, mergeRole: x.mergeRole || 'Project Manager', usage, model,
+    return { task: taskTitle(x.task), pieces, maxWorkers: require('./core/agentcount').read(A), mergeRole: x.mergeRole || 'Project Manager', usage, model,
       paused: has('PAUSED-Fan_out.txt') || has('PAUSED-General_tasks.txt'), locked: has('.lock-Fan_out') || ['', '_debug', '_vault'].some((q) => has(`.lock-General_tasks${q}`)) };
   }
 

@@ -300,8 +300,8 @@ function selfTest() {
     const att = rd('projects', 'attention.ts'), pj = rd('views', 'Projects.tsx'), app = rd('App.tsx');
     if (!/export function attentionOf/.test(att) || !/export function selfTest/.test(att) || !/'9\+'/.test(att)) f.push('attention.ts: attentionOf, selfTest or the 9+ cap missing');
     if (!/kind !== 'needs' && r\.kind !== 'fail'/.test(att)) f.push('attention.ts: only needs and fail may count');
-    // V1.5.34: Open goes to the Inbox for a needs-you or failed report, else to the summary in Admin > History
-    if (!/className=\{`pcard-open/.test(pj) || !/>Open<\/button>/.test(pj) || !/markSeen\(project, file\)[\s\S]*goTo\('Inbox'\)[\s\S]*jumpToReport\(project, file, false\); goTo\('Admin'\)/.test(pj)) f.push('Projects: the Open button must mark seen, then open the Inbox or History');
+    // V1.6.5-2: Open goes to the report's Inbox message, for every result (History is reached from the message)
+    if (!/className=\{`pcard-open/.test(pj) || !/>Open<\/button>/.test(pj) || !/markSeen\(project, file\);\s*jumpToMessage\(reportMessageKey\(project, file\)\); goTo\('Inbox'\)/.test(pj)) f.push('Projects: the Open button must mark seen, then open the Inbox message');
     if (!/badge=\{badgeFor\(v\)\}/.test(app) || !/n: inbox\.unread/.test(app) || !/badgeText\(n\)/.test(app)) f.push('App: sidebar badges on Projects and Inbox missing');
     if (!/file: info\.name/.test(rd('projects', 'model.ts'))) f.push('model.ts: reportOf must carry the report file name');
     if (!/readReport[\s\S]{0,400}name: n,/.test(fs.readFileSync(path.join(__dirname, 'vault.js'), 'utf8'))) f.push('vault.js: lastReportInfo must carry the report file name');

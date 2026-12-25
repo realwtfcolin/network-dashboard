@@ -9,7 +9,7 @@ import { Modal } from '../components/Modal';
 import { Toast } from '../components/Toast';
 import { ContextMenu, type MenuItem } from '../components/ContextMenu';
 import { api } from '../api';
-import { FOLDERS, answersOf, folderRows, itemMarkKey, matches, patchState, snapOf, snoozeUntil, wake, type Folder, type ItemState } from './inboxModel';
+import { FOLDERS, Message, answersOf, fileTime, folderRows, itemMarkKey, matches, patchState, snapOf, snoozeUntil, wake, type Folder, type ItemState } from './inboxModel';
 import { blockerForItem, useBlockers, type BlockerKind } from '../blockers/useBlockers';
 import { TRASH, asFolder, clearFolderPatch, customId, isCustom, movePatch, purgePatch, restorePatch, trashPatch } from './inboxorg';
 import { addFolder, removeFolder, renameFolder, useFolderDefs } from './inboxFolders';
@@ -17,6 +17,7 @@ import { markKey } from '../projects/attention';
 import { useInbox } from './useInbox';
 import { InboxList } from './InboxList';
 import { ReadingPane } from './ReadingPane';
+import { onMessageJump, peekMessage, takeMessage } from './jumpMessage';
 import './inbox.css';
 
 const ICONS: Record<string, ComponentType<LucideProps>> = { Inbox: InboxIcon, Starred: Star, Snoozed: Clock, Archive };
@@ -25,7 +26,7 @@ const WAITS: Partial<Record<BlockerKind, string>> = { permission: 'a permission 
 type Ask = { kind: 'delete'; keys: string[]; waits: { key: string; subject: string; why: string }[] } | { kind: 'purge'; keys: string[] } | { kind: 'newfolder'; keys?: string[] } | { kind: 'rename'; id: string; name: string } | { kind: 'rmfolder'; id: string; name: string };
 
 export function InboxView() {
-  const { items, state, now, counts } = useInbox();
+  const { items, state, now, counts, ready } = useInbox();
   const defs = useFolderDefs();
   const [folder, setFolder] = useState<Folder>('Inbox');
   const [q, setQ] = useState('');
@@ -58,6 +59,33 @@ export function InboxView() {
   const withSnap = (s: ItemState, k: string): ItemState => { const it = byKey(k); return { ...s, snap: it ? snapOf(it) : s.snap }; };
   const clear = (keys: string[]) => { setPicked(new Set()); if (keys.includes(openKey)) setOpenKey(''); };
   const openItem = (k: string) => { setOpenKey(k); setCursor(Math.max(0, rows.findIndex((r) => r.key === k))); patchState([k], (s) => ({ ...s, read: true })); mark([k], 'read'); };
+  // V1.6.5: a jump here (a card or a notification) opens one message where it lives, also from Archive or Deleted.
+  const [jumps, setJumps] = useState(0);
+  const [revealed, setRevealed] = useState('');
+  useEffect(() => onMessageJump(() => setJumps((n) => n + 1)), []);
+  useEffect(() => {
+    const k = peekMessage(), s = state[k];
+    if (!k) return;
+    const custom = defs.some((d) => d.id === s?.folder) ? asFolder(s!.folder!) : '';
+    const put = !!s && !!(s.gone || s.trash || s.arch || custom);
+    let kept = s?.snap, arch = !!s?.arch;
+    if (!byKey(k) && !(put && kept)) {
+      // A round report with no message (older, or handled): keep one in Archive; the pane reads the report file.
+      if (!k.startsWith('r|') || !ready) return;
+      const [, project, ...rest] = k.split('|'), file = rest.join('|'), t = fileTime(file);
+      if (items.some((i) => i.key.startsWith(`r|${project}|`) && fileTime(i.key) < t)) return;   // the new report is not in the data yet
+      const from = Message.fromRound({ project, round: '', fail: false, text: '', file }).from;
+      kept = kept || { subject: `${project}: ${file.replace(/\.md$/, '')}`, sender: from, project, label: 'Report', time: t };
+      arch = arch || !(s?.gone || s?.trash || custom);
+      patchState([k], (x) => ({ ...x, snap: kept, ...(arch && !x.arch ? { arch: Date.now() } : {}) }));
+    }
+    takeMessage();
+    setQ(''); setRevealed(k);
+    setFolder(s?.gone || s?.trash ? TRASH : arch ? 'Archive' : custom || (s?.snooze && s.snooze > now ? 'Snoozed' : 'Inbox'));
+    // deleted forever: asking for it again puts it back in Deleted
+    if (s?.gone) patchState([k], (x) => { const n = { ...x, trash: x.gone, snap: x.snap || kept }; delete n.gone; return withSnap(n, k); });
+    setOpenKey(k); patchState([k], (x) => ({ ...x, read: true })); mark([k], 'read');
+  }, [items, ready, jumps]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Archive keeps a snapshot of the live item, so it still lists the item after the vault drops it.
   const archiveKeys = (keys: string[]) => {
     const t = Date.now();
@@ -193,7 +221,7 @@ export function InboxView() {
       </div>
       <div className="ib-split" aria-label="Resize the reading pane" {...split.grip}><i /></div>
       <div className="ib-side glass">
-        <ReadingPane row={open} folder={folder} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])}
+        <ReadingPane reveal={!!open && open.key === revealed} row={open} folder={folder} onBack={() => setOpenKey('')} onDone={(k) => archiveKeys([k])}
           onMoveMenu={folderMenu} onArchive={archiveKeys} onSnooze={snooze} onDelete={deleteKeys} onRestore={restoreKeys} onPurge={(keys) => setAsk({ kind: 'purge', keys })} />
       </div>
       {help && (

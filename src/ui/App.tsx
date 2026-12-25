@@ -2,7 +2,6 @@
 // top bar (view title, Live, Claude presence placeholder, usage placeholder) and animated view switching.
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { api, isRemote } from './api';
-import appIcon from '../../assets/app-icon.svg';
 import { Setup } from './views/Setup';
 import { AnimatePresence, motion } from 'motion/react';
 import { Admin } from './views/Admin';
@@ -127,7 +126,6 @@ export default function App() {
     <>
     <div className="app-shell relative z-[1] grid h-full grid-cols-[72px_1fr]">
       <nav className="nav glass" aria-label="Main">
-        <img className="logo" src={appIcon} alt="Network Dashboard" />
         {MAIN.map(({ view: v, Icon }) => (
           <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} queued={v === 'Projects' ? queued : undefined} busy={v === 'Projects' || v === 'Graph' || v === 'Roles & Skills' ? busy : undefined} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
@@ -136,6 +134,7 @@ export default function App() {
           <NavButton key={v} on={view === v} tip={v} badge={badgeFor(v)} onClick={() => setView(v)}><Icon {...ICON} /></NavButton>
         ))}
       </nav>
+      {view === 'Agents' && <div id="ag-side" className="ag-side" />}{/* V1.6.8-1: the agent list, full height */}
 
       <main className="app-main relative flex min-w-0 flex-col gap-3 pt-[14px] pr-[18px] pb-[18px] pl-[14px]">
         <header className="app-head flex h-11 items-center gap-[14px]" style={{ ...DRAG, paddingRight: isFull ? 0 : 132 }}>

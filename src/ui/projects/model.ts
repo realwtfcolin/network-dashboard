@@ -48,7 +48,7 @@ export function usageTip(u: UsageNums | undefined): string {
   return `Usage this week ${pct(u.week)} (estimate). ${avg}.${u.notAssigned != null ? ` Not assigned to a project: about ${Math.round(u.notAssigned)}% per window.` : ''}`;
 }
 
-export const pct = (n: number | null | undefined) => (n == null ? '—' : `~${Math.round(n)}%`);
+export const pct = (n: number | null | undefined) => (n == null ? '—' : `${Math.round(n)}%`);
 
 export function versionOf(p: PProject): string {
   const v = p.gitVer && p.gitVer.version;

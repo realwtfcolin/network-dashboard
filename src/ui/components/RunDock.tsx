@@ -8,7 +8,7 @@ import { Square } from 'lucide-react';
 import { api, armConfirmed } from '../api';
 import { useDockSize } from './dockSize';
 import './dockstack.css';
-import { UsageLog } from '../core';
+import { runJob } from './runJob';
 import { Button } from './Button';
 import { HoldRun } from './HoldRun';
 import { RunMeter } from './RunMeter';
@@ -127,36 +127,7 @@ export function RunDock({ data, target, targetColor, mine, gate, toast, markStar
   }, [data, mine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t); }, []);
 
-  const sugHigh = (p: Project) => !!(p.suggested && p.suggested.level === 'high');
-  async function highOk(p: Project) {
-    if (levelOf(p) !== 'high') return true;
-    const pts = data?.usagePoints || [];
-    const warn = UsageLog.highWarning(pts[pts.length - 1] || null, Date.now());
-    if (warn) return confirm('Run on High?', <><p className="g-warn">{warn}</p><p>{p.name}: High uses more of your usage. Continue?</p></>, 'Run on High');
-    if (sugHigh(p)) return true;
-    return confirm('Run on High?', <p>{p.name}: High uses more of your usage (stronger models, more effort). Continue?</p>, 'Run on High');
-  }
-
-  async function startOne(p: Project) {
-    if (isRunning(p)) return;
-    const level = levelOf(p);
-    markStarted(p.name, level);
-    const r = (await api.runStart({ project: p.name, dryRun: false, level })) as Res | null;
-    if (!r || !r.ok) { markEnded(p.name); toast(`Could not start ${p.name}: ${(r && r.error) || 'no answer'}`); return; }
-    toast(`Run round started: ${p.name}`);
-  }
-
-  // V1.5.64: one task of a role (queue it, then the normal one-task run with that role). Same gate and High confirm as every run.
-  async function runRoleOnce(p: Project & { label: string; taskRole: string }) {
-    if (isRunning(p)) return;
-    const level = levelOf(p);
-    markStarted(p.name, level);
-    const q = await queueRole(p.taskRole);
-    if (!q.ok) { markEnded(p.name); toast(q.error || 'Could not queue it'); return; }
-    const r = (await api.runStart({ project: p.name, dryRun: false, level, kinds: [], role: p.taskRole, ...(p.taskRole === VAULT_ROLE ? { queue: 'vault' } : {}) })) as Res | null;
-    if (!r || !r.ok) { markEnded(p.name); toast(`Could not start ${p.label}: ${(r && r.error) || 'no answer'}`); return; }
-    toast(`${p.label} started`);
-  }
+  const { highOk, startOne, runRoleOnce } = runJob({ data, levelOf, isRunning, confirm, toast, markStarted, markEnded });
 
   async function run() {
     if (!target) return;

@@ -4,7 +4,9 @@
 // the centered pop-up from the badge. Click the card to pick it; Run task and hold-for-auto are in the run bar. Rows come from main
 // (src/core/debugcard.js, the one HQueue.open rule).
 import { useCallback, useEffect, useState } from 'react';
-import { api, isRemote, type HandoffRef, type RunLogEntry } from '../api';
+import { api, isRemote, type HandoffRef } from '../api';
+import { debugKey, reloadDebugRun, useDebugRun } from '../inbox/debugReport';
+import { jumpToMessage } from '../inbox/jumpMessage';
 import { Modal } from '../components/Modal';
 import { goTo } from '../nav';
 import { CardShell } from './CardShell';
@@ -12,7 +14,7 @@ import { DEBUGGER_COLOR } from '../tokens';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { useBlockers } from '../blockers/useBlockers';
-import { GT, DEBUG_ROLE, QSlots } from './taskRole';
+import { DEBUG_ROLE, QSlots } from './taskRole';
 import type { RoleInfo } from './VaultCheckLine';
 import { StatusIcon } from '../overview/StatusIcon';
 import { TaskQueue } from './TaskQueue';
@@ -40,15 +42,11 @@ export function DebuggerCard({ tick, toast, index, reduce, running, selected, on
   const [open, setOpen] = useState<Row | null>(null);
   const [all, setAll] = useState(false);
   const [openBk, setOpenBk] = useState('');   // V1.5.60: only one needs-you item open at a time
-  const [last, setLast] = useState<RunLogEntry | null>(null);
-  const [rep, setRep] = useState(false);
+  const last = useDebugRun();
   const { rows: blockers } = useBlockers(tick);
   const load = useCallback(async () => {
     try { const r = (await api.debugCardList()) as View | null; setV(r && r.ok ? r : null); } catch { setV(null); }
-    try {
-      const l = await api.runLogList(GT);
-      setLast(l && l.ok ? (l.all.find((e) => e.role === DEBUG_ROLE) || null) : null);
-    } catch { setLast(null); }
+    await reloadDebugRun();
   }, []);
   // Re-read on a vault change, Refresh and run start/end, not only when a count in `tick` moves.
   useEffect(() => { void load(); return onQueueChange(() => { void load(); }); }, [load, tick]);
@@ -120,7 +118,7 @@ export function DebuggerCard({ tick, toast, index, reduce, running, selected, on
           <span className="pcard-rep" onClick={stop} onKeyDown={stop}>
             <span className="pcard-rw" title={last.stamp}>{last.stamp.slice(5, 10)}</span>
             <StatusIcon kind={kind} label={`${last.result} · ${last.stamp}`} reduce={!!reduce} />
-            <button type="button" data-qa="safe" className={`pcard-open ${kind}`} title="Open the latest debugging task report" aria-label="Open the latest debugging task report" onClick={() => setRep(true)}>Open</button>
+            <button type="button" data-qa="safe" className={`pcard-open ${kind}`} title="Open the latest debugging task report" aria-label="Open the latest debugging task report" onClick={() => { jumpToMessage(debugKey(last)); goTo('Inbox'); }}>Open</button>
           </span>) : '—' },
       ]}>
       <TaskQueue title="Debugging tasks" kind="debug" role={DEBUG_ROLE} busy={runBusy || !!v.running} toast={toast} pick={onSelect} />
@@ -136,14 +134,6 @@ export function DebuggerCard({ tick, toast, index, reduce, running, selected, on
           <p><b>From:</b> {open.from || '—'} to {open.to || '—'}{open.round ? ` · round ${open.round}` : ''}{open.since ? ` · ${open.since}` : ''}</p>
           <p style={{ whiteSpace: 'pre-wrap' }}>{open.detail}</p>
           <p className="muted">Source: {open.source === 'parked' ? 'a parked item in Handoffs' : open.source === 'needs-colin' ? 'a needs-Colin line in Handoffs' : open.source === 'queue' ? 'a task in Tasks.md' : 'an open handoff to the Debugger'}.</p>
-        </div>}
-      </Modal>
-      <Modal open={rep && !!last} onClose={() => setRep(false)} title="Debugging task report" width={500}>
-        {last && <div className="dbc-det dbc-pop">
-          <p><b>When:</b> {last.stamp}</p>
-          <p><b>Result:</b> {last.result}</p>
-          <p style={{ whiteSpace: 'pre-wrap' }}><b>What it did:</b> {last.summary}</p>
-          <p className="muted">{[last.model !== 'n/a' && last.model, last.effort !== 'n/a' && last.effort, last.minutes !== 'n/a' && `${last.minutes} min`, last.cost !== 'n/a' && last.cost].filter(Boolean).join(' · ')}</p>
         </div>}
       </Modal>
     </CardShell>

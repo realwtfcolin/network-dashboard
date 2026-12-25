@@ -2,7 +2,11 @@
 // IPC for the Subagents tab and the agent provider status (Electron side). Read-only except `providers:set`, which
 // saves one on/off flag in settings.json. Nothing here starts a process: deploying a role goes through the existing
 // task:add + run:start path, and provider detection only looks at file names (see src/providers/detect.js).
-const { ipcMain } = require('electron');
+const { ipcMain, app } = require('electron');
+const AC = require('./core/agentcount');
+const Lanes = require('./core/lanes');
+const usagelog = require('./core/usagelog');
+const { createStore } = require('./services/jsonstore');
 const fs = require('fs');
 const path = require('path');
 const agentboard = require('./core/agentboard');
@@ -66,15 +70,56 @@ function register(getVault, settings) {
       } catch { /* one unreadable project never hides the board */ }
     }
     const lists = QE.view(read(path.join(data.brain, 'notes', 'Tasks.md')).replace(/\r\n/g, '\n'), data.handoffs || []);
-    for (const e of [...lists.general, ...lists.debug, ...lists.vault]) {
+    for (const [queue, e] of ['general', 'debug', 'vault'].flatMap((k) => lists[k].map((x) => [k, x]))) {
       if (e.state !== 'waiting') continue;   // finished and parked entries are not waiting
       const full = e.handoffOnly ? null : parseTasks(`## New\n${e.id}`)[0];
-      out.push({ project: 'General tasks', id: e.id, role: e.role, title: e.title, text: full ? full.text : e.title });
+      out.push({ project: 'General tasks', queue, id: e.id, role: e.role, title: e.title, text: full ? full.text : e.title });
     }
     return out;
   };
-  ipcMain.handle('agents:board', async () => {
+  // V1.6.12: every minute, note how many agents are at work (live lock files), so the usage rate can be learned.
+  let sampleStore = null;
+  const samples = () => sampleStore || (sampleStore = createStore(path.join(app.getPath('userData'), 'agent-samples.json')));
+  const atWork = (dir) => fs.readdirSync(dir).filter((f) => {
+    if (!f.startsWith('.lock-') || /-(role|task)-/.test(f)) return false;
+    const pid = Number((/^(\d+)/.exec(read(path.join(dir, f))) || [])[1]);
+    if (!pid) return false;
+    try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+  }).length;
+  const sample = () => {
     try {
+      const v = getVault();
+      if (!v) return;
+      const now = Date.now(), n = atWork((store.peek() || store.loadVault(v)).automation);
+      samples().update((s) => { s.list = (s.list || []).filter((x) => now - x.t < AC.AGENTS.KEEP_MS).concat({ t: now, n }); });
+    } catch { /* a missed sample only means that stretch is not counted */ }
+  };
+  setInterval(sample, AC.AGENTS.SAMPLE_MS).unref?.();
+  const usageTable = (data) => AC.matrix(AC.learnRate(usagelog.parseAll([read(path.join(data.brain, 'notes', 'Usage Log.md'))], true), samples().read().list || []));
+
+  // V1.6.17: add or remove one agent. PC only; going above 3 needs the confirmation the window shows.
+  const connected = agentboard.PROVIDERS.filter((p) => p.connected).map((p) => p.id);
+  const agentLists = (dir) => Object.fromEntries(connected.map((id) => [id, AC.readList(dir, id)]));
+  ipcMain.handle('agents:count', (_e, provider, what, confirmed) => {
+    try {
+      const v = getVault();
+      if (!v) return { ok: false, error: 'No vault folder chosen.' };
+      const dir = (store.peek() && store.peek().vaultPath === v ? store.peek() : store.loadVault(v)).automation;
+      const next = AC.change(agentLists(dir), provider, what);
+      if (next.error) throw new Error(next.error);
+      if (what.add && next.list.length > AC.AGENTS.ASK_ABOVE && confirmed !== true) throw new Error('More than 3 agents needs a confirmation.');
+      if (!createStore(AC.file(dir)).update((s) => { s[provider] = next.list; })) throw new Error('The agents could not be saved.');
+      return { ok: true };
+    } catch (e) { return fail(e); }
+  });
+
+  let held = {};   // V1.6.11-2: which agent has which card, while the app runs
+  // V1.6.15-1: `take` = { key, n }: Start was held for agent n, so the run that appears under that key is that agent's.
+  const taken = {};
+  const TAKE_MS = 60000;
+  ipcMain.handle('agents:board', async (_e, take) => {
+    try {
+      if (take && /^run:.+:run$/.test(String(take.key)) && Number.isInteger(take.n) && take.n >= 1) taken[take.key] = { provider: 'claude', n: take.n, at: Date.now() };
       const v = getVault();
       if (!v) return { ok: false, error: 'No vault folder chosen.' };
       const data = store.peek() && store.peek().vaultPath === v ? store.peek() : store.loadVault(v);
@@ -96,7 +141,16 @@ function register(getVault, settings) {
         e.live = { startedAt: Date.parse(m[2]) || null, log, model: (/\((haiku|sonnet|opus)\b/.exec(log.join('\n')) || [])[1] || '' };
       }
       const queued = await queuedJobs(v, data, projects);
-      return { ok: true, ...agentboard.board({ runs, queued, envelopes, now: Date.now() }) };
+      const lists = agentLists(data.automation);
+      const result = agentboard.board({ runs, queued, envelopes, held: { ...taken, ...held }, lists, now: Date.now() });
+      held = result.held;
+      for (const k of Object.keys(taken)) if (held[k] || Date.now() - taken[k].at > TAKE_MS) delete taken[k];
+      // The 90% stop, by the gate an assistant Deploy already uses (only its limit refusal, not its old-reading one).
+      const points = data.usagePoints || [], gateWhy = Lanes.usageGate(points[points.length - 1] || null, Date.now());
+      const usageStop = /limit about/.test(gateWhy) ? gateWhy.replace(' No new assistant is started.', '') : '';
+      const counts = Object.fromEntries(connected.map((id) => [id, lists[id].length]));
+      const lastWhy = Object.values(counts).reduce((a, b) => a + b, 0) <= 1 ? AC.AGENTS.LAST_WHY : '';
+      return { ok: true, ...result, usageStop, providers: agentboard.PROVIDERS, counts, lastWhy, usageTables: { claude: usageTable(data) } };
     } catch (e) { return fail(e); }
   });
 

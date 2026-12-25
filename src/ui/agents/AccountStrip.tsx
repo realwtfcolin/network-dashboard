@@ -1,4 +1,4 @@
-// V1.6.0-2: one card per account. Claude shows the same readings (and stale or missing wording) as the Overview.
+// V1.6.0-2, V1.6.8-1: one box, a segment per account. Claude shows the same readings (and stale or missing wording) as the Overview.
 import { useMemo } from 'react';
 import { useUsageCtx } from '../usage/UsageProvider';
 import { UsageStatus } from '../usage/UsageStatus';
@@ -16,15 +16,15 @@ export function AccountStrip() {
     </p>
   );
   return (
-    <div className="ag-accounts">
-      <div className="glass ag-account ag-claude">
+    <div className="glass ag-accounts">
+      <div className="ag-account ag-claude">
         <h3>Claude</h3>
         {row('5-hour', view?.five)}
         {row('Weekly', view?.week)}
         <UsageStatus res={res} error={error} now={now} est={!!view?.last && view.last.est && !view.last.live} />
       </div>
       {['ChatGPT', 'Gemini'].map((n) => (
-        <div key={n} className="glass ag-account"><h3>{n}</h3><p className="ag-muted">Not connected</p></div>
+        <div key={n} className="ag-account"><h3>{n}</h3><p className="ag-muted">Not connected</p></div>
       ))}
     </div>
   );

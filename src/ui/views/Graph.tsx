@@ -12,6 +12,7 @@ import { useRunState } from '../projects/runState';
 import { buildGraph, colorOf, shapeKey, type GNode } from '../graph/model';
 import { useGate, useLive } from '../graph/useLive';
 import { Stage } from '../graph/Stage';
+import { useAgentDots } from '../graph/agentDots';
 import { Legend, RightNow } from '../graph/Panels';
 import { newestStep, roleRing } from '../graph/statusModel';
 import { useNeeds } from '../inbox/useInbox';
@@ -41,6 +42,7 @@ export function Graph() {
   const fo = useFanout();
   const look = useMemo(() => fanoutLook(fo.status, graph.nodes, 0), [fo.status, graph.nodes]);
   const steps = useMemo(() => [...stepMap.values(), ...look.steps], [stepMap, look.steps]);
+  const agents = useAgentDots(stepMap);   // V1.6.14
   const shape = useMemo(() => shapeKey(graph), [graph]);
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const dataRef = useRef(data); dataRef.current = data;
@@ -103,7 +105,7 @@ export function Graph() {
     <div ref={box} className="g-view">
       {graph.nodes.length > 0 && (
         <Stage nodes={graph.nodes} edges={graph.edges} areas={graph.areas} shape={shape} steps={steps} runs={rs} colorFor={colorFor} focus={focus}
-          selected={sel ? sel.id : null} rings={look.rings} hl={hl} reduce={reduce} onSelect={onSelect} onHover={onHover} />
+          selected={sel ? sel.id : null} rings={look.rings} hl={hl} reduce={reduce} agents={agents} onSelect={onSelect} onHover={onHover} />
       )}
       {!data && <div className="g-empty">{live.error || 'Loading the vault…'}</div>}
       <RightNow needs={needs} data={data} steps={steps} feed={live.feed} nodes={graph.nodes} colorFor={colorFor} reduce={reduce} />

@@ -139,6 +139,7 @@ const CHANNELS = {
   'autoall:summary': { kind: 'invoke', owner: 'src/main-autoall.js', does: 'Write the Auto run summary line.' },
   // Subagents tab and agent providers (src/main-agents.js)
   'agents:list': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Roles, what each is doing, running work, provider status.' },
+  'agents:count': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Add or remove one of a provider’s agents (at most 5; above 3 needs confirmed).' },
   'agents:board': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Agents tab: in-queue, running, review and failed cards (read only).' },
   'providers:status': { remote: true, kind: 'invoke', owner: 'src/main-agents.js', does: 'Status of every agent provider (Claude Code, Codex).' },
   'providers:set': { kind: 'invoke', owner: 'src/main-agents.js', does: 'Switch an optional provider on or off.' },

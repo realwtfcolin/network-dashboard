@@ -20,7 +20,7 @@ import { StatusIcon } from '../overview/StatusIcon';
 import { useSelection } from '../selection';
 import { CardIcon } from '../projects/cardIcon';
 import { attentionOf, markLabel, markOf, markSeen, useMarks, useSeen } from '../projects/attention';
-import { jumpToReport } from '../admin/jump';
+import { jumpToMessage, reportMessageKey } from '../inbox/jumpMessage';
 import { goTo } from '../nav';
 import { GitRow, type GitLimits } from '../projects/GitRow';
 import { FoldButton, isFolded, useFoldTick } from '../projects/fold';
@@ -110,12 +110,10 @@ export function Projects() {
   const seen = useSeen();
   const marks = useMarks();
   const att = useMemo(() => attentionOf(list, seen), [list, seen, seen.size]);   // eslint-disable-line react-hooks/exhaustive-deps
-  // V1.5.34: a needs-you or failed report opens its Inbox item; any other opens the summary in Admin > History.
+  // V1.6.5-2: "Open" on Latest report; Admin > History is reached from the message ("Open full report in History").
   const openReport = (project: string, file: string) => {
     markSeen(project, file);
-    const p = list.find((x) => x.name === project), k = p ? reportOf(p)?.kind : undefined;
-    if (k === 'needs' || k === 'fail') { goTo('Inbox'); return; }
-    jumpToReport(project, file, false); goTo('Admin');
+    jumpToMessage(reportMessageKey(project, file)); goTo('Inbox');   // V1.6.5-2: every report opens as its Inbox message
   };
 
   const renderCard = (p: PProject, i: number) => {

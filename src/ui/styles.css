@@ -76,8 +76,7 @@ button:focus-visible { outline: 2px solid rgba(255, 255, 255, .7); outline-offse
 .glass-lift:hover { box-shadow: var(--sh-lift); }
 
 /* sidebar */
-.nav { position: relative; z-index: 5; margin: 14px 0 14px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; width: 58px; }
-.nav .logo { width: 34px; height: 34px; margin-bottom: 10px; display: block; flex: none; }
+.nav { position: relative; z-index: 5; margin: 14px 0 14px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 12px; width: 58px; }
 .nav-btn { width: 44px; height: 44px; border-radius: var(--r-nav); display: grid; place-items: center; color: var(--muted); position: relative;
   transition: background .25s, color .25s, transform .25s; }
 .nav-btn:hover { background: var(--glass2); color: var(--text); transform: translateY(-1px); }

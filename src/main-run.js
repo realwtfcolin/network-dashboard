@@ -11,7 +11,6 @@ const priority = require('./core/priority');
 const { parseLine } = require('./core/logparse');
 const Lanes = require('./core/lanes');
 const QS = require('./core/qslots');
-const { CONFIG } = require('./core/config');
 const AutoRuns = require('./core/autoruns');   // V1.3.18: Auto run state shared by every window and the remote link
 
 function register(getWin, getVault) {
@@ -42,7 +41,8 @@ function register(getWin, getVault) {
     let lane;
     if (isTask && raw.lane != null && raw.lane !== '') {
       if (!/^[1-9]$/.test(String(raw.lane)) || !taskRole) throw new Error('Bad lane.');
-      if (runner.laneCount() >= Lanes.cap(CONFIG.AGENT_LANES_MAX)) throw new Error(`${Lanes.cap(CONFIG.AGENT_LANES_MAX)} assistants are already running (the most at once).`);
+      const most = require('./core/agentcount').read(A());   // V1.6.12: the number of agents set in the Agents tab
+      if (runner.laneCount() >= most) throw new Error(`${most} assistants are already running (the most at once).`);
       lane = Number(raw.lane);
     }
     const fivePerDollar = untilDone ? (() => { try { const m = require('./main-usage').scaledModel(v.usagePoints || []); return m && m.n ? Math.max(0, m.kFive) : undefined; } catch { return undefined; } })() : undefined;

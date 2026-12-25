@@ -79,7 +79,7 @@ export function StatusBox({ needs, data, steps, feed, nodes, colorFor, reduce }:
   const full = `${b.round}${b.title ? ': ' + b.title : ''}`;
   const many = b.total > 40;
   return (
-    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}${running ? ' is-running' : ''}${reduce ? ' still' : ''}${running && auto ? ' sb-auto' : ''}`} style={{ '--rc': runColor } as CSSProperties} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <section className={`glass g-now sb sb-${b.state}${open ? ' open' : ''}${running ? ' is-running' : ''}${reduce ? ' still' : ''}${running && auto ? ' sb-auto' : ''}`} style={{ '--rc': runColor, '--pc': proj } as CSSProperties} data-qa="safe" aria-label="Status" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <div className="sb-body">
       <div className="sb-hdr">
         {b.state === 'idle' || !(b.round || b.project)

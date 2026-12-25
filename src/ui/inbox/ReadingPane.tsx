@@ -17,15 +17,17 @@ import { TRASH } from './inboxorg';
 import { BlockerRow } from '../blockers/BlockerRow';
 import { CopyMessage, ReplyBox, Thread } from './AnswerBox';
 import { UsageReport } from './UsageReport';
+import { FixPanel } from './FixPanel';
 import { blockerForItem, useBlockers } from '../blockers/useBlockers';
 
 interface Props {
   row: Row | null; folder: Folder; onBack: () => void; onDone: (key: string) => void;
   onMoveMenu: (at: DOMRect, key: string) => void; onArchive: (keys: string[]) => void; onSnooze: (keys: string[]) => void;   // V1.5.145: the list toolbar's handlers
   onDelete: (keys: string[]) => void; onRestore: (keys: string[]) => void; onPurge: (keys: string[]) => void;
+  reveal?: boolean;   // V1.6.5: asked for by an "Open" elsewhere, so it is readable even in Deleted
 }
 
-export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive, onSnooze, onDelete, onRestore, onPurge }: Props) {
+export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive, onSnooze, onDelete, onRestore, onPurge, reveal }: Props) {
   const { rows: blockers } = useBlockers(row?.key);   // V1.5.60: the open item shows its blocker's action row
   const { content, reading } = useContent(row);
   const mail = content?.mail, files = useMailFiles(mail);
@@ -38,7 +40,7 @@ export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive
   const when = Message.whenText(thread ? thread.time : row.snap.time, dayOnlyKey(row.key));   // the list shows the last reply's time, the message its own
 
   // V1.5.145: these only move the message; in Archive and Deleted only the ones that apply show (as in the list toolbar)
-  const inTrash = folder === TRASH, live = folder !== 'Archive' && !inTrash;
+  const inTrash = folder === TRASH, live = folder !== 'Archive' && !inTrash, hidden = inTrash && !reveal;
   const archived = !inTrash && !!row.st.arch;   // V1.5.152: readable, grayed out, no reply
   const icon = (label: string, title: string, Icon: LucideIcon, run: (keys: string[]) => void) => (
     <button type="button" className="btn ib-icon" aria-label={label} title={title} onClick={() => run([row.key])}><Icon size={15} /></button>
@@ -48,7 +50,7 @@ export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive
     <article className="ib-pane ib-mail" aria-label="Message">
       <header className="ib-pane-head">
         <button type="button" className="ib-back" aria-label="Back to the list" title="Back to the list (u)" onClick={onBack}><ArrowLeft size={17} /></button>
-        {!inTrash && <div className="ib-mail-top">
+        {!hidden && <div className="ib-mail-top">
           <div className="ib-mail-title"><h2 className="ib-h">{row.snap.subject}</h2><span className={`ib-label ${LABEL_CLASS[row.snap.label]}`}>{row.snap.label}</span></div>
           <div className="ib-mail-from" style={{ '--ib-who': content ? content.color : 'var(--faint)' } as CSSProperties}>
             <RoleIcon className="ib-avatar" role={row.snap.sender} size={34} fallback={initials(row.snap.sender)} />
@@ -64,7 +66,7 @@ export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive
         </div>}
       </header>
       <div className="ib-body">
-        {inTrash ? <div className="ib-col"><p className="ib-p ib-faint">This content has been deleted from the Inbox.</p></div> : <div className={`ib-col${archived ? ' ib-gray' : ''}`}>
+        {hidden ? <div className="ib-col"><p className="ib-p ib-faint">This content has been deleted from the Inbox.</p></div> : <div className={`ib-col${archived ? ' ib-gray' : ''}`}>
           {blk && <BlockerRow b={blk} layout="wide" onDone={() => onDone(row.key)} />}
           {!it && !reading && <p className="ib-p ib-faint">This item was handled and is no longer open. {content ? 'It is kept here to read.' : 'Its text was not kept.'}</p>}
           {content?.usage && <UsageReport r={content.usage} />}
@@ -74,6 +76,7 @@ export function ReadingPane({ row, folder, onBack, onDone, onMoveMenu, onArchive
               <h3 className="ib-h3">What happened</h3>
               {renderMarkdown(mail.happened)}
             </section>
+            {row.key.startsWith('r|') && report && <FixPanel key={'f' + row.key} project={report.project} file={report.file} />}
             <MailImages key={'i' + row.key} files={files} />
             {mail.need && <section className="ib-need">
               <h3 className="ib-h3">What I need from you</h3>
